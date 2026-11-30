@@ -47,7 +47,8 @@ Jedenaście trybów (przełączane na panelu menu):
   już zarys całej Galaktyki. Gwiazdy Galaktyki z daleka przechodzą w obraz jej dysku narysowany z tych samych
   gwiazd, a galaktyki, sieć kosmiczna i tło pojawiają się wokół niego i oddalają się razem z nim – bez przeskoku.
   W czterech miejscach lot sam zwalnia na kilka sekund: cały Układ Słoneczny przed Tobą, gwiazdy mijające Cię
-  koło głowy, cała Droga Mleczna i mijane galaktyki. Na środku widoku jest człowiek (aż widać całą Ziemię), potem Ziemia, a od
+  koło głowy, cała Droga Mleczna i mijane galaktyki. Na pasku „Człowiek → Kosmos” w menu można te zwolnienia
+  przesuwać, dodawać, usuwać, zmieniać ich siłę i długość oraz zapisać swoje ustawienie. Na środku widoku jest człowiek (aż widać całą Ziemię), potem Ziemia, a od
   Drogi Mlecznej – ona.
 - **Tryb 6 – Skala:** podróż przez 33 rzędy wielkości, od atomu (0,1 nm) przez DNA, wirusa, bakterię, włos,
   mrówkę, człowieka, autobus, płetwala, wieżę Eiffla, Everest, księżyce, Ziemię, Jowisza, Słońce, Betelgezę,
@@ -155,6 +156,11 @@ Skala: od ok. **15 cm** (cały układ w dłoni) do **5 mln ×** (wtedy Ziemia ma
 | Od człowieka do kosmosu i z powrotem | **gałka** góra/dół, oba spusty i rozsuwanie dłoni, albo przyciski **◀ Cały kosmos** / **Człowiek ▶** |
 | Prędkość | **suwak** w menu |
 | Obrót | nie ma – rozglądasz się głową |
+| Skok w dowolne miejsce | **spust** na pasku „Człowiek → Kosmos” w menu (biała kropka = gdzie jesteś) |
+| Wybierz zwolnienie | **spust** na pomarańczowej „górce” na pasku (wybrana robi się żółta); trzymając spust – **przeciągnij** ją w inne miejsce |
+| Nowe zwolnienie | **Dodaj tutaj** – w miejscu, w którym akurat jesteś |
+| Siła / długość zwolnienia | **Słabiej** / **Mocniej** (od 2× do ok. 65× wolniej), **Krócej** / **Dłużej**; na pasku widać, ile razy wolniej i ile sekund |
+| Usuń / zapisz | **Usuń** wybrane; **Zapisz** – ustawienia zostają po ponownym otwarciu (w pamięci przeglądarki gogli); **Domyślne** – wraca do 4 zwolnień z kodu |
 
 ### Tryb 6 – Skala
 
@@ -301,7 +307,7 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 | `ST_*` | Tryb 7: rozmiar i gęstość siatki, jasność linii, wysokość płachty, okres orbity Ziemi, siatka „w środku” (`ST_INSIDE_SCALE`), sondy (`ST_YEARS_PER_S`, `ST_TIME_EFFECT`) |
 | `GALLERY_*`, `SURFACE_*` | Tryb 2: galeria miniatur (odległość, odstępy, rozmiar), widok z powierzchni |
 | `J_SCALE_START_M`, `J_ATMOSPHERE_KM`, `J_SUN_ELEVATION_DEG` | Tryb 5: skala na starcie (1 = człowiek w prawdziwej wielkości), grubość atmosfery, wysokość Słońca nad człowiekiem |
-| `J_SLOW_AT`, `J_SLOW_FACTOR`, `J_SLOW_HALF`, `J_SLOW_RAMP` | Tryb 5: gdzie lot zwalnia (skale widoków), jak bardzo, na jakim odcinku i jak płynnie |
+| `J_SLOW_AT`, `J_SLOW_FACTOR`, `J_SLOW_HALF`, `J_SLOW_RAMP` | Tryb 5: domyślne zwolnienia (przycisk **Domyślne**) – gdzie lot zwalnia (skale widoków), jak bardzo, na jakim odcinku i jak płynnie; `J_SLOW_FACTORS` / `J_SLOW_HALVES` – kroki przycisków Słabiej/Mocniej i Krócej/Dłużej |
 | `HIST_POINTS`, `HIST_BRIGHTNESS`, `HIST_SPEEDS`, `HIST_DISTANCE_M` | Tryb 10 (w sekcji Trybu 10): liczba i jasność punktów, tempa, odległość sceny; długość rozdziałów – pole `dur` w tablicy `HIST` |
 | `T4_*` | Tryb 11: rozmiar i odległość bryły, siła perspektywy cienia (`T4_EYE_W`), zakres ruchu w 4. wymiarze, prędkość obrotu i rozpędu gałki |
 | `SR_*` | Tryb 8: „prędkość światła” w goglach, długość toru i statku, wysokość zegara świetlnego, prędkości do wyboru |

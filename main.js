@@ -377,10 +377,14 @@ const J_SUN_ELEVATION_DEG = 55;        // Podróż: Słońce tak wysoko nad czł
 // Podróż: w tych miejscach (log10 m/rok św.) przelot zwalnia na kilka sekund, żeby nacieszyć się widokiem:
 //  3,3 – cały Układ Słoneczny przed Tobą · −0,6 – gwiazdy mijają Cię koło głowy · −4,6 – widać całą Drogę Mleczną ·
 //  −6,4 – mijają Cię galaktyki
+//  (to ustawienia domyślne – w menu Podróży, na pasku „Człowiek → Kosmos”, można je zmienić i zapisać)
 const J_SLOW_AT = [3.3, -0.6, -4.6, -6.4];
 const J_SLOW_FACTOR = 0.07;            // tam prędkość = tyle × zwykła (mniej = dłużej)
 const J_SLOW_HALF = 0.15;              // połowa szerokości strefy wolnego lotu (w rzędach wielkości)
 const J_SLOW_RAMP = 0.3;               // płynne hamowanie / przyspieszanie (w rzędach wielkości)
+const J_SLOW_FACTORS = [0.5, 0.3, 0.2, 0.12, 0.07, 0.04, 0.025, 0.015];   // „Słabiej / Mocniej” w menu
+const J_SLOW_HALVES = [0.05, 0.1, 0.15, 0.25, 0.4, 0.6, 0.9];             // „Krócej / Dłużej” w menu
+const J_SLOW_STORE = 'vr-cosmos.podroz.zwolnienia';                       // klucz zapisu w pamięci przeglądarki
 
 // --- Menu (panel w VR) ------------------------------------------------
 const MENU_WIDTH_M = 0.48;          // szerokość panelu [m]
@@ -6429,12 +6433,134 @@ function mwSetEarthDir(dir) {
 }
 function mwZoom(decades) { state.mwAnim = null; state.mwLog = THREE.MathUtils.clamp(state.mwLog + decades, mwLogMin(), mwLogMax()); }
 function mwGoTo(log) { state.mwAnim = { to: log, t: 0 }; }
-// Podróż: mnożnik prędkości przelotu – przy ciekawych widokach (J_SLOW_AT) lot zwalnia
+function mwSeek(log) { state.mwAnim = { to: THREE.MathUtils.clamp(log, mwLogMin(), mwLogMax()), t: 1, fast: true }; }   // skok z paska: szybko, bez zwolnień
+// Podróż: mnożnik prędkości przelotu – w strefach zwolnień (state.jSlows: miejsce, siła, szerokość) lot zwalnia
 function jSlow(L) {
   if (!state.journey) return 1;
-  let k = 0;
-  for (const c of J_SLOW_AT) k = Math.max(k, 1 - THREE.MathUtils.smoothstep(Math.abs(L - c), J_SLOW_HALF, J_SLOW_HALF + J_SLOW_RAMP));
-  return 1 - (1 - J_SLOW_FACTOR) * k;
+  let m = 1;
+  for (const z of state.jSlows) {
+    const k = 1 - THREE.MathUtils.smoothstep(Math.abs(L - z.at), z.half, z.half + J_SLOW_RAMP);
+    m = Math.min(m, 1 - (1 - z.f) * k);
+  }
+  return m;
+}
+// --- strefy zwolnień: ustawianie na pasku w menu, zapis w pamięci przeglądarki (localStorage) ---
+const jSlowDefaults = () => J_SLOW_AT.map(at => ({ at, f: J_SLOW_FACTOR, half: J_SLOW_HALF }));
+const jSlowJSON = list => JSON.stringify(list.map(z => [+z.at.toFixed(3), z.f, z.half]));
+function jSlowParse(txt) {
+  try {
+    const a = JSON.parse(txt);
+    if (!Array.isArray(a)) return null;
+    const list = a.filter(z => Array.isArray(z) && z.length === 3 && z.every(Number.isFinite))
+      .map(([at, f, half]) => ({ at: THREE.MathUtils.clamp(at, J_LOG_MIN, J_LOG_MAX), f: THREE.MathUtils.clamp(f, 0.005, 1), half: THREE.MathUtils.clamp(half, 0.02, 2) }));
+    return list.length === a.length ? list : null;
+  } catch (e) { return null; }
+}
+function jSlowLoadSaved() {
+  let txt = null;
+  try { txt = localStorage.getItem(J_SLOW_STORE); } catch (e) { /* brak dostępu do pamięci – zostają domyślne */ }
+  const list = txt ? jSlowParse(txt) : null;
+  state.jSlowSaved = list ? jSlowJSON(list) : null;
+  return list;
+}
+state.jSlows = jSlowLoadSaved() || jSlowDefaults();
+state.jSel = -1;                                      // wybrana strefa (indeks) albo −1
+state.jDragZone = false;                              // przeciągam wybraną strefę po pasku
+state.jMsg = null;                                    // krótki komunikat na pasku („Zapisano” itp.)
+const jSlowDirty = () => jSlowJSON(state.jSlows) !== (state.jSlowSaved || jSlowJSON(jSlowDefaults()));
+// położenie na pasku (0 = człowiek, 1 = cały kosmos) ↔ skala L
+const jBarF = L => (J_LOG_MAX - L) / (J_LOG_MAX - J_LOG_MIN);
+const jBarL = f => J_LOG_MAX - f * (J_LOG_MAX - J_LOG_MIN);
+function jFlash(text) { state.jMsg = { text, until: performance.now() + 2500 }; }
+function jSort() {                                    // strefy po kolei od człowieka; wybór idzie za strefą
+  const sel = state.jSlows[state.jSel];
+  state.jSlows.sort((a, b) => b.at - a.at);
+  state.jSel = sel ? state.jSlows.indexOf(sel) : -1;
+}
+// klik / naciśnięcie spustu na pasku: blisko strefy – wybierz ją (i można ją przeciągać); gdzie indziej – leć tam
+function jBarPress(f) {
+  let best = -1, bd = 0.025;
+  state.jSlows.forEach((z, i) => { const d = Math.abs(jBarF(z.at) - f); if (d < bd) { bd = d; best = i; } });
+  if (best >= 0) { state.jSel = best; state.jDragZone = true; }
+  else { state.jSel = -1; state.jDragZone = false; mwSeek(jBarL(f)); }
+  drawMenu();
+}
+function jBarDrag(f) {
+  const z = state.jSlows[state.jSel];
+  if (state.jDragZone && z) { z.at = jBarL(f); jSort(); }
+  else mwSeek(jBarL(f));
+  drawMenu();
+}
+function jSlowAction(id) {
+  const list = state.jSlows, z = list[state.jSel];
+  const step = (arr, v, d) => { let i = 0; for (let k = 0; k < arr.length; k++) if (Math.abs(arr[k] - v) < Math.abs(arr[i] - v)) i = k; return arr[THREE.MathUtils.clamp(i + d, 0, arr.length - 1)]; };
+  if (id === 'jzAdd') {
+    const L = state.mwLog, near = list.findIndex(q => Math.abs(q.at - L) < 0.1);
+    if (near >= 0) { state.jSel = near; jFlash('Tu już jest strefa – wybrana'); }
+    else { list.push({ at: L, f: J_SLOW_FACTOR, half: J_SLOW_HALF }); state.jSel = list.length - 1; jSort(); jFlash('Dodano zwolnienie w tym miejscu'); }
+  } else if (id === 'jzSave') {
+    try { localStorage.setItem(J_SLOW_STORE, jSlowJSON(list)); state.jSlowSaved = jSlowJSON(list); jFlash('Zapisano – zostanie po ponownym otwarciu'); }
+    catch (e) { jFlash('Nie udało się zapisać (pamięć przeglądarki zablokowana)'); }
+  } else if (id === 'jzDefault') {
+    state.jSlows = jSlowDefaults(); state.jSel = -1; jFlash('Przywrócono domyślne (naciśnij Zapisz, by zachować)');
+  } else if (!z) jFlash('Najpierw wybierz strefę na pasku albo naciśnij „Dodaj tutaj”');
+  else if (id === 'jzDel') { list.splice(state.jSel, 1); state.jSel = -1; jFlash('Usunięto zwolnienie'); }
+  else if (id === 'jzLess') z.f = step(J_SLOW_FACTORS, z.f, -1);
+  else if (id === 'jzMore') z.f = step(J_SLOW_FACTORS, z.f, 1);
+  else if (id === 'jzShort') z.half = step(J_SLOW_HALVES, z.half, -1);
+  else if (id === 'jzLong') z.half = step(J_SLOW_HALVES, z.half, 1);
+  drawMenu();
+}
+// ile mniej więcej sekund trwa przelot przez strefę (przy obecnej prędkości z suwaka)
+function jZoneSeconds(z) {
+  let t = 0;
+  const a = z.at - z.half - J_SLOW_RAMP, b = z.at + z.half + J_SLOW_RAMP, n = 60, h = (b - a) / n;
+  for (let i = 0; i < n; i++) {
+    const L = a + (i + 0.5) * h, k = 1 - THREE.MathUtils.smoothstep(Math.abs(L - z.at), z.half, z.half + J_SLOW_RAMP);
+    t += h / (state.mwSpeed * (1 - (1 - z.f) * k)) - h / state.mwSpeed;
+  }
+  return t + (2 * z.half) / state.mwSpeed;            // dodatkowy czas + przelot przez środek
+}
+// miejsca na pasku (log10 m w goglach na rok św.)
+const J_BAR_MARKS = [[J_LOG_MAX, 'Człowiek'], [8.9, 'Ziemia'], [3.3, 'Układ Słoneczny'], [-0.6, 'Gwiazdy'], [-4.6, 'Droga Mleczna'], [-6.4, 'Galaktyki'], [J_LOG_MIN, 'Kosmos']];
+function drawJourneyBar(ctx, b) {
+  const x0 = b.x + 30, x1 = b.x + b.w - 30, yT = b.y + 70, X = f => x0 + (x1 - x0) * THREE.MathUtils.clamp(f, 0, 1);
+  const z = state.jSlows[state.jSel], now = performance.now();
+  let title;
+  if (state.jMsg && now < state.jMsg.until) title = state.jMsg.text;
+  else if (z) title = `Zwolnienie ${state.jSel + 1}/${state.jSlows.length}:  ${Math.round(1 / z.f)}× wolniej  ·  ok. ${Math.max(1, Math.round(jZoneSeconds(z)))} s`;
+  else title = `Zwolnienia (${state.jSlows.length})  ·  kliknij strefę, by ją wybrać · gdzie indziej: leć tam`;
+  if (jSlowDirty()) title += '  ·  niezapisane';
+  ctx.font = 'bold 24px system-ui, sans-serif';
+  ctx.fillText(title, b.x + b.w / 2, b.y + 22);
+  const fCur = jBarF(state.mwLog);
+  ctx.fillStyle = '#1a2340'; roundRect(ctx, x0, yT - 6, x1 - x0, 12, 6); ctx.fill();
+  ctx.fillStyle = '#4f6fb0'; roundRect(ctx, x0, yT - 6, Math.max(12, X(fCur) - x0), 12, 6); ctx.fill();
+  // strefy: „górka” – wyższa = mocniejsze zwolnienie, szersza = dłuższe
+  state.jSlows.forEach((q, i) => {
+    const xa = X(jBarF(q.at + q.half + J_SLOW_RAMP)), xb = X(jBarF(q.at - q.half - J_SLOW_RAMP));
+    const xc = X(jBarF(q.at)), hgt = 8 + 26 * Math.log(1 / q.f) / Math.log(1 / 0.015);
+    const ia = X(jBarF(q.at + q.half)), ib = X(jBarF(q.at - q.half));
+    ctx.fillStyle = i === state.jSel ? '#ffd34d' : '#ff8a3a';
+    ctx.beginPath(); ctx.moveTo(xa, yT - 6);
+    ctx.bezierCurveTo((xa + ia) / 2, yT - 6, (xa + ia) / 2, yT - 6 - hgt, ia, yT - 6 - hgt);
+    ctx.lineTo(ib, yT - 6 - hgt);
+    ctx.bezierCurveTo((ib + xb) / 2, yT - 6 - hgt, (ib + xb) / 2, yT - 6, xb, yT - 6);
+    ctx.closePath(); ctx.fill();
+    if (i === state.jSel) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }
+    ctx.fillRect(xc - 1.5, yT - 6, 3, 12);
+  });
+  // obecne położenie
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(X(fCur), yT, 11, 0, Math.PI * 2); ctx.fill();
+  // podpisy miejsc (na przemian w dwóch rzędach, żeby się nie nakładały)
+  ctx.font = '16px system-ui, sans-serif'; ctx.fillStyle = '#a9b8d8';
+  J_BAR_MARKS.forEach(([L, name], i) => {
+    const x = X(jBarF(L));
+    ctx.fillRect(x - 1, yT + 7, 2, i % 2 ? 6 : 18);
+    ctx.textAlign = i === 0 ? 'left' : i === J_BAR_MARKS.length - 1 ? 'right' : 'center';
+    ctx.fillText(name, i === 0 ? x - 8 : i === J_BAR_MARKS.length - 1 ? x + 8 : x, yT + (i % 2 ? 24 : 38));
+  });
+  ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
 }
 // Podróż: rozsuwanie dłoni – zmiana skali też zwalnia przy ciekawych widokach
 function journeyPinch() {
@@ -6461,7 +6587,8 @@ function mwStepAnim(dt) {
   if (a) {                                            // przelot przyciskiem: płynny start i hamowanie, zwalnia przy widokach
     a.t += dt;
     const d = a.to - state.mwLog;
-    const v = state.mwSpeed * jSlow(state.mwLog) * Math.min(1, 0.25 + a.t) * Math.min(1, 0.1 + Math.abs(d) / 0.5);
+    const v = a.fast ? Math.max(state.mwSpeed, 3 * Math.abs(d))
+      : state.mwSpeed * jSlow(state.mwLog) * Math.min(1, 0.25 + a.t) * Math.min(1, 0.1 + Math.abs(d) / 0.5);
     state.mwLog += Math.sign(d) * Math.min(Math.abs(d), v * dt);
     if (Math.abs(a.to - state.mwLog) < 1e-4) { state.mwLog = a.to; state.mwAnim = null; }
   }
@@ -8921,7 +9048,7 @@ function drawT4W(ctx, b) {
 // =====================================================================
 const MENU_CANVAS_W = 1024, MENU_CANVAS_H = 730;
 // wysokość narysowanej części panelu (tryby z dodatkowymi rzędami przycisków mają wyższy panel)
-const menuUsedH = () => ({ 3: 716, 11: 716, 12: 716, 13: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
+const menuUsedH = () => ({ 3: 716, 10: 716, 11: 716, 12: 716, 13: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
 const MENU_HEIGHT_M = MENU_WIDTH_M * MENU_CANVAS_H / MENU_CANVAS_W;
 // kolejność trybów w menu (numer na przycisku = miejsce na tej liście; dawne Tryby 5 „Kosmos” i 7 „Galaktyka”
 // są teraz częścią Podróży – od człowieka do całego kosmosu)
@@ -8977,6 +9104,10 @@ const menuButtons = [
   { id: 'speed', slider: true, x: 292, y: 332, w: 440, h: 112, modes: [6, 10] },
   { id: 'jAll', label: '◀ Cały kosmos', x: 18, y: 332, w: 262, h: 112, modes: [10], small: true },
   { id: 'jHuman', label: 'Człowiek ▶', x: 744, y: 332, w: 262, h: 112, modes: [10], small: true },
+  // Podróż: pasek „człowiek → kosmos” ze strefami zwolnień i przyciski do ich ustawiania
+  { id: 'jBar', draw: drawJourneyBar, press: jBarPress, drag: jBarDrag, x: 18, y: 456, w: 988, h: 116, modes: [10] },
+  ...[['jzAdd', 'Dodaj tutaj'], ['jzDel', 'Usuń'], ['jzLess', 'Słabiej'], ['jzMore', 'Mocniej'], ['jzShort', 'Krócej'], ['jzLong', 'Dłużej'], ['jzSave', 'Zapisz'], ['jzDefault', 'Domyślne']]
+    .map(([id, label], i) => ({ id, label, x: 18 + i * 124, y: 588, w: 118, h: 116, modes: [10], small: true, font: 'bold 21px system-ui, sans-serif' })),
   { id: 'next', label: 'Większy (A) ▶', x: 744, y: 332, w: 262, h: 112, modes: [6], small: true },
   { id: 'knife', label: () => state.knife ? 'Nóż: WŁ (A)' : 'Nóż: wył (A)', x: 330, y: 332, w: 340, h: 112, modes: [2, 4] },
   { id: 'surf', label: () => (state.surf ? 'Wróć z powierzchni (X)' : state.surfPick ? 'Wyceluj w planetę i naciśnij spust…' : 'Stań na powierzchni planety (X)'),
@@ -8992,7 +9123,7 @@ const MENU_HINTS = {
   6: 'Gałka: zoom · A/B: skok · spust na obiekcie: obracaj się wokół niego (gałka lewo/prawo)',
   7: 'Gałka/2 ręce: Galaktyka → Słońce → Ziemia · suwak: prędkość lotu',
   8: 'Spust: chwyć obiekt i włóż w siatkę · gałka: obróć siatkę · sondy: porównaj upływ czasu',
-  10: 'Gałka/2 ręce: od człowieka do całego kosmosu i z powrotem · suwak: prędkość',
+  10: 'Gałka/2 ręce: człowiek ↔ kosmos · pasek: skocz tam lub wybierz zwolnienie',
   12: 'Suwak / prawa gałka ◀ ▶: czas · A: pauza · B: dalej · spust: obróć scenę',
   13: 'Spust: weź do ręki · prawa gałka: obrót 4D · lewa ▲▼: 4. wymiar · A: bryła · B: widok',
   11: 'Wybierz orbital albo pierwiastek · spust: obracaj atom · gałka/2 ręce: obrót i powiększenie',
@@ -9093,6 +9224,7 @@ function onMenuButton(button) {
   if (button.id.startsWith('temp')) { setM3Temperature(+button.id.slice(4)); return; }
   if (button.id.startsWith('ev_')) { m3StartEvent(button.id.slice(3)); return; }
   if (button.id.startsWith('t4')) { t4Menu(button.id); drawMenu(); return; }
+  if (button.id.startsWith('jz')) { jSlowAction(button.id); return; }
   if (button.id.startsWith('hspd')) { state.hist.speed = HIST_SPEEDS[+button.id.slice(4)]; histSetPlaying(true); return; }
   switch (button.id) {
     case 'hide': setMenuHidden(true); break;
@@ -9202,8 +9334,9 @@ function layoutMode(mode) {
 }
 
 // Suwak: pozycja trafienia na pasku -> prędkość
-function sliderFromUV(uv, b = menuButtons.find(x => x.id === 'speed')) {
+function sliderFromUV(uv, b = menuButtons.find(x => x.id === 'speed'), press = false) {
   const x = uv.x * MENU_CANVAS_W, f = (x - (b.x + 30)) / (b.w - 60);
+  if (press && b.press) { b.press(THREE.MathUtils.clamp(f, 0, 1)); return; }
   if (b.drag) { b.drag(THREE.MathUtils.clamp(f, 0, 1)); return; }
   setScaleSpeedFromFraction(f);
 }
@@ -9370,7 +9503,7 @@ function onPressStart(ctrl, source) {
   if (ui) {                                     // interfejs ma pierwszeństwo przed chwytaniem
     ctrl.userData.uiPress = source;
     if (ui.kind === 'tab') setMenuHidden(false);
-    else if (ui.button && (ui.button.id === 'speed' || ui.button.drag)) { state.sliderCtrl = ctrl; state.sliderBtn = ui.button; sliderFromUV(ui.hit.uv, ui.button); }
+    else if (ui.button && (ui.button.id === 'speed' || ui.button.drag)) { state.sliderCtrl = ctrl; state.sliderBtn = ui.button; sliderFromUV(ui.hit.uv, ui.button, true); }
     else if (ui.button) { if (source === 'select') onMenuButton(ui.button); }
     else if (startGrab(menuMesh, ctrl, MENU_GRAB)) ctrl.userData.grabSource = source;   // tło panelu = uchwyt
     return;
@@ -9427,7 +9560,7 @@ function onPressEnd(ctrl, source) {
   if (state.m5Hands.delete(ctrl)) state.m5Pinch = null;
   if (ctrl.userData.uiPress === source) {
     ctrl.userData.uiPress = null;
-    if (state.sliderCtrl === ctrl) state.sliderCtrl = null;
+    if (state.sliderCtrl === ctrl) { state.sliderCtrl = null; state.jDragZone = false; }
   }
   if (ctrl.userData.grabTarget && ctrl.userData.grabSource === source) {
     ctrl.userData.grabSource = null;
@@ -9578,7 +9711,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   else if (!ui && state.mode === 6) scaleFocusClick(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
   else if (!ui && state.mode === 2 && state.surfPick) surfaceAction(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
   else if (!ui && state.mode === 3 && state.m3Pick) { const P = pickPerson(raycaster.ray.origin.clone(), raycaster.ray.direction.clone()); if (P) startFollow(P); }
-  else if (ui && ui.button && (ui.button.id === 'speed' || ui.button.drag)) sliderFromUV(ui.hit.uv, ui.button);
+  else if (ui && ui.button && (ui.button.id === 'speed' || ui.button.drag)) sliderFromUV(ui.hit.uv, ui.button, true);
   else if (ui && ui.button) onMenuButton(ui.button);
 });
 renderer.domElement.addEventListener('dblclick', e => {
@@ -9952,6 +10085,6 @@ window.solar = {
   shelf2, shelf4, m3Planet, people, universe, galaxies, cosmos, menuMesh, menuTab, floaters, controllers,
   setMode, startFocus, cutItem, glueAll, startGrab, endGrab, updateGrabs, grabs, zoomSystemAround,
   setKnife, updateKnife, tryKnifeCut, grabShelf, setMenuHidden, onPressStart, onPressEnd, startBehavior, startFollow, stopFollow, m3Extras, m3Features, setM3Zoom, rotateM3Planet, m3CosmosParts,
-  m3W, m3StartEvent, m3EndEvent, setM3Temperature, m3Atmo, mwSkyUniforms, mwPivot, jSlow, stars, makeGlobeSampler, mwQuatSol,
+  m3W, m3StartEvent, m3EndEvent, setM3Temperature, m3Atmo, mwSkyUniforms, mwPivot, jSlow, jSlowAction, jBarPress, jBarDrag, stars, makeGlobeSampler, mwQuatSol,
   models, scaleItems, scaleJump, scaleZoom, m3Surface, layoutMode, mwGoTo, mwZoom, mw, stObjects, stRoot, toggleSheet, mwPath, stProbes, toggleProbes, toggleInside, sr, setSrSpeed, toggleSrShip, srShip, journey, layoutMode10, surfaceAction, atom, atomSet, hist, HIST, histSeek, histSetPlaying, t4, T4_SHAPES, t4Menu, t4SetW, m3Ride, enterSurface, exitSurface, scaleFocusClick, turnAroundFocus, pitchSystem,
 };
