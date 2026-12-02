@@ -37,11 +37,12 @@ Jedenaście trybów (przełączane na panelu menu):
 - **Tryb 4 – Obiekty:** czarna dziura, pulsar, biały karzeł, Ziemia (dla porównania) i kometa. Są w wygodnych rozmiarach, a prawdziwe
   rozmiary podają tabliczki. Pulsar i białego karła można przeciąć.
 - **Tryb 5 – Podróż (od człowieka do całego kosmosu):** jedna ciągła skala, tylko przybliżanie i oddalanie
-  (bez obracania): człowiek i autobus (1 m = 1 m, niebieskie niebo, Słońce) → wieża Eiffla → Mount Everest
-  (widok przesuwa się na górę, a potem obraca „w dół” – patrzysz na nią z góry i oddalasz się prostopadle od
-  Ziemi) → Tokio, największe miasto świata (ok. 100 km zabudowy) → satelita przelatuje przed Tobą na orbicie
-  (420 km nad Ziemią) → niebo ciemnieje, pojawiają się gwiazdy → cała Ziemia z cienką niebieską poświatą
-  atmosfery → Księżyc → Układ Słoneczny → najbliższe gwiazdy → Droga Mleczna → Grupa Lokalna (Andromeda) →
+  (bez obracania): człowiek (1 m = 1 m, niebieskie niebo, Słońce) → kamera odjeżdża ukośnie, 45° nad gruntem,
+  ze środkiem widoku cały czas na człowieku; mijasz autobus (po prawej), wieżę Eiffla i Mount Everest → po
+  minięciu Everestu kamera schodzi do widoku prostopadle na grunt i oddalasz się prosto od Ziemi; z boku
+  wyłania się Tokio, największe miasto świata (ok. 100 km zabudowy). Góry i wieża znikają dopiero, gdy są
+  mniejsze niż piksel → niebo ciemnieje, pojawiają się gwiazdy → cała Ziemia z cienką niebieską poświatą
+  atmosfery → Ziemia i Księżyc z przerywaną kreską i odległością 384 400 km → Układ Słoneczny → najbliższe gwiazdy → Droga Mleczna → Grupa Lokalna (Andromeda) →
   sieć kosmiczna galaktyk. Grunt wokół człowieka ma tę samą teksturę co kula Ziemi (wycinek z niej plus drobne
   szczegóły), więc przy oddalaniu płynnie zamienia się w planetę. W naszym ramieniu Galaktyki gwiazdy mają
   prawdziwą gęstość (ok. 0,004 na rok świetlny³, 55 tys. gwiazd do 160 lat św.), a gęsty fragment ramienia
@@ -309,7 +310,7 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 | `ST_*` | Tryb 7: rozmiar i gęstość siatki, jasność linii, wysokość płachty, okres orbity Ziemi, siatka „w środku” (`ST_INSIDE_SCALE`), sondy (`ST_YEARS_PER_S`, `ST_TIME_EFFECT`) |
 | `GALLERY_*`, `SURFACE_*` | Tryb 2: galeria miniatur (odległość, odstępy, rozmiar), widok z powierzchni |
 | `J_SCALE_START_M`, `J_ATMOSPHERE_KM`, `J_SUN_ELEVATION_DEG` | Tryb 5: skala na starcie (1 = człowiek w prawdziwej wielkości), grubość atmosfery, wysokość Słońca nad człowiekiem |
-| `J_FOCUS_*`, `J_TILT_*`, `J_UNTILT_*`, `J_CITY_*`, `J_SAT_*` | Tryb 5, etap Ziemi: kiedy widok przechodzi na Everest i na Tokio, kiedy obraca się „w dół” i wraca do poziomu, położenie i wielkość Tokio, wysokość orbity, moment, czas przelotu i wielkość satelity |
+| `J_TILT45_*`, `J_TILT_*`, `J_UNTILT_*`, `J_*_POS_M`, `J_CITY_*` | Tryb 5, etap Ziemi: kiedy kamera unosi się do 45°, kiedy schodzi do widoku prostopadle na grunt i kiedy wraca do poziomu; gdzie stoją autobus, wieża Eiffla, Everest i Tokio (względem człowieka) |
 | `J_SLOW_AT`, `J_SLOW_FACTOR`, `J_SLOW_HALF`, `J_SLOW_RAMP` | Tryb 5: domyślne zwolnienia (przycisk **Domyślne**) – gdzie lot zwalnia (skale widoków), jak bardzo, na jakim odcinku i jak płynnie; `J_SLOW_FACTORS` / `J_SLOW_HALVES` – kroki przycisków Słabiej/Mocniej i Krócej/Dłużej |
 | `HIST_POINTS`, `HIST_BRIGHTNESS`, `HIST_SPEEDS`, `HIST_DISTANCE_M` | Tryb 10 (w sekcji Trybu 10): liczba i jasność punktów, tempa, odległość sceny; długość rozdziałów – pole `dur` w tablicy `HIST` |
 | `T4_*` | Tryb 11: rozmiar i odległość bryły, siła perspektywy cienia (`T4_EYE_W`), zakres ruchu w 4. wymiarze, prędkość obrotu i rozpędu gałki |

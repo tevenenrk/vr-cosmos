@@ -373,18 +373,15 @@ const SR_SPEEDS = [0, 0.1, 0.5, 0.87, 0.99, 0.999];   // prędkości do wyboru (
 // --- Tryb 10: podróż od człowieka do całego kosmosu -----------------------------
 const J_SCALE_START_M = 1;             // na starcie 1 m w goglach = 1 m naprawdę (człowiek w prawdziwej wielkości)
 // Podróż, etap Ziemi (L = log10 m w goglach na rok św.; mniej = dalej):
-//  punkt widzenia przesuwa się z człowieka na Mount Everest, potem widok obraca się tak, że patrzysz z góry
-//  prostopadle na grunt i oddalasz się prosto od Ziemi; dalej Tokio, satelita na orbicie i cała Ziemia
-const J_FOCUS_EV_FROM = 12.8, J_FOCUS_EV_TO = 12.1;        // tu punkt widzenia przechodzi z człowieka na Everest
-const J_TILT_FROM = 11.95, J_TILT_TO = 11.25;              // tu widok obraca się „w dół” – na grunt z góry
-const J_FOCUS_CITY_FROM = 11.25, J_FOCUS_CITY_TO = 10.75;  // tu punkt widzenia przechodzi z Everestu na Tokio
+//  środek widoku cały czas na człowieku; kamera odjeżdża ukośnie (45° do gruntu), mijając autobus, wieżę Eiffla
+//  i Mount Everest (stoją za Tobą, więc przelatują obok), potem schodzi do widoku prostopadle na grunt;
+//  z boku wyłania się Tokio, a dalej cała Ziemia i Księżyc
+const J_TILT45_FROM = 15.4, J_TILT45_TO = 13.9;            // tu kamera unosi się do 45° nad gruntem
+const J_TILT_FROM = 11.8, J_TILT_TO = 11.2;                 // tu (po minięciu Everestu) – do widoku prostopadle na grunt
 const J_UNTILT_FROM = 8.5, J_UNTILT_TO = 7.6;              // tu (cała Ziemia jest już mała) widok wraca do poziomu
+const J_BUS_POS_M = [7, 26], J_EIFFEL_POS_M = [-160, 430], J_EVEREST_POS_M = [4500, 12500];   // (x w prawo, z do tyłu) [m]
 const J_CITY_POS_M = [-70000, -30000];                     // środek Tokio względem człowieka (x, z) [m]
 const J_CITY_SIZE_M = 130000;                              // bok obrazka miasta [m] (zabudowa ok. 100 km średnicy)
-const J_SAT_ALT_M = 420000;                                // satelita: wysokość orbity (jak ISS) [m]
-const J_SAT_START = 10.35;                                 // satelita rusza, gdy oddalisz się tak daleko (ok. 550 km nad Ziemią)
-const J_SAT_PASS_S = 6;                                    // ile sekund przelatuje przed Tobą
-const J_SAT_SIZE_M = 0.14;                                 // wielkość satelity w goglach (prawdziwy byłby niewidoczny)
 const J_ATMOSPHERE_KM = 100;           // Podróż: grubość atmosfery (niebieskie niebo z bliska, poświata nad brzegiem Ziemi z kosmosu)
 const J_SUN_ELEVATION_DEG = 55;        // Podróż: Słońce tak wysoko nad człowiekiem (dzień)
 // Podróż: w tych miejscach (log10 m/rok św.) przelot zwalnia na kilka sekund, żeby nacieszyć się widokiem:
@@ -6092,7 +6089,7 @@ const journey = (() => {
   const A = 0.6, NR = 140, NS = 160, CAP_W = J_EARTH_R * Math.sin(A), CAP_P = 0.6;
   const pos = [], col = [], uv = [], idx = [];
   const c = new THREE.Color(), c2 = new THREE.Color();
-  const EV = new THREE.Vector3(14000, 0, -26000);                 // Everest: 30 km na wprost i w prawo
+  const EV = new THREE.Vector3(J_EVEREST_POS_M[0], 0, J_EVEREST_POS_M[1]);   // Everest: za Tobą, w prawo
   const vtx = (x, y, z) => {
     pos.push(x, y, z);
     const rho = Math.hypot(x, z), rq = Math.pow(rho / CAP_W, CAP_P);
@@ -6146,7 +6143,7 @@ const journey = (() => {
     mode7Group.add(label);
     return { def, g, label, mixer: m.userData.mixer || null, top: def.sizeM };
   };
-  const items = [put('human', 0, 0, Math.PI), put('bus', 6, -14, 0.4), put('eiffel', -170, -420, 0.3), put('everest', EV.x, EV.z, 0)];
+  const items = [put('human', 0, 0, Math.PI), put('bus', J_BUS_POS_M[0], J_BUS_POS_M[1], 0.4), put('eiffel', J_EIFFEL_POS_M[0], J_EIFFEL_POS_M[1], 0.3), put('everest', EV.x, EV.z, 0)];
   // Ziemia (model z teksturą) – zastępuje Ziemię z Trybu 7; ląd u góry
   const earthV = buildVisual(BODIES.find(b => b.id === 'earth'), 1), earth = earthV.group;
   for (const m of earthV.materials || []) jHazeShader(m, skyU, false);
@@ -6229,7 +6226,7 @@ journey.city = (() => {
   const M = 48, S = J_CITY_SIZE_M, [cx, cz] = J_CITY_POS_M, R = J_EARTH_R, pos = [], uv = [], idx = [];
   for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) {
     const x = cx + (i / M - 0.5) * S, z = cz + (j / M - 0.5) * S;
-    pos.push(x, Math.sqrt(R * R - x * x - z * z) - R + 60, z); uv.push(i / M, 1 - j / M);
+    pos.push(x, Math.sqrt(R * R - x * x - z * z) - R + 700, z); uv.push(i / M, 1 - j / M);
   }
   for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const a = j * (M + 1) + i; idx.push(a, a + M + 1, a + 1, a + 1, a + M + 1, a + M + 2); }
   const geo = new THREE.BufferGeometry();
@@ -6248,46 +6245,24 @@ journey.city = (() => {
   mode7Group.add(label);
   return { mesh, mat, label, top: new THREE.Vector3(cx, Math.sqrt(R * R - cx * cx - cz * cz) - R + 3000, cz) };
 })();
-// satelita na orbicie (ok. 420 km nad Ziemią, jak Międzynarodowa Stacja Kosmiczna) – przelatuje przed Tobą,
-// gdy oddalasz się od Ziemi; powiększony, bo prawdziwy (ok. 100 m) w tej skali byłby mniejszy od ziarenka piasku
-journey.sat = (() => {
-  const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({ color: 0xdedee6, metalness: 0.6, roughness: 0.35 });
-  const panel = new THREE.MeshStandardMaterial({ color: 0x2b4fa8, metalness: 0.3, roughness: 0.35, emissive: 0x0c1838 });
-  const gold = new THREE.MeshStandardMaterial({ color: 0xc9a24a, metalness: 0.7, roughness: 0.4 });
-  const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
-  box(1, 0.03, 0.03, metal);                                              // kratownica
-  for (const sx of [-1, 1]) for (const k of [0.32, 0.46]) {               // skrzydła paneli słonecznych
-    box(0.1, 0.004, 0.34, panel, sx * k, 0, 0.19); box(0.1, 0.004, 0.34, panel, sx * k, 0, -0.19);
-  }
-  const mod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.36, 16), gold);  // moduły mieszkalne
-  mod.rotation.x = Math.PI / 2; g.add(mod);
-  box(0.05, 0.05, 0.12, metal, 0, 0, 0.22);
-  box(0.16, 0.004, 0.06, metal, 0, 0.03, -0.05);                          // radiatory
-  g.scale.setScalar(J_SAT_SIZE_M);
-  g.visible = false;
-  mode7Group.add(g);
-  const label = makeLabel('Satelita na orbicie · 420 km nad Ziemią · 7,7 km/s (powiększony)');
-  label.material.depthTest = false; label.renderOrder = 40;
+// jak bardzo widok jest obrócony „w dół” (0 = normalnie, 0,5 = kamera 45° nad gruntem, 1 = prostopadle na grunt)
+function jTilt(L) {
+  const up45 = 1 - THREE.MathUtils.smoothstep(L, J_TILT45_TO, J_TILT45_FROM);
+  const up90 = 1 - THREE.MathUtils.smoothstep(L, J_TILT_TO, J_TILT_FROM);
+  return 0.5 * (up45 + up90) * THREE.MathUtils.smoothstep(L, J_UNTILT_TO, J_UNTILT_FROM);
+}
+// Ziemia – Księżyc: kreska z odległością (widać, jak daleko jest Księżyc)
+journey.em = (() => {
+  const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(1, 0, 0)]);
+  const line = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: 0x9fb4e0, dashSize: 0.03, gapSize: 0.02, transparent: true, opacity: 0.8, depthWrite: false }));
+  line.frustumCulled = false;
+  line.visible = false;
+  mode7Group.add(line);
+  const label = makeLabel('Ziemia – Księżyc: 384 400 km · zmieściłoby się tu 30 Ziem');
   label.visible = false;
   mode7Group.add(label);
-  return { g, label };
+  return { line, label };
 })();
-state.jSatU = -2;
-// punkt, na który patrzysz (na gruncie, w metrach względem człowieka): człowiek → Everest → Tokio
-const _jFq = new THREE.Quaternion(), _jF = new THREE.Vector3(), _jF0 = new THREE.Vector3(0, -J_EARTH_R, 0);
-function jFocusQuat(L) {
-  const a = 1 - THREE.MathUtils.smoothstep(L, J_FOCUS_EV_TO, J_FOCUS_EV_FROM);
-  const b = 1 - THREE.MathUtils.smoothstep(L, J_FOCUS_CITY_TO, J_FOCUS_CITY_FROM);
-  const ev = journey.ev, [cx, cz] = J_CITY_POS_M;
-  const x = THREE.MathUtils.lerp(ev.x * a, cx, b), z = THREE.MathUtils.lerp(ev.z * a, cz, b), R = J_EARTH_R;
-  _jF.set(x, Math.sqrt(R * R - x * x - z * z), z).normalize();           // kierunek ze środka Ziemi
-  return _jFq.setFromUnitVectors(_jF, UP);                                // obrót Ziemi: ten punkt na szczyt
-}
-// jak bardzo widok jest obrócony „w dół” (0 = normalnie, 1 = patrzysz prostopadle na grunt)
-function jTilt(L) {
-  return (1 - THREE.MathUtils.smoothstep(L, J_TILT_TO, J_TILT_FROM)) * THREE.MathUtils.smoothstep(L, J_UNTILT_TO, J_UNTILT_FROM);
-}
 
 // raz, przy pierwszym wejściu: miejsce człowieka na kuli Ziemi (ląd, nie ocean ani chmury) i tekstura gruntu
 // wycięta z tekstury kuli – dzięki temu grunt i kula Ziemi wyglądają tak samo i przechodzą w siebie bez przeskoku
@@ -6374,6 +6349,10 @@ function layoutMode10() {
     if (sc > bestS) { bestS = sc; bestV = v; }
   }
   if (bestV) mwSetEarthDir(bestV.negate());
+  // Księżyc z prawej strony Ziemi (w płaszczyźnie orbity) – przy oddalaniu widać Ziemię, Księżyc i odległość między nimi
+  const md = right.clone().addScaledVector(fwd, 0.35).addScaledVector(UP, 0.15).applyQuaternion(QSi);
+  md.y = 0;
+  if (md.lengthSq() > 1e-6) mw.moon.position.copy(md.normalize()).multiplyScalar(MOON_DIST_AU);
   state.mwLog = J_LOG_MAX;
   state.jFloorY = renderer.xr.isPresenting ? 0 : eyePos.y - 1.6;
   state.jEye = eyePos.clone();
@@ -6392,7 +6371,7 @@ function updateJourney(dt, L, s, w, w2, Rk, piv, sAU, sunW) {
   for (const it of J.items) it.label.visible = false;
   J.earthLabel.visible = false;
   for (const wl of J.webLabels) wl.l.visible = false;
-  J.city.label.visible = J.sat.g.visible = J.sat.label.visible = false;
+  J.city.label.visible = false;
   mwSkyUniforms.uDim.value = 1;
   stars.material.color.setScalar(1);
   if (!on) return;
@@ -6405,13 +6384,13 @@ function updateJourney(dt, L, s, w, w2, Rk, piv, sAU, sunW) {
   J.earthWrap.scale.setScalar(Rk);
   J.earthWrap.visible = L > 3 && L < 10.8;          // bliżej – grunt (czasza) z tą samą teksturą, ale ostrzejszą
   // stopy człowieka: "szczyt" Ziemi (nad środkiem)
-  // punkt, na który patrzysz (człowiek → Everest → Tokio), obrócony na „szczyt” Ziemi – pod punktem zoomu
-  J.layer.quaternion.setFromAxisAngle(UP, state.mwYaw).multiply(_jQ.setFromUnitVectors(_jQ2v.set(0, 0, -1), state.mwFwd)).multiply(jFocusQuat(L));
+  // człowiek na „szczycie” Ziemi – pod punktem zoomu
+  J.layer.quaternion.setFromAxisAngle(UP, state.mwYaw).multiply(_jQ.setFromUnitVectors(_jQ2v.set(0, 0, -1), state.mwFwd));
   J.layer.position.copy(C).add(_jB.set(0, Rk, 0).applyQuaternion(J.layer.quaternion));
   J.layer.scale.setScalar(k);
   J.layer.updateMatrix();
   J.earthWrap.quaternion.copy(J.layer.quaternion).multiply(J.Qa);   // kula Ziemi obrócona tak, jak wycięty z niej grunt
-  J.layer.visible = L > 10.6;
+  J.layer.visible = L > 8;                          // obiekty na gruncie – aż będą niewidocznie małe
   // grunt → kula Ziemi: grunt (ta sama tekstura) płynnie znika, odsłaniając kulę pod spodem
   journeyBakeStep();
   const capA = THREE.MathUtils.smoothstep(L, 10.2, 10.7);
@@ -6447,32 +6426,18 @@ function updateJourney(dt, L, s, w, w2, Rk, piv, sAU, sunW) {
   for (const it of J.items) {
     if (it.mixer) it.mixer.update(dt);
     const h = it.top * k;                                          // wysokość w goglach
-    it.g.visible = h > 0.0005 && L > 9.5;
+    const dItem = Math.max(0.05, _jA.copy(it.g.position).applyMatrix4(J.layer.matrix).distanceTo(eye));
+    it.g.visible = J.layer.visible && h / dItem > 0.4 * getPixelAngle();   // znika dopiero, gdy jest mniejszy niż piksel
     it.label.visible = J.layer.visible && h > 0.02 && h < 60;
     if (it.label.visible) placeLabel(it.label, _jA.copy(it.g.position).setY(it.g.position.y + it.top).applyMatrix4(J.layer.matrix), 0.02, LABEL_ANGLE_DEG * 1.2);
   }
   J.layer.updateMatrixWorld(true);
-  // Tokio: grunt-miasto znika razem z gruntem; podpis, gdy miasto ma w goglach od ok. 0,25 do 4 m
-  J.city.mat.opacity = capA;
-  J.city.mesh.visible = capA > 0.003;
+  // Tokio: widać je, aż jest bardzo małe; podpis, gdy miasto ma w goglach od ok. 0,25 do 4 m
   const cityW = J_CITY_SIZE_M * 0.8 * k;
+  J.city.mat.opacity = THREE.MathUtils.smoothstep(cityW, 0.02, 0.06);
+  J.city.mesh.visible = J.city.mat.opacity > 0.003;
   J.city.label.visible = J.layer.visible && cityW > 0.25 && cityW < 4;
   if (J.city.label.visible) placeLabel(J.city.label, _jA.copy(J.city.top).applyMatrix4(J.layer.matrix), 0.02, LABEL_ANGLE_DEG * 1.2);
-  // satelita: rusza, gdy jesteś wyżej niż jego orbita, i przelatuje przed Tobą (z prawej na lewą)
-  if (L > J_SAT_START + 0.05) state.jSatU = -1;
-  else if (state.jSatU < 1.3) state.jSatU += dt * 2 / J_SAT_PASS_S;
-  const satC = _jA.copy(C).addScaledVector(UP, Rk + J_SAT_ALT_M * k);   // nad punktem, na który patrzysz
-  const depth = satC.distanceTo(eye), above = h - J_SAT_ALT_M * k;
-  if (Math.abs(state.jSatU) < 1.25 && above > 0.08 && L > 8.6) {
-    const right = _jQ2v.crossVectors(state.mwFwd, UP).normalize();
-    const sat = J.sat.g;
-    sat.visible = true;
-    sat.position.copy(satC).addScaledVector(right, -state.jSatU * 0.9 * depth).addScaledVector(state.mwFwd, 0.12 * depth);
-    _jQ.setFromRotationMatrix(_jM.makeBasis(right, UP, _jC.crossVectors(right, UP)));
-    sat.quaternion.copy(_jQ).multiply(_jQ2.setFromAxisAngle(UP, 0.4));
-    J.sat.label.visible = depth < 3;
-    if (J.sat.label.visible) placeLabel(J.sat.label, sat.position, J_SAT_SIZE_M * 0.35, LABEL_ANGLE_DEG * 1.2);
-  }
   J.earthLabel.visible = Rk > 0.05 && Rk < 2.5 && L > 6;
   if (J.earthLabel.visible) placeLabel(J.earthLabel, C, Rk * 1.1, LABEL_ANGLE_DEG * 1.2);
   // sieć kosmiczna: Droga Mleczna (jej środek) w miejscu Galaktyki z Trybu 7
@@ -6498,10 +6463,8 @@ function journeyFocusText(L) {
   if (m < 8) return 'człowiek';
   if (m < 60) return 'autobus';
   if (m < 2000) return 'wieża Eiffla';
-  if (m < 12000) return 'Mount Everest';
-  if (m < 60000) return 'Mount Everest – widok z góry';
-  if (m < 2.5e5) return 'Tokio – największe miasto świata';
-  if (m < 1.2e6) return 'orbita satelitów – ok. 400 km nad Ziemią';
+  if (m < 20000) return 'Mount Everest';
+  if (m < 5e5) return 'Tokio – największe miasto świata · widok z góry';
   if (m < 2e6) return 'krzywizna Ziemi';
   if (m < 4e7) return `cała Ziemia – Everest byłby na niej wysoki na ${evMm < 1 ? evMm.toFixed(2) : evMm.toFixed(1)} mm`;
   if (m < 2e9) return 'Ziemia i Księżyc';
@@ -6756,7 +6719,7 @@ function journeyCosmos(dt) {
   mode5Labels.visible = cA > 0.6;
   updateGalaxies(dt);
 }
-const _jTq = new THREE.Quaternion(), _jTq0 = new THREE.Quaternion(), _jTv = new THREE.Vector3(), _jTinv = new THREE.Matrix4(),
+const _jTq = new THREE.Quaternion(), _jTq0 = new THREE.Quaternion(), _jTv = new THREE.Vector3(), _jTp = new THREE.Vector3(), _jTinv = new THREE.Matrix4(),
   _jEyeL = new THREE.Vector3(), _jUpL = new THREE.Vector3();
 function updateMode7(dt) {
   mwStepAnim(dt);
@@ -6769,7 +6732,9 @@ function updateMode7(dt) {
   const tilt = state.journey ? jTilt(L) : 0;
   _jTq.setFromUnitVectors(UP, _jTv.copy(state.mwFwd || horizontalForward()).negate());
   mode7Group.quaternion.slerpQuaternions(_jTq0, _jTq, tilt);
-  mode7Group.position.copy(mwPivot).sub(_jTv.copy(mwPivot).applyQuaternion(mode7Group.quaternion));
+  const jP = _jTp.copy(mwPivot);
+  if (state.journey) jP.y -= (mwPivot.y - state.jFloorY) * THREE.MathUtils.smoothstep(L, 13.5, 15.5);   // stopy człowieka
+  mode7Group.position.copy(jP).sub(_jTv.copy(jP).applyQuaternion(mode7Group.quaternion));
   mode7Group.updateMatrix();
   mode7Group.matrixWorld.copy(mode7Group.matrix);
   _jTinv.copy(mode7Group.matrix).invert();
@@ -6864,7 +6829,16 @@ function updateMode7(dt) {
   lb.earth.visible = L > 4.5;
   if (lb.earth.visible) placeLabel(lb.earth, earthW, Math.max(0.02, earthR * 1.15), LABEL_ANGLE_DEG);
   const moonW = new THREE.Vector3().setFromMatrixPosition(mw.moon.matrixWorld).applyMatrix4(_jTinv);
-  lb.moon.visible = w > 0.99 && L > 7.6;
+  lb.moon.visible = w > 0.99 && L > (state.journey ? 6.7 : 7.6);
+  const em = journey.em;
+  em.line.visible = em.label.visible = state.journey && L > 6.5 && L < 8.4;
+  if (em.line.visible) {
+    const P = em.line.geometry.attributes.position;
+    P.setXYZ(0, earthW.x, earthW.y, earthW.z); P.setXYZ(1, moonW.x, moonW.y, moonW.z); P.needsUpdate = true;
+    em.line.material.dashSize = 0.02 * earthW.distanceTo(moonW); em.line.material.gapSize = em.line.material.dashSize * 0.7;
+    em.line.computeLineDistances();
+    placeLabel(em.label, _jTv.copy(earthW).add(moonW).multiplyScalar(0.5), 0.02, LABEL_ANGLE_DEG * 1.1);
+  }
   if (lb.moon.visible) placeLabel(lb.moon, moonW, Math.max(0.02, MOON_R_AU * sAU * 1.2), LABEL_ANGLE_DEG);
   lb.center.visible = L < -2;
   if (lb.center.visible) placeLabel(lb.center, _mwW.copy(SUN_GAL).multiplyScalar(-s).applyQuaternion(mwQuat).add(piv), 0.02, LABEL_ANGLE_DEG);
