@@ -40,20 +40,25 @@ Jedenaście trybów (przełączane na panelu menu):
   (bez obracania): człowiek (1 m = 1 m, niebieskie niebo, Słońce) → kamera odjeżdża ukośnie, 45° nad gruntem,
   ze środkiem widoku cały czas na człowieku; mijasz autobus (po prawej), wieżę Eiffla i Mount Everest → po
   minięciu Everestu kamera schodzi do widoku prostopadle na grunt i oddalasz się prosto od Ziemi; z boku
-  wyłania się Tokio, największe miasto świata (ok. 100 km zabudowy). Góry i wieża znikają dopiero, gdy są
+  wyłania się Tokio, największe miasto świata (ok. 100 km zabudowy; gdy jest już mniejsze niż piksel, zaznacza je
+  świecący punkt z podpisem – aż do połowy drogi do Księżyca). Góry i wieża znikają dopiero, gdy są
   mniejsze niż piksel → niebo ciemnieje, pojawiają się gwiazdy → cała Ziemia z cienką niebieską poświatą
-  atmosfery → mijasz Księżyc tuż obok, po prawej (w prawdziwej odległości od Ziemi; lot sam mocno tam zwalnia, a Ziemia
-  jest widoczna tak, jak z Księżyca) → Układ Słoneczny → najbliższe gwiazdy → Droga Mleczna → Grupa Lokalna (Andromeda) →
-  sieć kosmiczna galaktyk → na końcu cały obserwowalny Wszechświat (kula o średnicy ok. 93 mld lat św.:
-  pajęczyna włókien galaktyk, na brzegu promieniowanie tła). Z daleka Galaktyka ma wyrównaną jasność (bez jasnej
+  atmosfery → mijasz Księżyc tuż obok, po prawej, nisko nad jego powierzchnią (w prawdziwej odległości od Ziemi; przy
+  mijaniu jest powiększony i stoi sztywno w przestrzeni – nie rusza się z głową – a Ziemię widać tak, jak z Księżyca;
+  potem wraca do prawdziwej wielkości i przesuwa się na bok Ziemi, żeby było widać odległość między nimi) → Układ
+  Słoneczny → najbliższe gwiazdy → Droga Mleczna → Grupa Lokalna (Andromeda) → galaktyki układają się we włókna
+  sieci kosmicznej, a te przy oddalaniu płynnie wtapiają się w coraz większe włókna – to jedna pajęczyna aż po cały
+  obserwowalny Wszechświat (kula o średnicy ok. 93 mld lat św., na brzegu promieniowanie tła). Pajęczyna ma kilka
+  poziomów: każdy drobniejszy leży wzdłuż włókien grubszego i gaśnie, gdy robi się mały, więc nie ma przeskoku
+  ani jasnej plamy w środku. Z daleka Galaktyka ma wyrównaną jasność (bez jasnej
   plamy w miejscu, skąd lecisz), a w kosmosie nie ma już napisu i plamki Słońca. Grunt wokół człowieka ma tę samą teksturę co kula Ziemi (wycinek z niej plus drobne
   szczegóły), więc przy oddalaniu płynnie zamienia się w planetę. W naszym ramieniu Galaktyki gwiazdy mają
   prawdziwą gęstość (ok. 0,004 na rok świetlny³, 55 tys. gwiazd do 160 lat św.), a gęsty fragment ramienia
   (ok. 150 tys. gwiazd w promieniu 4000 lat św.) przy oddalaniu przerzedza się powoli i znika dopiero, gdy widać
   już zarys całej Galaktyki. Gwiazdy Galaktyki z daleka przechodzą w obraz jej dysku narysowany z tych samych
   gwiazd, a galaktyki, sieć kosmiczna i tło pojawiają się wokół niego i oddalają się razem z nim – bez przeskoku.
-  W czterech miejscach lot sam zwalnia na kilka sekund: cały Układ Słoneczny przed Tobą, gwiazdy mijające Cię
-  koło głowy, cała Droga Mleczna i mijane galaktyki. Na pasku „Człowiek → Kosmos” w menu można te zwolnienia
+  W pięciu miejscach lot sam zwalnia na kilka sekund: mijany Księżyc, cały Układ Słoneczny przed Tobą, gwiazdy
+  mijające Cię koło głowy, cała Droga Mleczna i mijane galaktyki. Na pasku „Człowiek → Kosmos” w menu można te zwolnienia
   przesuwać, dodawać, usuwać, zmieniać ich siłę i długość oraz zapisać swoje ustawienie. Na środku widoku jest człowiek (aż widać całą Ziemię), potem Ziemia, a od
   Drogi Mlecznej – ona.
 - **Tryb 6 – Skala:** podróż przez 33 rzędy wielkości, od atomu (0,1 nm) przez DNA, wirusa, bakterię, włos,
@@ -166,7 +171,7 @@ Skala: od ok. **15 cm** (cały układ w dłoni) do **5 mln ×** (wtedy Ziemia ma
 | Wybierz zwolnienie | **spust** na pomarańczowej „górce” na pasku (wybrana robi się żółta); trzymając spust – **przeciągnij** ją w inne miejsce |
 | Nowe zwolnienie | **Dodaj tutaj** – w miejscu, w którym akurat jesteś |
 | Siła / długość zwolnienia | **Słabiej** / **Mocniej** (od 2× do ok. 65× wolniej), **Krócej** / **Dłużej**; na pasku widać, ile razy wolniej i ile sekund |
-| Usuń / zapisz | **Usuń** wybrane; **Zapisz** – ustawienia zostają po ponownym otwarciu (w pamięci przeglądarki gogli); **Domyślne** – wraca do 4 zwolnień z kodu |
+| Usuń / zapisz | **Usuń** wybrane; **Zapisz** – ustawienia zostają po ponownym otwarciu (w pamięci przeglądarki gogli); **Domyślne** – wraca do 5 zwolnień z kodu |
 
 ### Tryb 6 – Skala
 
@@ -313,9 +318,9 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 | `ST_*` | Tryb 7: rozmiar i gęstość siatki, jasność linii, wysokość płachty, okres orbity Ziemi, siatka „w środku” (`ST_INSIDE_SCALE`), sondy (`ST_YEARS_PER_S`, `ST_TIME_EFFECT`) |
 | `GALLERY_*`, `SURFACE_*` | Tryb 2: galeria miniatur (odległość, odstępy, rozmiar), widok z powierzchni |
 | `J_SCALE_START_M`, `J_ATMOSPHERE_KM`, `J_SUN_ELEVATION_DEG` | Tryb 5: skala na starcie (1 = człowiek w prawdziwej wielkości), grubość atmosfery, wysokość Słońca nad człowiekiem |
-| `J_MOON_*` | Tryb 5: Księżyc – jak blisko Twojej drogi go mijasz (`J_MOON_SIDE`), jak blisko rysowany (`J_MOON_NEAR_M`) i jak mocno lot tam zwalnia (`J_MOON_SLOW*`) |
-| `J_OBS_R`, `J_FOAM_*`, `J_CMB_*`, `MW_FAR_*` | Tryb 5: obserwowalny Wszechświat (promień, kiedy pojawia się pajęczyna i brzeg) i wyrównanie jasności Galaktyki z daleka |
-| `J_TILT45_*`, `J_TILT_*`, `J_UNTILT_*`, `J_*_POS_M`, `J_CITY_*` | Tryb 5, etap Ziemi: kiedy kamera unosi się do 45°, kiedy schodzi do widoku prostopadle na grunt i kiedy wraca do poziomu; gdzie stoją autobus, wieża Eiffla, Everest i Tokio (względem człowieka) |
+| `J_MOON_*` | Tryb 5: Księżyc – jak duży jest, gdy go mijasz (`J_MOON_PASS_R_M`), jak blisko nad jego powierzchnią lecisz (`J_MOON_SKIM`), jak długo jest powiększony (`J_MOON_BIG_*`) i kiedy przesuwa się na bok Ziemi (`J_MOON_AWAY`) |
+| `J_OBS_R`, `J_WEB_*`, `J_SKY_FADE_*`, `J_GAL_FADE_*`, `J_CMB_*`, `MW_FAR_*` | Tryb 5: sieć kosmiczna i obserwowalny Wszechświat – promień, liczba węzłów i poziomów pajęczyny, kiedy poziom się pojawia (`J_WEB_SHOW_M`) i gaśnie (`J_WEB_HIDE_M`), kiedy znika płaskie tło i obrazki galaktyk, kiedy pojawia się brzeg; wyrównanie jasności Galaktyki z daleka |
+| `J_TILT45_*`, `J_TILT_*`, `J_UNTILT_*`, `J_*_POS_M`, `J_CITY_*` | Tryb 5, etap Ziemi: kiedy kamera unosi się do 45°, kiedy schodzi do widoku prostopadle na grunt i kiedy wraca do poziomu; gdzie stoją autobus, wieża Eiffla, Everest i Tokio (względem człowieka), wielkość znacznika Tokio z daleka (`J_CITY_MARK_DEG`) |
 | `J_SLOW_AT`, `J_SLOW_FACTOR`, `J_SLOW_HALF`, `J_SLOW_RAMP` | Tryb 5: domyślne zwolnienia (przycisk **Domyślne**) – gdzie lot zwalnia (skale widoków), jak bardzo, na jakim odcinku i jak płynnie; `J_SLOW_FACTORS` / `J_SLOW_HALVES` – kroki przycisków Słabiej/Mocniej i Krócej/Dłużej |
 | `HIST_POINTS`, `HIST_BRIGHTNESS`, `HIST_SPEEDS`, `HIST_DISTANCE_M` | Tryb 10 (w sekcji Trybu 10): liczba i jasność punktów, tempa, odległość sceny; długość rozdziałów – pole `dur` w tablicy `HIST` |
 | `T4_*` | Tryb 11: rozmiar i odległość bryły, siła perspektywy cienia (`T4_EYE_W`), zakres ruchu w 4. wymiarze, prędkość obrotu i rozpędu gałki |

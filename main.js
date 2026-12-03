@@ -381,22 +381,26 @@ const J_SCALE_START_M = 1;             // na starcie 1 m w goglach = 1 m naprawd
 //  z boku wyłania się Tokio, a dalej cała Ziemia i Księżyc
 const J_TILT45_FROM = 15.4, J_TILT45_TO = 13.9;            // tu kamera unosi się do 45° nad gruntem
 const J_TILT_FROM = 11.8, J_TILT_TO = 11.2;                 // tu (po minięciu Everestu) – do widoku prostopadle na grunt
-const J_UNTILT_FROM = 8.5, J_UNTILT_TO = 7.6;              // tu (cała Ziemia jest już mała) widok wraca do poziomu
-const J_MOON_SIDE = 0.0065;     // Księżyc: o ile (× odległość Ziemia–Księżyc) w prawo od Twojej drogi – mijasz go tuż obok
-const J_MOON_NEAR_M = 0.75;     // tak blisko (w goglach) przelatuje jego środek – z bliska Księżyc jest rysowany dalej i
-                                // odpowiednio większy (ten sam kąt widzenia), bo w prawdziwej skali byłby mniejszy od głowy
-const J_MOON_SLOW = 0.0015;     // przy Księżycu lot sam zwalnia tyle razy (mijanie go trwa wtedy kilka sekund – w prawdziwej
-const J_MOON_SLOW_HALF = 0.007, J_MOON_SLOW_RAMP = 0.03;   // skali przelatujesz obok niego w ułamku sekundy); szerokość i hamowanie
+const J_UNTILT_FROM = 8.3, J_UNTILT_TO = 7.6;              // tu (cała Ziemia jest już mała) widok wraca do poziomu
+// Księżyc: leży na Twojej drodze (w prawdziwej odległości od Ziemi), tylko odrobinę w prawo – oddalając się od Ziemi,
+// przelatujesz tuż nad jego powierzchnią i przez chwilę widzisz Ziemię tak, jak z Księżyca. W prawdziwej skali byłby wtedy
+// mniejszy od głowy i mignąłby w ułamku sekundy, więc przy mijaniu jest powiększony; jego położenie zależy tylko od skali
+// (nie od ruchów głowy), a lot przy nim nie zwalnia sam – zwolnienie ustawiasz na pasku (domyślnie jest jedno przy Księżycu)
+const J_MOON_PASS_R_M = 0.5;    // promień Księżyca w goglach, gdy go mijasz [m]
+const J_MOON_SKIM = 1.5;        // jego środek tyle promieni od Twojej drogi – lecisz pół promienia nad powierzchnią
+const J_MOON_BIG_HALF = 0.25, J_MOON_BIG_RAMP = 0.5;   // tak długo (rzędy wielkości) jest powiększony i tak płynnie wraca do prawdziwej wielkości
+const J_MOON_AWAY = 0.75;       // po minięciu przesuwa się na bok Ziemi (do tylu rzędów wielkości dalej) – widać odległość między nimi
 const J_BUS_POS_M = [7, 26], J_EIFFEL_POS_M = [-160, 430], J_EVEREST_POS_M = [4500, 12500];   // (x w prawo, z do tyłu) [m]
 const J_CITY_POS_M = [-70000, -30000];                     // środek Tokio względem człowieka (x, z) [m]
 const J_CITY_SIZE_M = 130000;                              // bok obrazka miasta [m] (zabudowa ok. 100 km średnicy)
+const J_CITY_MARK_DEG = 0.9;    // z daleka Tokio zaznacza świecący punkt (tyle stopni) z podpisem – aż do połowy drogi do Księżyca
 const J_ATMOSPHERE_KM = 100;           // Podróż: grubość atmosfery (niebieskie niebo z bliska, poświata nad brzegiem Ziemi z kosmosu)
 const J_SUN_ELEVATION_DEG = 55;        // Podróż: Słońce tak wysoko nad człowiekiem (dzień)
 // Podróż: w tych miejscach (log10 m/rok św.) przelot zwalnia na kilka sekund, żeby nacieszyć się widokiem:
-//  3,3 – cały Układ Słoneczny przed Tobą · −0,6 – gwiazdy mijają Cię koło głowy · −4,6 – widać całą Drogę Mleczną ·
-//  −6,4 – mijają Cię galaktyki
+//  7,5 – mijasz Księżyc · 3,3 – cały Układ Słoneczny przed Tobą · −0,6 – gwiazdy mijają Cię koło głowy ·
+//  −4,6 – widać całą Drogę Mleczną · −6,4 – mijają Cię galaktyki
 //  (to ustawienia domyślne – w menu Podróży, na pasku „Człowiek → Kosmos”, można je zmienić i zapisać)
-const J_SLOW_AT = [3.3, -0.6, -4.6, -6.4];
+const J_SLOW_AT = [7.5, 3.3, -0.6, -4.6, -6.4];
 const J_SLOW_FACTOR = 0.07;            // tam prędkość = tyle × zwykła (mniej = dłużej)
 const J_SLOW_HALF = 0.15;              // połowa szerokości strefy wolnego lotu (w rzędach wielkości)
 const J_SLOW_RAMP = 0.3;               // płynne hamowanie / przyspieszanie (w rzędach wielkości)
@@ -4818,7 +4822,7 @@ const cosmos = (() => {
     universe.add(mesh);
   }
   for (const n of namedPlaces) mode5Labels.add(n.label);
-  return { sky, web };
+  return { sky, web, filDir, virgo };
 })();
 
 const _spinQ = new THREE.Quaternion();
@@ -6085,6 +6089,7 @@ const J_LOG_MAX = Math.log10(M_PER_LY / J_SCALE_START_M);        // 1 m w goglac
 const J_LOG_MIN = -10.85;                                          // koniec: cały obserwowalny Wszechświat (93 mld lat św.) ~1,3 m przed Tobą
 const J_BELOW_FROM = 8.7, J_BELOW_TO = 9.15;                      // tu punkt centralny przechodzi z człowieka na całą Ziemię
 const J_MOON_L = Math.log10(Math.hypot(MW_DISTANCE_M, 0.15) * M_PER_LY / 384400e3);   // tu mijasz Księżyc
+const J_CITY_UNTIL = J_MOON_L + Math.log10(2);                    // do tego miejsca (połowa drogi do Księżyca) widać Tokio
 const J_COSMOS_LOG = Math.log10(MODE5_SCALE_MAX * 1e-6);             // dalej: pełna scena z Trybu 5 (galaktyki, sieć, tło)
 state.journey = false;
 const journey = (() => {
@@ -6252,7 +6257,14 @@ journey.city = (() => {
   const label = makeLabel('Tokio – największe miasto świata · 37 mln ludzi · ok. 100 km średnicy');
   label.material.depthTest = false; label.renderOrder = 40;
   mode7Group.add(label);
-  return { mesh, mat, label, top: new THREE.Vector3(cx, Math.sqrt(R * R - cx * cx - cz * cz) - R + 3000, cz) };
+  // z daleka (miasto mniejsze niż piksel): świecący punkt w miejscu Tokio i krótki podpis
+  const mark = makeGlowSprite(0xffd890, 1, 0);
+  mark.material.depthTest = false; mark.renderOrder = 39;
+  const label2 = makeLabel('Tokio');
+  label2.material.depthTest = false; label2.renderOrder = 40;
+  mark.visible = label2.visible = false;
+  mode7Group.add(mark, label2);
+  return { mesh, mat, label, mark, label2, top: new THREE.Vector3(cx, Math.sqrt(R * R - cx * cx - cz * cz) - R + 3000, cz) };
 })();
 // jak bardzo widok jest obrócony „w dół” (0 = normalnie, 0,5 = kamera 45° nad gruntem, 1 = prostopadle na grunt)
 function jTilt(L) {
@@ -6358,10 +6370,10 @@ function layoutMode10() {
     if (sc > bestS) { bestS = sc; bestV = v; }
   }
   if (bestV) mwSetEarthDir(bestV.negate());
-  // Księżyc: w prawdziwej odległości od Ziemi, ale tuż obok Twojej drogi, po prawej – oddalając się od Ziemi,
-  // mijasz go o włos nad jego powierzchnią (kąt orbity nie jest prawdziwy, odległość tak)
-  const e0 = fwd.clone().multiplyScalar(-MW_DISTANCE_M).addScaledVector(UP, 0.15).normalize();   // od Ziemi do oczu (stojąc w miejscu startu)
-  state.jMoonPos = e0.addScaledVector(right, J_MOON_SIDE).normalize().applyQuaternion(QSi).multiplyScalar(MOON_DIST_AU);
+  // Księżyc: w prawdziwej odległości od Ziemi, na Twojej drodze, tylko odrobinę w bok (w prawo i trochę w dół) –
+  // oddalając się od Ziemi, mijasz go tuż nad jego powierzchnią (kąt orbity nie jest prawdziwy, odległość tak)
+  state.jMoonE = fwd.clone().multiplyScalar(-MW_DISTANCE_M).addScaledVector(UP, 0.15).normalize();   // od Ziemi do oczu (stojąc w miejscu startu)
+  state.jMoonS = right.clone().addScaledVector(UP, -0.3).projectOnPlane(state.jMoonE).normalize();   // w bok od Twojej drogi
   state.mwLog = J_LOG_MAX;
   state.jFloorY = renderer.xr.isPresenting ? 0 : eyePos.y - 1.6;
   state.jEye = eyePos.clone();
@@ -6370,7 +6382,7 @@ function layoutMode10() {
 const mwLogMin = () => (state.journey ? J_LOG_MIN : MW_LOG_MIN);
 const mwLogMax = () => (state.journey ? J_LOG_MAX : MW_LOG_MAX);
 
-const _jQ2v = new THREE.Vector3(), _jM = new THREE.Matrix4();
+const _jQ2v = new THREE.Vector3(), _jM = new THREE.Matrix4(), _jCe = new THREE.Vector3();
 const _jSun = new THREE.Vector3(), _jE = new THREE.Vector3(), _jA = new THREE.Vector3(), _jB = new THREE.Vector3(), _jC = new THREE.Vector3(), _jD = new THREE.Vector3(), _jN = new THREE.Vector3(), _jQ = new THREE.Quaternion(), _jQ2 = new THREE.Quaternion();
 // co klatkę (z updateMode7): powierzchnia Ziemi, Ziemia, sieć kosmiczna
 function updateJourney(dt, L, s, w, w2, Rk, piv, sAU, sunW) {
@@ -6380,7 +6392,7 @@ function updateJourney(dt, L, s, w, w2, Rk, piv, sAU, sunW) {
   for (const it of J.items) it.label.visible = false;
   J.earthLabel.visible = false;
   for (const wl of J.webLabels) wl.l.visible = false;
-  J.city.label.visible = false;
+  J.city.label.visible = J.city.mark.visible = J.city.label2.visible = false;
   mwSkyUniforms.uDim.value = 1;
   stars.material.color.setScalar(1);
   if (!on) return;
@@ -6388,7 +6400,7 @@ function updateJourney(dt, L, s, w, w2, Rk, piv, sAU, sunW) {
   mw.labels.earth.visible = mw.labels.earth.visible && L < 8.6;
   const k = s / M_PER_LY;                                          // metry w goglach na 1 m naprawdę
   // środek Ziemi (dokładnie, w liczbach podwójnej precyzji) i punkt pod stopami człowieka
-  const C = _jA.copy(mwEarthDir).multiplyScalar(1 - w).multiplyScalar(sAU).applyQuaternion(mwQuatSol).add(piv);
+  const C = _jCe.copy(mwEarthDir).multiplyScalar(1 - w).multiplyScalar(sAU).applyQuaternion(mwQuatSol).add(piv);
   J.earthWrap.position.copy(C);
   J.earthWrap.scale.setScalar(Rk);
   J.earthWrap.visible = L > 3 && L < 10.8;          // bliżej – grunt (czasza) z tą samą teksturą, ale ostrzejszą
@@ -6437,20 +6449,38 @@ function updateJourney(dt, L, s, w, w2, Rk, piv, sAU, sunW) {
     const h = it.top * k;                                          // wysokość w goglach
     const dItem = Math.max(0.05, _jA.copy(it.g.position).applyMatrix4(J.layer.matrix).distanceTo(eye));
     it.g.visible = J.layer.visible && h / dItem > 0.4 * getPixelAngle();   // znika dopiero, gdy jest mniejszy niż piksel
-    it.label.visible = J.layer.visible && h > 0.02 && h < 60;
+    it.label.visible = it.def.id !== 'human' && J.layer.visible && h > 0.02 && h < 60;   // człowiek – bez podpisu
     if (it.label.visible) placeLabel(it.label, _jA.copy(it.g.position).setY(it.g.position.y + it.top).applyMatrix4(J.layer.matrix), 0.02, LABEL_ANGLE_DEG * 1.2);
   }
   J.layer.updateMatrixWorld(true);
   // Tokio: widać je, aż jest bardzo małe; podpis, gdy miasto ma w goglach od ok. 0,25 do 4 m
   const cityW = J_CITY_SIZE_M * 0.8 * k;
-  J.city.mat.opacity = THREE.MathUtils.smoothstep(cityW, 0.012, 0.04);
+  J.city.mat.opacity = THREE.MathUtils.smoothstep(cityW, 0.006, 0.02);
   J.city.mesh.visible = J.city.mat.opacity > 0.003;
   J.city.mat.depthTest = L > 10.75;                 // z daleka rysowane na wierzchu – kula Ziemi ma chmury nad gruntem
   J.city.mesh.renderOrder = L > 10.75 ? 0 : 4;
   J.city.label.visible = J.layer.visible && cityW > 0.25 && cityW < 4;
   if (J.city.label.visible) placeLabel(J.city.label, _jA.copy(J.city.top).applyMatrix4(J.layer.matrix), 0.02, LABEL_ANGLE_DEG * 1.2);
+  // dalej (aż do połowy drogi do Księżyca): świecący punkt w miejscu Tokio, podpis z lewej strony punktu
+  const markA = (1 - THREE.MathUtils.smoothstep(cityW, 0.006, 0.02)) * THREE.MathUtils.smoothstep(L, J_CITY_UNTIL - 0.04, J_CITY_UNTIL + 0.04);
+  const cityP = _jA.copy(J.city.top).applyMatrix4(J.layer.matrix), dCity = Math.max(0.05, cityP.distanceTo(eye));
+  J.city.mark.visible = markA > 0.003;
+  if (J.city.mark.visible) {
+    J.city.mark.position.copy(cityP);
+    J.city.mark.scale.setScalar(Math.max(cityW * 1.5, dCity * J_CITY_MARK_DEG * DEG));
+    J.city.mark.material.opacity = markA;
+  }
+  J.city.label2.visible = markA > 0.3 && cityW < 0.25 && !J.city.label.visible;
+  if (J.city.label2.visible) {
+    const hL = dCity * Math.tan(LABEL_ANGLE_DEG * 1.1 * DEG), wL = hL * J.city.label2.userData.aspect;
+    placeLabel(J.city.label2, cityP, -hL * 0.5 - dCity * 0.01, LABEL_ANGLE_DEG * 1.1);
+    J.city.label2.position.addScaledVector(_jB.crossVectors(state.mwFwd, UP).normalize(), -(wL * 0.5 + dCity * J_CITY_MARK_DEG * DEG * 0.6));
+  }
   J.earthLabel.visible = Rk > 0.05 && Rk < 2.5 && L > 6;
-  if (J.earthLabel.visible) placeLabel(J.earthLabel, C, Rk * 1.1, LABEL_ANGLE_DEG * 1.2);
+  if (J.earthLabel.visible) {                       // nad podpisem „Ziemia – tu jesteśmy” (gdy jest), żeby się nie nakładały
+    const up = mw.labels.earth.visible ? Math.max(0.02, Rk * 1.15) + 1.3 * C.distanceTo(eye) * Math.tan(LABEL_ANGLE_DEG * DEG) : Rk * 1.1;
+    placeLabel(J.earthLabel, C, up, LABEL_ANGLE_DEG * 1.2);
+  }
   // sieć kosmiczna: Droga Mleczna (jej środek) w miejscu Galaktyki z Trybu 7
   const sMly = s * 1e6;
   const webA = 0;                                                  // dalej niż Galaktyka: pełna scena Trybu 5 (journeyCosmos)
@@ -6555,9 +6585,7 @@ function jSlow(L) {
     const k = 1 - THREE.MathUtils.smoothstep(Math.abs(L - z.at), z.half, z.half + J_SLOW_RAMP);
     m = Math.min(m, 1 - (1 - z.f) * k);
   }
-  // Księżyc: mijasz go tuż obok – bardzo mocne, wbudowane zwolnienie (niezależne od paska)
-  const km = 1 - THREE.MathUtils.smoothstep(Math.abs(L - J_MOON_L), J_MOON_SLOW_HALF, J_MOON_SLOW_HALF + J_MOON_SLOW_RAMP);
-  return Math.min(m, Math.pow(J_MOON_SLOW, km));
+  return m;
 }
 // --- strefy zwolnień: ustawianie na pasku w menu, zapis w pamięci przeglądarki (localStorage) ---
 const jSlowDefaults = () => J_SLOW_AT.map(at => ({ at, f: J_SLOW_FACTOR, half: J_SLOW_HALF }));
@@ -6711,111 +6739,244 @@ function mwStepAnim(dt) {
 // Podróż, dalej niż Galaktyka: galaktyki, sieć kosmiczna i tło z dawnego Trybu 5 pojawiają się płynnie wokół
 // Drogi Mlecznej (ona sama zostaje – ten sam obraz dysku, w tym samym miejscu i ułożeniu, więc nic nie przeskakuje)
 const J_COSMOS_FROM = J_COSMOS_LOG + 0.5, J_COSMOS_TO = J_COSMOS_LOG - 0.3;
-// Obserwowalny Wszechświat (jednostki: mln lat św., środek = Droga Mleczna): pajęczyna włókien galaktyk wypełniająca
-// kulę o promieniu 46,5 mld lat św., a na brzegu mikrofalowe promieniowanie tła (najstarsze światło – 380 tys. lat
-// po Wielkim Wybuchu). Budowane przy pierwszym oddaleniu tak daleko (kilkadziesiąt ms).
+// Podróż: sieć kosmiczna od pierwszych włókien wokół galaktyk aż po cały obserwowalny Wszechświat (jednostki: mln lat św.,
+// środek = Droga Mleczna). To kilka poziomów tej samej pajęczyny: węzły (gromady galaktyk) połączone włóknami z 3 najbliższymi
+// sąsiadami. Najgrubszy poziom wypełnia kulę o promieniu 46,5 mld lat św. (cały obserwowalny Wszechświat); każdy kolejny ma
+// węzły 4 razy gęściej i zajmuje kulę 4 razy mniejszą wokół nas, a jego węzły leżą głównie wzdłuż włókien grubszego poziomu
+// (duże włókna składają się z mniejszych). Przy oddalaniu drobny poziom płynnie gaśnie, gdy jego kula robi się mała – wtedy
+// widać już grubszy, w który się wtapia. Na brzegu mikrofalowe promieniowanie tła (najstarsze światło – 380 tys. lat po
+// Wielkim Wybuchu). Budowane po kawałku (poziom na klatkę), gdy zbliżasz się do kosmosu.
 const J_OBS_R = 46500;
-const J_FOAM_FROM = -8.4, J_FOAM_TO = -9.1;       // tu pojawia się pajęczyna (a bliski fragment sieci i tło znikają)
+const J_WEB_N0 = 3200;                // węzłów najgrubszego poziomu (odstęp ok. 5 mld lat św.)
+const J_WEB_LEVELS = 5;               // tyle drobniejszych poziomów (odstęp węzłów: 1300, 320, 80, 20 i 5 mln lat św.)
+const J_WEB_SUB_R = 8;                // drobny poziom: promień kuli = tyle odstępów węzłów (ok. 2100 węzłów)
+const J_WEB_ON_FIL = 0.6, J_WEB_ON_NODE = 0.15;   // tyle drobnych węzłów leży wzdłuż grubszych włókien / przy grubszych węzłach
+const J_WEB_SHOW_M = [20, 8];         // poziom pojawia się, gdy odstęp jego węzłów (w goglach) maleje z 20 do 8 m
+const J_WEB_HIDE_M = [3.5, 1.1];      // i gaśnie, gdy promień jego kuli maleje z 3,5 do 1,1 m (wtedy widać już grubszy)
+const J_WEB_SUB_GAIN = 1.25;          // jasność drobnych poziomów (mają mniej punktów na włókno)
+const J_SKY_FADE_FROM = -5.9, J_SKY_FADE_TO = -7.0;   // płaskie tło sieci (z Trybu 5) gaśnie – zastępują je poziomy pajęczyny
+const J_GAL_FADE_FROM = -8.4, J_GAL_FADE_TO = -9.1;   // tu znikają obrazki galaktyk (są już mniejsze od piksela)
 const J_CMB_FROM = -9.7, J_CMB_TO = -10.3;          // tu pojawia się brzeg – promieniowanie tła
+// punkty pajęczyny: stały rozmiar w pikselach; gasną, gdy odstęp węzłów widziany z oka jest za mały (zlewałyby się w plamę)
+// i przy brzegu kuli poziomu
+const J_WEB_VERT = `
+  uniform float uCell, uR, uSize;
+  attribute vec3 aCol;
+  varying vec3 vCol;
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mv;
+    gl_PointSize = uSize;
+    float ang = uCell / max(length(mv.xyz), 1e-6);
+    vCol = aCol * smoothstep(0.015, 0.04, ang) * (1.0 - smoothstep(0.55 * uR, uR, length(position)));
+    #include <logdepthbuf_vertex>
+  }`;
+const J_WEB_FRAG = `
+  uniform float uAlpha;
+  varying vec3 vCol;
+  #include <common>
+  #include <logdepthbuf_pars_fragment>
+  void main() {
+    #include <logdepthbuf_fragment>
+    gl_FragColor = vec4(vCol * uAlpha, 1.0);
+  }`;
 let jObs = null;
-function buildObservableUniverse() {
-  const rnd = seededRandom('obs'), gauss = gaussian(rnd), R = J_OBS_R;
-  const g = new THREE.Group();
-  // węzły (gromady) i włókna do 3 najbliższych sąsiadów
-  const N = 3200, nodes = [];
-  while (nodes.length < N) { const v = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1); if (v.lengthSq() <= 1) nodes.push(v.multiplyScalar(R)); }
-  const xs = new Float32Array(N * 3);
-  nodes.forEach((v, i) => { xs[i * 3] = v.x; xs[i * 3 + 1] = v.y; xs[i * 3 + 2] = v.z; });
-  const edges = new Set();
-  for (let i = 0; i < N; i++) {
-    const best = [[1e30, -1], [1e30, -1], [1e30, -1]];
-    for (let j = 0; j < N; j++) {
-      if (j === i) continue;
-      const dx = xs[i * 3] - xs[j * 3], dy = xs[i * 3 + 1] - xs[j * 3 + 1], dz = xs[i * 3 + 2] - xs[j * 3 + 2], d = dx * dx + dy * dy + dz * dz;
-      if (d < best[2][0]) { best[2] = [d, j]; best.sort((a, b) => a[0] - b[0]); }
-    }
-    for (const [, j] of best) edges.add(i < j ? i * N + j : j * N + i);
+// 3 najbliższych sąsiadów każdego węzła (węzły posortowane wzdłuż x – szukamy tylko w pobliżu)
+function jWebKnn(nodes) {
+  const N = nodes.length, ord = nodes.map((_, i) => i).sort((a, b) => nodes[a].x - nodes[b].x), edges = new Set();
+  for (let oi = 0; oi < N; oi++) {
+    const i = ord[oi], p = nodes[i], bd = [Infinity, Infinity, Infinity], bj = [-1, -1, -1];
+    const visit = j => {
+      const d = p.distanceToSquared(nodes[j]);
+      if (d >= bd[2]) return;
+      let q = 2;
+      while (q > 0 && d < bd[q - 1]) { bd[q] = bd[q - 1]; bj[q] = bj[q - 1]; q--; }
+      bd[q] = d; bj[q] = j;
+    };
+    for (let o = oi + 1; o < N; o++) { const dx = nodes[ord[o]].x - p.x; if (dx * dx > bd[2]) break; visit(ord[o]); }
+    for (let o = oi - 1; o >= 0; o--) { const dx = nodes[ord[o]].x - p.x; if (dx * dx > bd[2]) break; visit(ord[o]); }
+    for (const j of bj) if (j >= 0) edges.add(i < j ? i * N + j : j * N + i);
   }
-  const pos = [], col = [], hole = WEB3D_RADIUS_M * 1.3;           // blisko nas jest szczegółowy fragment sieci
+  return [...edges].map(e => [Math.floor(e / N), e % N]);
+}
+// jeden poziom pajęczyny: k = 0 – cały Wszechświat, k = 1, 2, … – coraz drobniejsze, w coraz mniejszej kuli wokół nas
+function jWebLevel(k, parent) {
+  const rnd = seededRandom(k ? 'web' + k : 'obs'), gauss = gaussian(rnd);
+  const cell = k ? parent.cell / 4 : J_OBS_R * Math.cbrt(4.18879 / J_WEB_N0);   // odstęp węzłów
+  const R = k ? cell * J_WEB_SUB_R : J_OBS_R, N = k ? Math.round(4.18879 * J_WEB_SUB_R ** 3) : J_WEB_N0;
+  const nodes = [], v = new THREE.Vector3(), t = new THREE.Vector3(), big = [];
+  if (!k) {
+    while (nodes.length < N) { v.set(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1); if (v.lengthSq() <= 1) nodes.push(v.clone().multiplyScalar(R)); }
+  } else {
+    // grubsze włókna przechodzące przez kulę (losowane proporcjonalnie do długości) i grubsze węzły w niej
+    const pe = [], cum = [];
+    let tot = 0;
+    for (const [i, j] of parent.edges) {
+      const a = parent.nodes[i], b = parent.nodes[j];
+      t.subVectors(b, a);
+      const u = THREE.MathUtils.clamp(-a.dot(t) / Math.max(1e-9, t.lengthSq()), 0, 1);
+      if (v.copy(a).addScaledVector(t, u).length() > R) continue;
+      tot += t.length(); pe.push([a, b]); cum.push(tot);
+    }
+    const pn = parent.nodes.filter(q => q.length() < R * 1.1);
+    while (nodes.length < N) {
+      const u = rnd();
+      if (u < J_WEB_ON_FIL && pe.length) {
+        const r = rnd() * tot;
+        let lo = 0, hi = cum.length - 1;
+        while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < r) lo = m + 1; else hi = m; }
+        const sg = 0.35 * cell;
+        v.lerpVectors(pe[lo][0], pe[lo][1], rnd()).add(t.set(gauss() * sg, gauss() * sg, gauss() * sg));
+      } else if (u < J_WEB_ON_FIL + J_WEB_ON_NODE && pn.length) {
+        const sg = 0.5 * cell;
+        v.copy(pn[Math.floor(rnd() * pn.length)]).add(t.set(gauss() * sg, gauss() * sg, gauss() * sg));
+      } else v.set(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).multiplyScalar(R);
+      if (v.length() <= R) nodes.push(v.clone());
+    }
+    // „nasze” włókno (to, wzdłuż którego leżą galaktyki wokół nas) i Gromada w Pannie
+    const off = journey.mwPosInWeb, fd = cosmos.filDir;
+    if (k === J_WEB_LEVELS) for (const d of [13, 21, 30, -13, -21, -30]) nodes.push(fd.clone().multiplyScalar(d).sub(off));
+    if (k === J_WEB_LEVELS - 1) {
+      for (const d of [45, -45]) nodes.push(fd.clone().multiplyScalar(d).sub(off));
+      const vg = cosmos.virgo.clone().sub(off);
+      nodes.push(vg); big.push([vg, 220, 2.5]);
+    }
+  }
+  const edges = jWebKnn(nodes);
+  const pos = [], col = [], hole = k ? GALAXY_FIELD_RADIUS_M * 0.8 : 0, rMax = k ? R * 1.05 : R;   // blisko są obrazki galaktyk
   const push = (x, y, z, warm) => {
     const r = Math.hypot(x, y, z);
-    if (r > R || r < hole) return;
+    if (r > rMax || r < hole) return;
     pos.push(x, y, z);
     const b = 0.12 + rnd() * 0.2;
     if (warm) col.push(b, b * 0.8, b * 0.62); else col.push(b * 0.75, b * 0.82, b);
   };
-  const v = new THREE.Vector3();
-  for (const e of edges) {
-    const a = nodes[Math.floor(e / N)], b = nodes[e % N], len = a.distanceTo(b), n = Math.round(len / 160), w = len * 0.035;
-    for (let k = 0; k < n; k++) { v.lerpVectors(a, b, rnd()); push(v.x + gauss() * w, v.y + gauss() * w, v.z + gauss() * w, rnd() < 0.15); }
+  const perEdge = k ? 18 : 31.8, perNode = k ? 8 : 14;            // punktów na włókno (na odstęp węzłów) i na węzeł
+  for (const [i, j] of edges) {
+    const a = nodes[i], b = nodes[j], len = a.distanceTo(b), n = Math.round(len / cell * perEdge), w = len * 0.035;
+    for (let q = 0; q < n; q++) { v.lerpVectors(a, b, rnd()); push(v.x + gauss() * w, v.y + gauss() * w, v.z + gauss() * w, rnd() < 0.15); }
   }
-  for (const nd of nodes) { const sg = 300 + rnd() * 500; for (let k = 0; k < 14; k++) push(nd.x + gauss() * sg, nd.y + gauss() * sg, nd.z + gauss() * sg, rnd() < 0.5); }
+  for (const nd of nodes) { const sg = (0.06 + rnd() * 0.1) * cell; for (let q = 0; q < perNode; q++) push(nd.x + gauss() * sg, nd.y + gauss() * sg, nd.z + gauss() * sg, rnd() < 0.5); }
+  for (const [c, n, sg] of big) for (let q = 0; q < n; q++) push(c.x + gauss() * sg, c.y + gauss() * sg, c.z + gauss() * sg, rnd() < 0.6);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const foam = new THREE.Points(geo, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  foam.frustumCulled = false;
-  // promieniowanie tła: plamki cieplejsze i chłodniejsze (jak mapa z satelity Planck), mapa liczona z kierunku na kuli
-  const TW = 512, TH = 256, [cv, ctx] = makeCanvas(TW, TH), img = ctx.createImageData(TW, TH);
-  const K = Array.from({ length: 140 }, () => [new THREE.Vector3(gauss(), gauss(), gauss()).normalize(), 25 + rnd() * 110, rnd() * 6.283]);
-  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
-    const th = (y + 0.5) / TH * Math.PI, ph = (x + 0.5) / TW * Math.PI * 2;
-    v.set(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
-    let f = 0;
-    for (const [d, fr, sh] of K) f += Math.sin(fr * v.dot(d) + sh) / Math.sqrt(fr);
-    f = Math.tanh(f * 0.9);
-    const c = f < 0 ? [40 + 60 * (1 + f), 70 + 110 * (1 + f), 190 + 50 * (1 + f)] : [240, 200 - 120 * f, 120 - 100 * f];
-    const k = (y * TW + x) * 4;
-    img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
+  geo.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 3));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uCell: { value: 1 }, uR: { value: k ? R : 1e12 }, uSize: { value: 1.6 }, uAlpha: { value: 0 } },
+    vertexShader: J_WEB_VERT, fragmentShader: J_WEB_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.visible = false;
+  return { k, cell, R, nodes, edges, pts, mat };
+}
+// grupa (w środku Droga Mleczna), napisy, „tu jesteśmy” i powłoki promieniowania tła (mapę liczymy po kawałku)
+function jObsInit() {
+  const R = J_OBS_R, g = new THREE.Group();
+  g.visible = false;
+  const TW = 512, TH = 256, [cv, ctx] = makeCanvas(TW, TH);
   const cmbTex = canvasTexture(cv);
   const shell = side => {
     const m = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 48), new THREE.MeshBasicMaterial({ map: cmbTex, transparent: true, opacity: 0.3, side,
       depthWrite: false, blending: THREE.AdditiveBlending }));
     m.frustumCulled = false;
+    m.visible = false;
     return m;
   };
   const cmb = [shell(THREE.FrontSide), shell(THREE.BackSide)];
   const here = makeGlowSprite(0xfff2c0, R * 0.03, 1);              // tu jesteśmy
-  g.add(foam, ...cmb, here);
+  here.visible = false;
+  g.add(...cmb, here);
   universe.add(g);
   const label = makeLabel('Obserwowalny Wszechświat · średnica ok. 93 mld lat św. · ok. 2 bln galaktyk');
   const cmbLabel = makeLabel('Brzeg: promieniowanie tła – najstarsze światło, sprzed 13,8 mld lat');
   const hereLabel = makeLabel('Tu jesteśmy – Droga Mleczna');
-  for (const l of [label, cmbLabel, hereLabel]) { l.material.depthTest = false; l.renderOrder = 40; mode5Group.add(l); }
-  return { g, foam, cmb, here, label, cmbLabel, hereLabel };
+  for (const l of [label, cmbLabel, hereLabel]) { l.material.depthTest = false; l.renderOrder = 40; l.visible = false; mode5Group.add(l); }
+  // promieniowanie tła: plamki cieplejsze i chłodniejsze (jak mapa z satelity Planck), liczone z kierunku na kuli
+  const rnd = seededRandom('cmb'), gauss = gaussian(rnd);
+  const K = Array.from({ length: 140 }, () => [new THREE.Vector3(gauss(), gauss(), gauss()).normalize(), 25 + rnd() * 110, rnd() * 6.283]);
+  const cmbData = { TW, TH, ctx, img: ctx.createImageData(TW, TH), K, row: 0, tex: cmbTex };
+  return { g, levels: [], cmb, here, label, cmbLabel, hereLabel, cmbData };
 }
-function updateObservableUniverse(L) {
-  const foamA = 1 - THREE.MathUtils.smoothstep(L, J_FOAM_TO, J_FOAM_FROM);
-  const cmbA = 1 - THREE.MathUtils.smoothstep(L, J_CMB_TO, J_CMB_FROM);
-  if (!jObs && foamA <= 0) return 1;
-  if (!jObs) jObs = buildObservableUniverse();
+// budowa po kawałku: najpierw grupa, potem poziomy pajęczyny (od najgrubszego), na końcu mapa promieniowania tła
+function jWebStep() {
+  if (!jObs) { jObs = jObsInit(); return; }
   const O = jObs;
-  O.g.visible = foamA > 0.003;
+  if (O.levels.length <= J_WEB_LEVELS) {
+    const lv = jWebLevel(O.levels.length, O.levels[O.levels.length - 1]);
+    O.g.add(lv.pts);
+    O.levels.push(lv);
+    return;
+  }
+  const C = O.cmbData;
+  if (!C || C.row >= C.TH) return;
+  const v = new THREE.Vector3();
+  for (const end = Math.min(C.TH, C.row + 24); C.row < end; C.row++) {
+    const y = C.row;
+    for (let x = 0; x < C.TW; x++) {
+      const th = (y + 0.5) / C.TH * Math.PI, ph = (x + 0.5) / C.TW * Math.PI * 2;
+      v.set(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
+      let f = 0;
+      for (const [d, fr, sh] of C.K) f += Math.sin(fr * v.dot(d) + sh) / Math.sqrt(fr);
+      f = Math.tanh(f * 0.9);
+      const c = f < 0 ? [40 + 60 * (1 + f), 70 + 110 * (1 + f), 190 + 50 * (1 + f)] : [240, 200 - 120 * f, 120 - 100 * f];
+      const k = (y * C.TW + x) * 4;
+      C.img.data[k] = c[0]; C.img.data[k + 1] = c[1]; C.img.data[k + 2] = c[2]; C.img.data[k + 3] = 255;
+    }
+  }
+  if (C.row >= C.TH) { C.ctx.putImageData(C.img, 0, 0); C.tex.needsUpdate = true; O.cmbData = null; }
+}
+// co klatkę: jasność poziomów pajęczyny, brzeg Wszechświata i napisy
+function updateObservableUniverse(L, cA) {
+  const O = jObs;
+  if (!O) return;
+  O.g.visible = true;
   O.g.position.copy(journey.mwPosInWeb);
-  O.foam.material.opacity = foamA * THREE.MathUtils.lerp(0.1, 1, THREE.MathUtils.smoothstep(L, -10.6, -9.6));   // z zewnątrz – nie biała kula
-  O.foam.material.size = THREE.MathUtils.lerp(1.1, 1.6, THREE.MathUtils.smoothstep(L, -10.6, -9.6));
-  for (const m of O.cmb) m.material.opacity = 0.1 * cmbA;
-  for (const m of O.cmb) m.visible = cmbA > 0.003;
+  const sc = universe.scale.x, out = THREE.MathUtils.smoothstep(L, -10.6, -9.6);   // m w goglach na 1 mln lat św.
+  for (const lv of O.levels) {
+    const cellM = lv.cell * sc;
+    let a = cA * (1 - THREE.MathUtils.smoothstep(cellM, J_WEB_SHOW_M[1], J_WEB_SHOW_M[0]));
+    a *= lv.k ? THREE.MathUtils.smoothstep(lv.R * sc, J_WEB_HIDE_M[1], J_WEB_HIDE_M[0]) * J_WEB_SUB_GAIN
+      : THREE.MathUtils.lerp(0.1, 1, out);                        // cały Wszechświat z zewnątrz – nie biała kula
+    lv.pts.visible = a > 0.003;
+    lv.mat.uniforms.uAlpha.value = a;
+    lv.mat.uniforms.uCell.value = cellM;
+    if (!lv.k) lv.mat.uniforms.uSize.value = THREE.MathUtils.lerp(1.1, 1.6, out);
+  }
+  const cmbA = (1 - THREE.MathUtils.smoothstep(L, J_CMB_TO, J_CMB_FROM)) * (O.cmbData ? 0 : 1);
+  for (const m of O.cmb) { m.material.opacity = 0.1 * cmbA; m.visible = cmbA > 0.003; }
   O.here.material.opacity = cmbA;
   O.here.visible = cmbA > 0.003;
-  const sc = universe.scale.x, C = _jB.copy(journey.mwPosInWeb).applyMatrix4(universe.matrixWorld), Rw = J_OBS_R * sc;
-  O.label.visible = O.cmbLabel.visible = L < -10.2 && O.g.visible;
-  O.hereLabel.visible = L < -9.6 && O.g.visible;
+  const C = _jB.copy(journey.mwPosInWeb).applyMatrix4(universe.matrixWorld), Rw = J_OBS_R * sc;
+  O.label.visible = O.cmbLabel.visible = L < -10.2 && O.levels.length > 0;
+  O.hereLabel.visible = L < -9.6 && O.levels.length > 0;
   if (O.label.visible) {
     placeLabel(O.label, _jC.copy(C).addScaledVector(UP, Rw), 0.03, LABEL_ANGLE_DEG * 1.2);
     placeLabel(O.cmbLabel, _jC.copy(C).addScaledVector(UP, -Rw * 1.18), 0.0, LABEL_ANGLE_DEG * 1.1);
   }
   if (O.hereLabel.visible) placeLabel(O.hereLabel, C, 0.02, LABEL_ANGLE_DEG * 1.1);
-  return 1 - foamA;                                  // ile zostaje z bliskiego fragmentu sieci i tła
+}
+// po Podróży Tryb 5 wraca do swojego wyglądu (galaktyki, sieć i tło jak zwykle, bez pajęczyny Podróży)
+function jCosmosReset() {
+  if (!state.jUniverseUsed) return;
+  state.jUniverseUsed = false;
+  if (jObs) { jObs.g.visible = jObs.label.visible = jObs.cmbLabel.visible = jObs.hereLabel.visible = false; }
+  for (const m of galaxyMeshes) m.material.opacity = 1;
+  cosmos.web.material.opacity = 1; cosmos.web.visible = true;
+  cosmos.sky.material.opacity = 1; cosmos.sky.visible = true;
+  mode5Labels.visible = true;
+  layoutMode5();
 }
 function journeyCosmos(dt) {
   updateMode7(dt);                                    // (krok przelotu – mwStepAnim – jest w updateMode7)
   const L = state.mwLog, cA = 1 - THREE.MathUtils.smoothstep(L, J_COSMOS_TO, J_COSMOS_FROM);
+  if (L < J_COSMOS_FROM + 0.6) jWebStep();          // pajęczyna budowana po kawałku, zanim będzie potrzebna
   mode5Group.visible = cA > 0.005;
   state.jCosmos = mode5Group.visible;
   if (!mode5Group.visible) return;
+  state.jUniverseUsed = true;
   universe.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), state.mwFwd);
   universe.scale.setScalar(Math.pow(10, L + 6));                  // 1 m we wnętrzu „universe” = 1 mln lat św.
   // Droga Mleczna z „universe” dokładnie w środku obrazu dysku Galaktyki – cały kosmos oddala się razem z nią
@@ -6825,15 +6986,15 @@ function journeyCosmos(dt) {
   _jB.copy(journey.mwPosInWeb).applyMatrix4(universe.matrixWorld);
   universe.position.copy(mw.galaxy.getWorldPosition(_jC)).sub(_jB);
   universe.updateMatrixWorld(true);
-  const nearW = updateObservableUniverse(L);         // dalej: obserwowalny Wszechświat, a bliski fragment sieci znika
-  for (const m of galaxyMeshes) m.material.opacity = cA * nearW;
-  cosmos.web.material.opacity = cA * nearW;
-  cosmos.web.material.transparent = true;
-  cosmos.web.visible = nearW > 0.003;
+  updateObservableUniverse(L, cA);                   // sieć kosmiczna – od pierwszych włókien po cały Wszechświat
+  const galA = THREE.MathUtils.smoothstep(L, J_GAL_FADE_TO, J_GAL_FADE_FROM);
+  for (const m of galaxyMeshes) m.material.opacity = cA * galA;
+  cosmos.web.visible = false;                         // (sieć z Trybu 5 zastępuje pajęczyna Podróży)
+  const skyA = cA * THREE.MathUtils.smoothstep(L, J_SKY_FADE_TO, J_SKY_FADE_FROM);
   cosmos.sky.material.transparent = true;
-  cosmos.sky.material.opacity = cA * nearW;
-  cosmos.sky.visible = nearW > 0.003;
-  mode5Labels.visible = cA > 0.6 && nearW > 0.6;
+  cosmos.sky.material.opacity = skyA;
+  cosmos.sky.visible = skyA > 0.003;
+  mode5Labels.visible = cA > 0.6 && galA > 0.6;
   updateGalaxies(dt);
 }
 const _jMo = new THREE.Vector3();
@@ -6945,19 +7106,22 @@ function updateMode7(dt) {
   const lb = mw.labels;
   lb.sun.visible = sunShown;
   placeLabel(lb.sun, sunW, Math.max(0.02, sunR * 1.15), LABEL_ANGLE_DEG);
-  // Księżyc w Podróży: na stałym miejscu przy Twojej drodze; z bliska rysowany dalej i większy (ten sam kąt widzenia)
+  // Księżyc w Podróży: jego położenie zależy tylko od skali (nie od ruchów głowy). Przelatujesz tuż obok niego, po prawej –
+  // wtedy jest powiększony; potem płynnie wraca do prawdziwej wielkości i przesuwa się na bok Ziemi (widać odległość)
   mw.moon.scale.setScalar(1);
-  if (state.journey && state.jMoonPos) {
-    mw.moon.position.copy(state.jMoonPos);
+  state.jMoonR = 0;
+  if (state.journey && state.jMoonE) {
+    const D = MOON_DIST_AU * sAU, Rg = MOON_R_AU * sAU, x = L - J_MOON_L;   // odległość od Ziemi i promień w goglach
+    const big = 1 - THREE.MathUtils.smoothstep(Math.abs(x), J_MOON_BIG_HALF, J_MOON_BIG_HALF + J_MOON_BIG_RAMP);
+    const R = Rg * Math.pow(J_MOON_PASS_R_M / Rg, big);              // prawdziwy → J_MOON_PASS_R_M → prawdziwy
+    const b = THREE.MathUtils.smoothstep(x, -J_MOON_AWAY, -0.2);      // 1 = na Twojej drodze, 0 = z boku Ziemi
+    const E = state.jMoonE, S = state.jMoonS;
+    const T = _jMo.copy(piv).addScaledVector(E, D * b).addScaledVector(S, J_MOON_SKIM * R * b)   // piv = środek Ziemi
+      .addScaledVector(_jTv.copy(S).addScaledVector(E, 0.35).normalize(), D * (1 - b));
     mw.earthSys.updateMatrixWorld(true);
-    const mT = _jMo.setFromMatrixPosition(mw.moon.matrixWorld).applyMatrix4(_jTinv).sub(viewEye);   // od oka
-    const t = Math.max(1e-6, mT.length()), Rg = MOON_R_AU * sAU;
-    const sD = Math.pow(t ** 4 + J_MOON_NEAR_M ** 4, 0.25);          // daleko: prawdziwa odległość, blisko: nie mniej niż ~0,75 m
-    const c = Math.max(1, Math.min(sD / t, 0.85 * sD / Math.max(1e-9, Rg)));
-    mT.multiplyScalar(sD / t).add(viewEye).applyMatrix4(mode7Group.matrix);
-    mw.moon.position.copy(mw.earthPivot.worldToLocal(mT));
-    mw.moon.scale.setScalar(c);
-    state.jMoonR = Rg * c;
+    mw.moon.position.copy(mw.earthPivot.worldToLocal(T.applyMatrix4(mode7Group.matrix)));
+    mw.moon.scale.setScalar(R / Rg);
+    state.jMoonR = R;
   }
   mw.earthSys.updateMatrixWorld(true);
   const earthW = new THREE.Vector3().setFromMatrixPosition(mw.earth.matrixWorld).applyMatrix4(_jTinv);
@@ -6969,13 +7133,14 @@ function updateMode7(dt) {
   const moonW = new THREE.Vector3().setFromMatrixPosition(mw.moon.matrixWorld).applyMatrix4(_jTinv);
   lb.moon.visible = w > 0.99 && L > 7.6 && !state.journey;
   const em = journey.em;
-  em.line.visible = em.label.visible = state.journey && L > 6.6 && L < 8.0 && moonW.distanceTo(viewEye) > 0.3;
-  if (em.line.visible) {                             // kreska Ziemia – Księżyc i podpis przy Księżycu
+  em.label.visible = state.journey && L > 6.6 && L < 8.0;
+  em.line.visible = em.label.visible && state.jMoonR < 0.03;   // kreska – gdy Księżyc nie jest już powiększony
+  if (em.label.visible) placeLabel(em.label, moonW, state.jMoonR * 1.15, LABEL_ANGLE_DEG * 1.1);
+  if (em.line.visible) {                             // kreska Ziemia – Księżyc
     const P = em.line.geometry.attributes.position;
     P.setXYZ(0, earthW.x, earthW.y, earthW.z); P.setXYZ(1, moonW.x, moonW.y, moonW.z); P.needsUpdate = true;
     em.line.material.dashSize = 0.02 * earthW.distanceTo(moonW); em.line.material.gapSize = em.line.material.dashSize * 0.7;
     em.line.computeLineDistances();
-    placeLabel(em.label, moonW, (state.jMoonR || 0.02) * 1.15, LABEL_ANGLE_DEG * 1.1);
   }
   if (lb.moon.visible) placeLabel(lb.moon, moonW, Math.max(0.02, MOON_R_AU * sAU * 1.2), LABEL_ANGLE_DEG);
   lb.center.visible = L < -2 && sunShown;
@@ -9575,7 +9740,8 @@ function setMode(mode) {
   mode13Group.visible = mode === 13;
   stars.visible = mode !== 5 && mode !== 7 && mode !== 10;
   if (mode === 7 && state.journey) { state.journey = false; layoutMode7(); }
-  if (mode === 10 && !state.journey) { layoutMode10(); }                        // w przestrzeni międzygalaktycznej nie ma pobliskich gwiazd
+  if (mode === 10 && !state.journey) { layoutMode10(); }
+  if (mode === 5) jCosmosReset();                        // w przestrzeni międzygalaktycznej nie ma pobliskich gwiazd
   if (!state.placed[mode]) { layoutMode(mode); state.placed[mode] = true; }
   else if (!renderer.xr.isPresenting) focusOrbitOnMode(mode);
   drawMenu();
@@ -10351,4 +10517,5 @@ window.solar = {
   setKnife, updateKnife, tryKnifeCut, grabShelf, setMenuHidden, onPressStart, onPressEnd, startBehavior, startFollow, stopFollow, m3Extras, m3Features, setM3Zoom, rotateM3Planet, m3CosmosParts,
   m3W, m3StartEvent, m3EndEvent, setM3Temperature, m3Atmo, mwSkyUniforms, mwPivot, jSlow, jSlowAction, jBarPress, jBarDrag, stars, makeGlobeSampler, mwQuatSol,
   models, scaleItems, scaleJump, scaleZoom, m3Surface, layoutMode, mwGoTo, mwZoom, mw, stObjects, stRoot, toggleSheet, mwPath, stProbes, toggleProbes, toggleInside, sr, setSrSpeed, toggleSrShip, srShip, journey, layoutMode10, surfaceAction, atom, atomSet, hist, HIST, histSeek, histSetPlaying, t4, T4_SHAPES, t4Menu, t4SetW, m3Ride, enterSurface, exitSurface, scaleFocusClick, turnAroundFocus, pitchSystem,
+  jWebInfo: () => jObs && jObs.levels.map(l => ({ k: l.k, cell: Math.round(l.cell), R: Math.round(l.R), nodes: l.nodes.length, points: l.pts.geometry.attributes.position.count, on: l.pts.visible, a: +l.mat.uniforms.uAlpha.value.toFixed(3) })),
 };
