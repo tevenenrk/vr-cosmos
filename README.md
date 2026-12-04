@@ -3,7 +3,7 @@
 Interaktywny Układ Słoneczny w goglach VR, działający w przeglądarce **Meta Quest Browser**.
 Nie trzeba nic instalować w goglach: wystarczy otworzyć stronę i kliknąć **ENTER VR**.
 
-Jedenaście trybów (przełączane na panelu menu):
+Dwanaście trybów (przełączane na panelu menu):
 
 - **Tryb 1 – Model:** cały układ do orbity Plutona w prawdziwej skali, z księżycami i pierścieniami.
   Planety krążą po eliptycznych orbitach (prawa Keplera) i obracają się wokół osi, księżyce krążą wokół planet.
@@ -102,6 +102,18 @@ Jedenaście trybów (przełączane na panelu menu):
   przesuwasz ją w 4. wymiarze. Pokazy: **Przejście** (bryła przelatuje przez naszą przestrzeń – przekrój pojawia
   się z niczego i znika), **Pudełko** (kulka 4D wyjęta z zamkniętego pudełka bez otwierania go), **Świat 2D**
   (analogia: płaski stwór widzi tylko przekrój sześcianu) i **podwójny obrót** (dwie płaszczyzny naraz).
+- **Tryb 12 – Czarna dziura:** jesteś astronautą na spacerze kosmicznym. Obok Ciebie statek (wyszedłeś z jego
+  śluzy i powoli od niego odpływasz) i kolega w skafandrze, połączony z Tobą luźną linką. Przed Tobą, nisko, świeci
+  czarna dziura z dyskiem akrecyjnym – i wszyscy razem do niej spadacie, aż do osobliwości. Obraz nieba jest
+  liczony naprawdę (śledzenie promieni światła w zakrzywionej czasoprzestrzeni): gwiazdy za dziurą wyginają się
+  w pierścienie, tylna część dysku widać nad i pod cieniem, a od strony dziury światło jest jaśniejsze i
+  bardziej niebieskie, za Tobą ciemniejsze i czerwone (Twój ruch + grawitacja). Pod horyzontem niebo widać już tylko
+  za sobą i na boki, a pod koniec ściska się w jasny pas dookoła Ciebie. **Siły pływowe:** statek rozpada się na
+  kawałki, a kolega (i Ty) rozciąga się w stronę dziury i ściska z boków – **spaghettifikacja**. Masa dziury
+  decyduje, gdzie to się dzieje: przy 10 masach Słońca ciało rozrywa się daleko przed horyzontem, przy 10 tys.
+  statek pęka przed horyzontem, a człowiek dopiero pod nim, przy 4 mln (jak w środku Drogi Mlecznej) przelatujesz
+  przez horyzont nic nie czując. Tablica obok pokazuje odległość, prędkość spadania, ile zostało Twojego czasu,
+  o ile mocniej grawitacja ciągnie stopy niż głowę i jak przesunięte są barwy.
 
 Ziemia we wszystkich trybach to model 3D z teksturą (`models/earth.glb`).
 
@@ -234,6 +246,18 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 | Stały obrót | przyciski **Obrót XW / YW / ZW**, **Podwójny** (XY i ZW naraz, na PC: **D**), **Stop** (na PC: **spacja**) |
 | Pokazy | **Przejście** (na PC: **P**), **Pudełko** (**O**), **Świat 2D** (**F**) |
 
+### Tryb 12 – Czarna dziura
+
+| Akcja | Jak |
+|---|---|
+| Pauza / dalej | **A** albo przycisk w menu (na PC: **spacja**) |
+| Od początku | **B** albo przycisk w menu (na PC: **Home**) |
+| Przewijanie | **prawa gałka** lewo/prawo albo pasek „Spadanie” w menu (na PC: **← →**); kreski na pasku: rozpad statku, horyzont, spaghettifikacja |
+| Tempo | przyciski ×½, ×1, ×2, ×4 (przy ważnych chwilach spadanie samo zwalnia) |
+| Masa dziury | **10 M☉**, **10 tys. M☉**, **4 mln M☉** (na PC: **1–3**) |
+| Dysk akrecyjny | przycisk **Dysk** (na PC: **D**) – bez dysku widać samo zakrzywione niebo |
+| Rozglądanie się | obracaj głową: dziura jest przed Tobą w dole, statek po lewej, kolega po prawej; pod horyzontem spójrz na boki i za siebie |
+
 Na panelu menu widać skalę i **FPS** (cel: 72).
 
 ---
@@ -324,6 +348,7 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 | `J_SLOW_AT`, `J_SLOW_FACTOR`, `J_SLOW_HALF`, `J_SLOW_RAMP` | Tryb 5: domyślne zwolnienia (przycisk **Domyślne**) – gdzie lot zwalnia (skale widoków), jak bardzo, na jakim odcinku i jak płynnie; `J_SLOW_FACTORS` / `J_SLOW_HALVES` – kroki przycisków Słabiej/Mocniej i Krócej/Dłużej |
 | `HIST_POINTS`, `HIST_BRIGHTNESS`, `HIST_SPEEDS`, `HIST_DISTANCE_M` | Tryb 10 (w sekcji Trybu 10): liczba i jasność punktów, tempa, odległość sceny; długość rozdziałów – pole `dur` w tablicy `HIST` |
 | `T4_*` | Tryb 11: rozmiar i odległość bryły, siła perspektywy cienia (`T4_EYE_W`), zakres ruchu w 4. wymiarze, prędkość obrotu i rozpędu gałki |
+| `BH_*` | Tryb 12 (w sekcji Trybu 12): masy dziury do wyboru (`BH_MASSES`), tempo spadania (`BH_PACE`: sekunda pokazu → odległość), zwolnienia przy wydarzeniach, położenie dziury (`BH_DOWN_DEG`) i dysku (nachylenie, brzegi, temperatura, jasność), wytrzymałość ciała, statku (`*_BREAK_G` – różnica przyspieszeń w g, przy której pęka), położenie statku i kolegi na starcie, dokładność śledzenia promieni (`BH_NPSI`, `BH_NPHI`) |
 | `SR_*` | Tryb 8: „prędkość światła” w goglach, długość toru i statku, wysokość zegara świetlnego, prędkości do wyboru |
 | `MODEL_FILES`, `PERSON_*` | pliki modeli 3D; nazwa animacji chodu i obrót modelu ludzika |
 | `SCALE_*`, `SCALE_OBJECTS` | Tryb 6: lista obiektów (rozmiar, opis), progi znikania, prędkość zoomu |
@@ -398,6 +423,28 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   większe. To dlatego tesserakt wygląda jak sześcian w sześcianie.
 - **Hipersfera:** przekrój to kula o promieniu √(1 − w²); cień to 36 okręgów Hopfa (każde dwa splecione),
   a kropki na kuli pokazują, gdzie te okręgi przebijają naszą przestrzeń.
+
+### Tryb 12 – Czarna dziura
+- Dziura Schwarzschilda (bez obrotu); długości w jednostkach M = GM/c² (horyzont r = 2M). Spadasz swobodnie
+  z „zerową prędkością w nieskończoności”, więc Twoja prędkość względem stojących obserwatorów to β = √(2M/r).
+- **Niebo:** dla 512 kątów patrzenia ψ (gęściej przy brzegu cienia) procesor co kilka klatek śledzi wstecz promień
+  światła (równanie toru fotonu d²u/dφ² = −u + 3u², u = M/r, metoda RK4). Twój ruch wchodzi przez parametr
+  zderzenia b = r·sinψ/(1 − β·cosψ). Promień albo ucieka (wtedy shader bierze z mapy nieba kierunek, z którego
+  naprawdę przyszło światło), albo wpada pod horyzont (czerń). Tablica u(φ) trafia do tekstury, a shader na sferze
+  nieba czyta ją dla każdego piksela – obraz jest symetryczny wokół kierunku na dziurę, więc wystarcza jedna tablica.
+- **Barwy:** częstotliwość światła z nieba rośnie o g = 1/(1 − β·cosψ). Mapa nieba zapisuje dla każdego punktu
+  jasność i temperaturę gwiazd; po przesunięciu shader rysuje barwę ciała doskonale czarnego o temperaturze T·g
+  (z bardzo przesuniętych ku czerwieni zostaje podczerwień – niewidoczna).
+- **Dysk:** przecięcia promienia z płaszczyzną dysku (do 3 – stąd obraz tylnej części dysku nad cieniem i pod nim).
+  Gaz krąży po orbitach kołowych; przesunięcie barwy łączy Twój ruch, ruch gazu (Doppler) i grawitację. Temperatura
+  jak w cienkim dysku (r^−3/4), ale przeskalowana do światła widzialnego – prawdziwy dysk świeci w promieniach X.
+- **Siły pływowe:** różnica przyspieszeń na długości L to 2GM·L/R³. Gdy przekroczy wytrzymałość (statek 30 g,
+  ciało 100 g), części lecą dalej osobno: odległości wzdłuż kierunku do dziury rosną jak 0,2x² + 0,8/√x, w bok
+  maleją jak 2√x − x (x = r/r₀; rozwiązania równania dewiacji geodezyjnych dla takiego spadku). To samo odsuwa statek:
+  był bliżej dziury niż Ty, więc spada szybciej. Kolega trzyma się obok Ciebie plecakiem odrzutowym (naprawdę siły
+  pływowe zepchnęłyby go też na linię Ty–dziura), żeby jego rozciąganie było widać z boku.
+- Czas do osobliwości liczony Twoim zegarem: τ = (√2/3)·(r/M)^1,5 · GM/c³; spadanie w pokazie jest bardzo
+  zwolnione (przy 10 tys. mas Słońca od horyzontu do osobliwości mija naprawdę ok. 0,07 s).
 
 ## Struktura plików
 

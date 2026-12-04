@@ -9477,16 +9477,766 @@ function drawT4W(ctx, b) {
 //  MENU (panel z przyciskami, rysowany na canvas) – przesuwane i chowane
 // =====================================================================
 const MENU_CANVAS_W = 1024, MENU_CANVAS_H = 730;
+// =====================================================================
+//  TRYB 14: CZARNA DZIURA – jesteś astronautą na spacerze kosmicznym i razem ze statkiem wpadasz do czarnej dziury
+//   Dziura nie rotuje (Schwarzschilda). Jednostka długości M = GM/c² (horyzont zdarzeń: r = 2M).
+//   Spadasz swobodnie prosto w dół, tak jakbyś puścił się z daleka z prędkością zero: Twoja prędkość względem
+//   „stojących” obserwatorów to β = √(2M/r) (na horyzoncie β = 1, pod nim nikt nie może stać w miejscu).
+//   • NIEBO: dla każdego kierunku patrzenia promień światła jest śledzony wstecz (tor fotonu: d²u/dφ² = −u + 3u²,
+//     u = M/r). Albo ucieka do gwiazd (widać zakrzywiony obraz nieba, gwiazdy za dziurą tworzą pierścienie),
+//     albo kończy w dziurze (czerń – „cień” dziury). Twój ruch wchodzi w parametr zderzenia b = r·sinψ/(1 − β·cosψ)
+//     (ψ – kąt od kierunku na dziurę).
+//   • KOLORY: światło z gwiazd ma u Ciebie częstotliwość × g = 1/(1 − β·cosψ): od strony dziury jaśniejsze
+//     i bardziej niebieskie, za Tobą ciemniejsze i czerwone. Gwiazda o temperaturze T wygląda jak T·g.
+//   • DYSK AKRECYJNY (r od 6M do 24M): gaz krąży z prędkością bliską światła, więc strona lecąca do Ciebie jest
+//     jaśniejsza i bielsza, druga ciemniejsza i czerwona; dochodzi poczerwienienie grawitacyjne.
+//     Prawdziwy dysk świeci głównie w promieniach X – tu jego barwy są przesunięte do światła widzialnego.
+//   • SIŁY PŁYWOWE: bliższy dziury koniec ciała jest przyciągany mocniej (różnica 2GM·L/R³), a boki są ściskane.
+//     Statek, linka i ciało wytrzymują do pewnej różnicy przyspieszeń, potem pękają i dalej każdy kawałek spada
+//     osobno: wzdłuż kierunku do dziury odległości rosną ∝ 0,2x² + 0,8/√x, w bok maleją ∝ 2√x − x (x = r/r₀;
+//     rozwiązania równania dewiacji geodezyjnych dla takiego spadku) – stąd „spaghettifikacja”.
+// =====================================================================
+const mode14Group = new THREE.Group();
+mode14Group.visible = false;
+scene.add(mode14Group);
+const BH_MASSES = [                    // masa dziury (przyciski w menu); od niej zależy, GDZIE coś pęka – obraz nieba jest ten sam
+  { label: '10 M☉', sub: 'gwiazdowa', msun: 10 },
+  { label: '10 tys. M☉', sub: 'pośrednia', msun: 1e4 },
+  { label: '4 mln M☉', sub: 'jak Sgr A*', msun: 4.3e6 },
+];
+const BH_MASS_DEFAULT = 1;             // 10 tys. mas Słońca: statek pęka przed horyzontem, człowiek dopiero pod nim
+const BH_SUN_M = 1476.6;               // GM☉/c² [m]
+const BH_SUN_S = 4.9255e-6;            // GM☉/c³ [s]
+const BH_C2 = 8.98755e16;              // c² [m²/s²]
+const BH_G0 = 9.81;                    // 1 g [m/s²]
+const BH_DOWN_DEG = 22;                // dziura tyle stopni poniżej poziomu oczu, prosto przed Tobą
+const BH_DISK_TILT_DEG = 11;           // patrzysz na dysk tyle stopni z góry
+const BH_DISK_ROLL_DEG = 14;           // dysk lekko przechylony na bok
+const BH_DISK_IN = 6, BH_DISK_OUT = 24; // [M] brzegi dysku (wewnętrzny = najmniejsza stabilna orbita)
+const BH_DISK_TMAX = 6500;             // [K] temperatura najgorętszej części dysku (w barwach widzialnych)
+const BH_DISK_GLOW = 1.3;              // jasność dysku
+const BH_DISK_SPIN = 11;               // jak szybko widać obrót smug gazu (pokazowo – naprawdę wiele obrotów na sekundę)
+const BH_SKY_GAIN = 1.5;               // jasność gwiazd i Drogi Mlecznej
+// tempo spadania: [sekunda pokazu, log10(r/M)] – od 1000 M do 0,01 M; przy wydarzeniach zwalnia
+const BH_PACE = [[0, 3], [14, 2], [27, 1.3], [39, 0.78], [49, 0.48], [57, 0.301], [66, 0.06], [76, -0.7], [86, -2]];
+const BH_T_END = BH_PACE[BH_PACE.length - 1][0];
+const BH_SPEEDS = [0.5, 1, 2, 4];
+const BH_EVENT_SLOW = 0.35;            // tempo przy wydarzeniu (rozpad statku, linka, horyzont, spaghettifikacja)
+const BH_EVENT_WIDTH = 0.045;          // jak długo trwa zwolnienie (w log10 r)
+const BH_NPSI = 512, BH_NPHI = 200, BH_HPHI = 0.05;   // tablica promieni: kąty patrzenia × kroki kąta wokół dziury
+const BH_TRACE_PER_FRAME = 180;        // ile promieni liczyć na klatkę (cała tablica w ~3 klatki – płynnie na goglach)
+const BH_SKY_R = 20000;                // [m] promień sfery nieba
+const BH_SKY_SIZE = 4096;              // szerokość mapy nieba (gwiazdy, Droga Mleczna)
+// wytrzymałość: różnica przyspieszeń między końcami [g], przy której pęka
+const BH_BODY_M = 1.8, BH_BODY_BREAK_G = 100;      // człowiek
+const BH_TETHER_M = 4;                             // linka asekuracyjna między Tobą a kolegą (luźna)
+const BH_SHIP_M = 34, BH_SHIP_BREAK_G = 30;        // statek
+// położenie na starcie względem Ciebie: [w stronę dziury, w prawo, w górę (prostopadle do kierunku na dziurę)] [m]
+const BH_SHIP_START = [8, -12.5, 3];
+const BH_SHIP_PUSH_M = 6;              // na starcie odpływasz od statku (odepchnięcie od śluzy) – tyle metrów w ~20 s
+// kolega trzyma się obok Ciebie plecakiem odrzutowym – widać z boku, jak siły pływowe go rozciągają
+const BH_MATE_START = [0.5, 2.6, 0.35];
+state.bh = { t: 0, playing: true, speed: 1, mass: BH_MASS_DEFAULT, disk: true, lastR: -1, job: null, menuT: 0, boardT: 0, time: 0 };
+
+const bhInterp = (pairs, x, a, b) => {                       // kolumna a: rosnąca (czas) albo malejąca (log r)
+  if (a === 0 ? x <= pairs[0][a] : x >= pairs[0][a]) return pairs[0][b];
+  for (let i = 1; i < pairs.length; i++) {
+    const p = pairs[i - 1], q = pairs[i];
+    if (a === 0 ? x <= q[a] : x >= q[a]) return p[b] + (q[b] - p[b]) * (x - p[a]) / (q[a] - p[a]);
+  }
+  return pairs[pairs.length - 1][b];
+};
+const bhLogR = t => bhInterp(BH_PACE, t, 0, 1);
+const bhTOfLog = lg => bhInterp(BH_PACE, lg, 1, 0);
+const bhFr = x => 0.2 * x * x + 0.8 / Math.sqrt(x);           // wzdłuż kierunku do dziury (start: spoczynek względem Ciebie)
+const bhFp = x => Math.max(0, 2 * Math.sqrt(x) - x);         // w bok
+// masa → skala w metrach i sekundach oraz gdzie [M] pęka statek, linka i ciało
+function bhInfo() {
+  const ms = BH_MASSES[state.bh.mass].msun, Mm = ms * BH_SUN_M;
+  const rb = (L, g) => Math.min(Math.pow(10, BH_PACE[0][1]), Math.cbrt(2 * L * BH_C2 / (Mm * Mm * g * BH_G0)));
+  return { Mm, Ms: ms * BH_SUN_S, ship: rb(BH_SHIP_M, BH_SHIP_BREAK_G), body: rb(BH_BODY_M, BH_BODY_BREAK_G) };
+}
+// różnica przyspieszeń między końcami ciała długości L [m/s²]
+const bhTidal = (r, L, Mm) => 2 * L * BH_C2 / (Mm * Mm * r * r * r);
+
+// ---------- śledzenie promieni światła (na procesorze, raz na klatkę): tablica u(φ) dla 512 kątów patrzenia
+let bhTab = new Float32Array(BH_NPSI * (BH_NPHI + 1));         // wiersz 0: φ ucieczki (>0) lub −φ wpadnięcia; dalej u(φ)
+let bhTabShown = new Float32Array(BH_NPSI * (BH_NPHI + 1));    // ta jest w teksturze; liczona jest druga, potem zamiana
+const bhTex = new THREE.DataTexture(bhTabShown, BH_NPSI, BH_NPHI + 1, THREE.RedFormat, THREE.FloatType);
+bhTex.minFilter = bhTex.magFilter = THREE.NearestFilter;
+bhTex.generateMipmaps = false;
+bhTex.needsUpdate = true;
+function bhFill(col, j0, v) { if (col >= 0) for (let j = j0; j < BH_NPHI; j++) bhTab[(j + 1) * BH_NPSI + col] = v; }
+// promień widziany pod kątem psi od kierunku na dziurę, śledzony wstecz; zwraca φ ucieczki albo −φ wpadnięcia
+function bhTrace(r, beta, psi, col) {
+  const cs = Math.cos(psi), sn = Math.sin(psi), den = 1 - beta * cs, P = BH_NPSI;
+  let u = 1 / r;
+  if (col >= 0) bhTab[P + col] = u;
+  if (den <= 1e-9 || (sn < 1e-9 && cs >= beta)) { bhFill(col, 1, u); return -1e-4; }   // stąd nie dochodzi światło z zewnątrz
+  if (sn < 1e-9) { bhFill(col, 1, 0); return 1e-5; }                                  // prosto od dziury
+  let w = (cs - beta) / (r * sn);                                                     // du/dφ (dodatnie: wstecz do dziury)
+  const h = BH_HPHI;
+  for (let j = 1; j < BH_NPHI; j++) {
+    const ns = Math.min(64, 1 + Math.floor(h * Math.abs(w) / (0.05 * (u + 0.01)) + h * u * 6));
+    const hs = h / ns;
+    for (let k = 0; k < ns; k++) {
+      const u0 = u, w0 = w;
+      const a1 = w0, b1 = -u0 + 3 * u0 * u0;
+      let uu = u0 + 0.5 * hs * a1;
+      const a2 = w0 + 0.5 * hs * b1, b2 = -uu + 3 * uu * uu;
+      uu = u0 + 0.5 * hs * a2;
+      const a3 = w0 + 0.5 * hs * b2, b3 = -uu + 3 * uu * uu;
+      uu = u0 + hs * a3;
+      const a4 = w0 + hs * b3, b4 = -uu + 3 * uu * uu;
+      u = u0 + hs / 6 * (a1 + 2 * a2 + 2 * a3 + a4);
+      w = w0 + hs / 6 * (b1 + 2 * b2 + 2 * b3 + b4);
+      if (u <= 0) { bhFill(col, j, 0); return (j - 1) * h + k * hs + hs * u0 / (u0 - u); }
+      if (w > 0 && u >= 0.5) { bhFill(col, j, Math.min(u, 2)); return -((j - 1) * h + (k + 1) * hs); }
+    }
+    if (col >= 0) bhTab[(j + 1) * P + col] = u;
+  }
+  return -(BH_NPHI - 1) * h;                                   // krąży bardzo długo blisko sfery fotonowej – czerń
+}
+// granica cienia: najmniejszy kąt, pod którym widać już niebo
+function bhShadowEdge(r, beta) {
+  let lo = 0, hi = Math.PI;
+  for (let i = 0; i < 24; i++) { const m = 0.5 * (lo + hi); if (bhTrace(r, beta, m, -1) > 0) hi = m; else lo = m; }
+  return 0.5 * (lo + hi);
+}
+const bhPsiOfX = (x, pe) => (x < 0.5 ? pe * (1 - Math.pow(1 - 2 * x, 3)) : pe + (Math.PI - pe) * Math.pow(2 * x - 1, 3));   // gęsto przy brzegu cienia
+
+const bhU = {
+  uTab: { value: bhTex }, uSky: { value: null }, uToLocal: { value: new THREE.Matrix3() },
+  uN: { value: new THREE.Vector3() }, uPerp: { value: new THREE.Vector3() },
+  uDN: { value: new THREE.Vector3() }, uDX: { value: new THREE.Vector3() }, uDY: { value: new THREE.Vector3() },
+  uBeta: { value: 0 }, uPsiE: { value: 0.01 }, uR: { value: 1000 }, uDisk: { value: 1 }, uFade: { value: 1 }, uTime: { value: 0 },
+  uDiskNorm: { value: 1 },
+};
+{  // normalizacja temperatury dysku: maksimum r^(−3/4)·(1 − √(r_in/r))^(1/4)
+  let m = 0;
+  for (let r = BH_DISK_IN; r < BH_DISK_OUT; r += 0.01) m = Math.max(m, Math.pow(r, -0.75) * Math.pow(1 - Math.sqrt(BH_DISK_IN / r), 0.25));
+  bhU.uDiskNorm.value = m;
+}
+const bhSky = new THREE.Mesh(new THREE.SphereGeometry(BH_SKY_R, 64, 32), new THREE.ShaderMaterial({
+  uniforms: bhU, side: THREE.BackSide, depthTest: false, depthWrite: false,
+  vertexShader: `#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec3 vDir;
+void main() {
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vDir = wp.xyz - cameraPosition;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+  #include <logdepthbuf_vertex>
+}`,
+  fragmentShader: `#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform highp sampler2D uTab;
+uniform samplerCube uSky;
+uniform mat3 uToLocal;
+uniform vec3 uN, uPerp, uDN, uDX, uDY;
+uniform float uBeta, uPsiE, uR, uDisk, uFade, uTime, uDiskNorm;
+varying vec3 vDir;
+const int NPSI = ${BH_NPSI};
+const int NPHI = ${BH_NPHI};
+const float HPHI = ${BH_HPHI.toFixed(4)};
+const float DIN = ${BH_DISK_IN.toFixed(2)}, DOUT = ${BH_DISK_OUT.toFixed(2)};
+float tabAt(int i, int row) { return texelFetch(uTab, ivec2(i, row), 0).r; }
+float uAt(int i, float ph) {
+  float f = ph / HPHI;
+  int j = min(int(f), NPHI - 3);
+  return mix(tabAt(i, j + 1), tabAt(i, j + 2), f - float(j));
+}
+float xOfPsi(float psi) {
+  if (psi < uPsiE) return 0.5 * (1.0 - pow(max(0.0, 1.0 - psi / uPsiE), 1.0 / 3.0));
+  return 0.5 + 0.5 * pow((psi - uPsiE) / (PI - uPsiE), 1.0 / 3.0);
+}
+// barwa ciała doskonale czarnego o temperaturze T [K]; bardzo zimne = podczerwień (prawie niewidoczne)
+vec3 bhBlackbody(float T, float cut) {
+  float t = clamp(T, 1000.0, 40000.0) / 100.0;
+  vec3 c;
+  c.r = t <= 66.0 ? 1.0 : clamp(1.292936 * pow(t - 60.0, -0.1332047592), 0.0, 1.0);
+  c.g = t <= 66.0 ? clamp(0.3900816 * log(t) - 0.6318414, 0.0, 1.0) : clamp(1.1298909 * pow(t - 60.0, -0.0755148492), 0.0, 1.0);
+  c.b = t >= 66.0 ? 1.0 : (t <= 19.0 ? 0.0 : clamp(0.5432068 * log(t - 10.0) - 1.1962541, 0.0, 1.0));
+  return c * smoothstep(cut * 0.3, cut, T);
+}
+void main() {
+  #include <logdepthbuf_fragment>
+  vec3 d = normalize(uToLocal * vDir);
+  float cs = dot(d, uN);
+  vec3 tp = d - cs * uN;
+  float tl = length(tp);
+  float psi = atan(tl, cs);
+  vec3 rh = -uN;
+  vec3 th = tl > 1e-7 ? tp / tl : uPerp;
+  float fx = xOfPsi(psi) * float(NPSI - 1);
+  int i0 = clamp(int(floor(fx)), 0, NPSI - 2);
+  float fr = clamp(fx - float(i0), 0.0, 1.0);
+  float e0 = tabAt(i0, 0), e1 = tabAt(i0 + 1, 0);
+  float den = 1.0 - uBeta * cs;
+  // niebo: kierunek, z którego naprawdę przyszło światło (próbkowane zawsze – płynne pochodne tekstury)
+  float phe = mix(abs(e0), abs(e1), fr);
+  vec3 s = cos(phe) * rh + sin(phe) * th;
+  vec4 sk = texture(uSky, s);
+  vec3 col = vec3(0.0);
+  float tr = 1.0;
+  if (uDisk > 0.5 && den > 0.0) {
+    float lim = min(abs(e0), abs(e1));
+    float a = atan(-dot(rh, uDN), dot(th, uDN));
+    if (a <= 0.0) a += PI;
+    float b = uR * tl / den;
+    float lz = -b * dot(cross(rh, th), uDN);
+    for (int k = 0; k < 3; k++) {
+      float ph = a + float(k) * PI;
+      if (ph >= lim || ph >= HPHI * float(NPHI - 3)) break;
+      float u = mix(uAt(i0, ph), uAt(i0 + 1, ph), fr);
+      if (u <= 1.0 / DOUT || u >= 1.0 / (DIN - 0.3)) continue;
+      float re = 1.0 / u;
+      vec3 p = cos(ph) * rh + sin(ph) * th;
+      float az = atan(dot(p, uDY), dot(p, uDX));
+      float om = pow(u, 1.5);
+      float gd = 1.0 / (den * (1.0 - om * lz) / sqrt(1.0 - 3.0 * u));   // przesunięcie Dopplera + grawitacyjne
+      float f = pow(u, 0.75) * pow(max(0.0, 1.0 - sqrt(DIN * u)), 0.25) / uDiskNorm;
+      float To = ${BH_DISK_TMAX.toFixed(1)} * f * gd;
+      float ang = az - uTime * om * ${BH_DISK_SPIN.toFixed(2)};
+      float lr = log(re);
+      float swirl = 0.62 + 0.2 * sin(ang * 3.0 + lr * 11.0) + 0.12 * sin(ang * 7.0 - lr * 23.0 + 1.3) + 0.06 * sin(lr * 61.0);
+      float alpha = smoothstep(DIN - 0.3, DIN + 0.5, re) * (1.0 - smoothstep(DOUT - 9.0, DOUT, re)) * 0.93;
+      vec3 em = bhBlackbody(To, 2600.0) * pow(To / ${BH_DISK_TMAX.toFixed(1)}, 3.0) * ${BH_DISK_GLOW.toFixed(2)} * swirl;   // ~g³: strona lecąca do Ciebie jaśniejsza
+      col += tr * alpha * em;
+      tr *= 1.0 - alpha;
+    }
+  }
+  if (e0 > 0.0 && e1 > 0.0 && den > 0.0) {
+    float g = 1.0 / den;
+    float tn = sk.g / max(sk.r, 1e-3);
+    float T = 1000.0 * exp(tn * log(40.0));
+    col += tr * bhBlackbody(T * g, 1700.0) * sk.r * pow(g, 2.0) * ${BH_SKY_GAIN.toFixed(2)};   // ~g²: oko i tak przyzwyczaja się do ciemności
+  }
+  float L = max(max(col.r, col.g), col.b);              // ściśnięcie jasności bez zmiany barwy (biel tylko, gdy naprawdę gorąco)
+  if (L > 0.6) col *= (0.6 + 0.4 * (1.0 - exp(-(L - 0.6) / 0.4))) / L;
+  gl_FragColor = vec4(col * uFade, 1.0);
+}`,
+}));
+bhSky.renderOrder = -100;
+bhSky.frustumCulled = false;
+mode14Group.add(bhSky);
+
+// ---------- mapa nieba: gwiazdy (różne temperatury) i Droga Mleczna. Zapis: R = jasność, G = jasność · temperatura
+//  (log od 1000 K do 40 000 K) – po przesunięciu barw shader liczy kolor gwiazdy z jej temperatury
+function bhMakeSky(nL, rightL, upL) {
+  const W = BH_SKY_SIZE, H = W / 2, data = new Uint8Array(W * H * 4);
+  const rnd = seededRandom('bhsky'), gauss = gaussian(rnd);
+  const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  // Droga Mleczna: środek Galaktyki nieco w prawo od dziury, pas pochylony – jej obraz owija się wokół cienia
+  const gc = nL.clone().addScaledVector(rightL, 0.42).normalize();
+  const e2 = rightL.clone().multiplyScalar(Math.cos(0.5)).addScaledVector(upL, Math.sin(0.5));
+  e2.addScaledVector(gc, -e2.dot(gc)).normalize();
+  const G = v3().crossVectors(gc, e2).normalize();
+  const hash = (x, y, z) => {
+    let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1440662683);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const noise = (x, y, z) => {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const fx = x - xi, fy = y - yi, fz = z - zi;
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), sz = fz * fz * (3 - 2 * fz);
+    const L = (a, b, t) => a + (b - a) * t;
+    const c = (i, j, k) => hash(xi + i, yi + j, zi + k);
+    return L(L(L(c(0, 0, 0), c(1, 0, 0), sx), L(c(0, 1, 0), c(1, 1, 0), sx), sy),
+      L(L(c(0, 0, 1), c(1, 0, 1), sx), L(c(0, 1, 1), c(1, 1, 1), sx), sy), sz);
+  };
+  const fbm = (x, y, z) => { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 5; o++) { s += a * noise(x * f, y * f, z * f); a *= 0.5; f *= 2.03; } return s; };
+  const LN40 = Math.log(40);
+  const tnOf = T => Math.log(T / 1000) / LN40;
+  // rozmyte światło Galaktyki – na mniejszej siatce, potem powiększone
+  const w = 512, hh = 256, lowI = new Float32Array(w * hh), lowT = new Float32Array(w * hh);
+  const dir = v3();
+  for (let j = 0; j < hh; j++) {
+    const lat = ((j + 0.5) / hh - 0.5) * Math.PI;
+    for (let i = 0; i < w; i++) {
+      const lon = ((i + 0.5) / w - 0.5) * Math.PI * 2;
+      dir.set(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
+      const b = Math.asin(THREE.MathUtils.clamp(dir.dot(G), -1, 1));
+      const l = Math.atan2(dir.dot(e2), dir.dot(gc));
+      const n1 = fbm(dir.x * 5 + 7, dir.y * 5 + 3, dir.z * 5 + 1), n2 = fbm(dir.x * 13, dir.y * 13 + 5, dir.z * 13 + 9);
+      const band = Math.exp(-((b / (0.085 + 0.05 * n1)) ** 2)) * (0.32 + 0.68 * Math.exp(-((l / 1.05) ** 2)));
+      const bulge = Math.exp(-(l * l / 0.07 + b * b / 0.035)) * 0.9;
+      const dust = 1 - 0.85 * Math.exp(-(((b - 0.012 * Math.sin(l * 3)) / 0.022) ** 2)) * THREE.MathUtils.smoothstep(n2, 0.35, 0.6);
+      const glow = 0.012 * n1;                                                // bardzo słaba poświata całego nieba
+      lowI[j * w + i] = (0.2 * band * (0.55 + 0.9 * n2) + 0.32 * bulge) * dust + glow;
+      lowT[j * w + i] = tnOf(4300 + 2600 * (1 - Math.exp(-l * l / 0.4)) * n1 * 1.4);
+    }
+  }
+  for (let j = 0; j < H; j++) {
+    const fy = (j + 0.5) / H * hh - 0.5, y0 = Math.max(0, Math.floor(fy)), y1 = Math.min(hh - 1, y0 + 1), ty = THREE.MathUtils.clamp(fy - y0, 0, 1);
+    for (let i = 0; i < W; i++) {
+      const fx = (i + 0.5) / W * w - 0.5, x0 = (Math.floor(fx) + w) % w, x1 = (x0 + 1) % w, tx = fx - Math.floor(fx);
+      const I = (lowI[y0 * w + x0] * (1 - tx) + lowI[y0 * w + x1] * tx) * (1 - ty) + (lowI[y1 * w + x0] * (1 - tx) + lowI[y1 * w + x1] * tx) * ty;
+      const T = (lowT[y0 * w + x0] * (1 - tx) + lowT[y0 * w + x1] * tx) * (1 - ty) + (lowT[y1 * w + x0] * (1 - tx) + lowT[y1 * w + x1] * tx) * ty;
+      const o = (j * W + i) * 4;
+      data[o] = Math.min(255, I * 255);
+      data[o + 1] = Math.min(255, I * T * 255);
+      data[o + 3] = 255;
+    }
+  }
+  // gwiazdy: wiele słabych, mało jasnych; część skupiona w pasie Galaktyki
+  const splat = (d, I, tn, rad) => {
+    const lat = Math.asin(THREE.MathUtils.clamp(d.y, -1, 1)), lon = Math.atan2(d.z, d.x);
+    const cx = (lon / (Math.PI * 2) + 0.5) * W - 0.5, cy = (lat / Math.PI + 0.5) * H - 0.5;
+    const sx = 1 / Math.max(0.02, Math.cos(lat)), R = Math.ceil(rad * 2.2);
+    for (let dy = -R; dy <= R; dy++) {
+      const y = Math.round(cy) + dy;
+      if (y < 0 || y >= H) continue;
+      const Rx = Math.min(W / 2, Math.ceil(R * sx));
+      for (let dx = -Rx; dx <= Rx; dx++) {
+        const x = Math.round(cx) + dx, ex = (x - cx) / sx, ey = y - cy;
+        const v = I * Math.exp(-(ex * ex + ey * ey) / (rad * rad));
+        if (v < 0.01) continue;
+        const o = (y * W + ((x % W) + W) % W) * 4;
+        const cur = data[o] / 255;
+        const nI = Math.min(1, cur + v);
+        if (nI * 255 <= data[o]) continue;
+        const curT = cur > 0 ? data[o + 1] / 255 / cur : tn;
+        const mixT = (curT * cur + tn * v) / (cur + v);
+        data[o] = nI * 255;
+        data[o + 1] = Math.min(255, nI * mixT * 255);
+      }
+    }
+  };
+  const d = v3();
+  for (let k = 0; k < 52000; k++) {
+    if (k % 3 === 0) {                                      // w pasie Galaktyki
+      const l = gauss() * 1.4, b = gauss() * 0.11;
+      d.copy(gc).multiplyScalar(Math.cos(l) * Math.cos(b)).addScaledVector(e2, Math.sin(l) * Math.cos(b)).addScaledVector(G, Math.sin(b));
+    } else {
+      const u = rnd() * 2 - 1, th = rnd() * Math.PI * 2, rr = Math.sqrt(1 - u * u);
+      d.set(rr * Math.cos(th), u, rr * Math.sin(th));
+    }
+    const q = rnd(), I = 0.1 + 0.9 * Math.pow(rnd(), 9);
+    const T = q < 0.42 ? 3000 + rnd() * 1800 : q < 0.8 ? 4800 + rnd() * 2200 : 7000 + Math.pow(rnd(), 2) * 22000;
+    splat(d, I, tnOf(T), 0.55 + 1.3 * Math.pow(I, 1.5));
+  }
+  // kilka odległych galaktyk (rozmyte plamki)
+  for (let k = 0; k < 14; k++) {
+    const u = rnd() * 2 - 1, th = rnd() * Math.PI * 2, rr = Math.sqrt(1 - u * u);
+    d.set(rr * Math.cos(th), u, rr * Math.sin(th));
+    splat(d, 0.16 + rnd() * 0.12, tnOf(5200 + rnd() * 2500), 2.5 + rnd() * 4);
+  }
+  const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  const rt = new THREE.WebGLCubeRenderTarget(W / 4);
+  rt.fromEquirectangularTexture(renderer, tex);
+  tex.dispose();
+  return rt.texture;
+}
+
+// ---------- statek (oś = lokalne Z, dziób w stronę −Z); części osobno – po przekroczeniu wytrzymałości rozlatują się
+function bhMakeShip() {
+  const ship = new THREE.Group();
+  const white = new THREE.MeshStandardMaterial({ color: 0xdfe3ea, roughness: 0.55, metalness: 0.25 });
+  const grey = new THREE.MeshStandardMaterial({ color: 0x80878f, roughness: 0.6, metalness: 0.45 });
+  const gold = new THREE.MeshStandardMaterial({ color: 0xd0a040, roughness: 0.35, metalness: 0.75, emissive: 0x241600 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x14243a, emissive: 0x7fc0ff, emissiveIntensity: 0.85, roughness: 0.15 });
+  const warm = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
+  const [pc, px] = makeCanvas(256, 128);
+  px.fillStyle = '#0d1d44'; px.fillRect(0, 0, 256, 128);
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 8; j++) { px.fillStyle = (i + j) % 3 ? '#1b3a82' : '#22489a'; px.fillRect(i * 16 + 1, j * 16 + 1, 14, 14); }
+  const panelMat = new THREE.MeshStandardMaterial({ map: canvasTexture(pc), roughness: 0.3, metalness: 0.55, emissive: 0x040a1c });
+  const parts = [];
+  const part = (x, y, z) => { const p = new THREE.Group(); p.position.set(x, y, z); ship.add(p); parts.push(p); return p; };
+  const cyl = (r1, r2, len, mat, seg = 32, open = false) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, seg, 1, open).rotateX(Math.PI / 2), mat);
+  const ring = (r, z, mat) => { const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.09, 8, 40), mat); m.position.z = z; return m; };
+  // kabina z oknami
+  const cab = part(0, 0, -12);
+  cab.add(cyl(2.2, 2.4, 5, white));
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(2.2, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(-Math.PI / 2), white);
+  nose.position.z = -2.5; cab.add(nose);
+  const win = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.3, 0.7, 32, 1, true, -0.9, 1.8).rotateX(Math.PI / 2), glass);
+  win.position.z = -1.2; win.rotation.z = Math.PI; cab.add(win);
+  cab.add(ring(2.4, 2.4, grey));
+  // dwa moduły kadłuba (w drugim śluza, z której wyszliście)
+  const hullA = part(0, 0, -5);
+  hullA.add(cyl(2.4, 2.4, 9, white), ring(2.42, -2, grey), ring(2.42, 2, grey));
+  const rad = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3, 7), white);
+  rad.position.set(0, 3.9, 0); hullA.add(rad);
+  const dish = new THREE.Mesh(new THREE.SphereGeometry(1.4, 24, 8, 0, Math.PI * 2, 0, 0.9), white);
+  dish.material = dish.material.clone(); dish.material.side = THREE.DoubleSide;
+  dish.position.set(0, -3.6, 1.5); dish.rotation.x = Math.PI * 0.85; hullA.add(dish);
+  const mast = cyl(0.08, 0.08, 1.6, grey, 6); mast.rotation.x = 0; mast.position.set(0, -2.8, 1.5); hullA.add(mast);
+  const hullB = part(0, 0, 3.5);
+  hullB.add(cyl(2.4, 2.4, 8, white), ring(2.42, 3.8, grey));
+  const lock = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.9), warm);
+  lock.position.set(2.43, 0, 0); lock.rotation.y = Math.PI / 2; hullB.add(lock);
+  const door = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.9, 1.3), grey);
+  door.position.set(2.9, 0, 1.4); door.rotation.y = 0.9; hullB.add(door);
+  const lockGlow = makeGlowSprite(0xffcf90, 4.5, 0.55); lockGlow.position.set(3.0, 0, 0); hullB.add(lockGlow);
+  // moduł serwisowy (złota folia) z panelami i silnik
+  const serv = part(0, 0, 10);
+  serv.add(cyl(2.9, 2.9, 5, gold));
+  const eng = part(0, 0, 14);
+  eng.add(cyl(1.1, 2.3, 3, grey, 32, true), cyl(2.0, 2.2, 0.5, grey));
+  const panels = [];
+  for (const s of [-1, 1]) {
+    const pn = part(s * 9.6, 0, 10);
+    const truss = cyl(0.12, 0.12, 3.6, grey, 6); truss.rotation.set(0, 0, Math.PI / 2); truss.rotation.y = Math.PI / 2; truss.position.x = -s * 5.2; pn.add(truss);
+    for (const k of [-1, 1]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.06, 3.4), panelMat);
+      p.position.x = k * 3.4; pn.add(p);
+    }
+    const nav = makeGlowSprite(s < 0 ? 0xff3030 : 0x30ff60, 1.2, 0.95); nav.position.x = s * 6.9; pn.add(nav);
+    panels.push(nav);
+  }
+  const strobe = makeGlowSprite(0xffffff, 1.6, 0.95); strobe.position.set(0, 5.5, -5); hullA.add(strobe);
+  for (const p of parts) p.userData.home = p.position.clone();
+  return { group: ship, parts, nav: panels, strobe };
+}
+
+// ---------- astronauta w skafandrze (środek = biodra, głowa +Y, przód +Z)
+function bhMakeAstronaut() {
+  const g = new THREE.Group();
+  const suit = new THREE.MeshStandardMaterial({ color: 0xf1f0ea, roughness: 0.8 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x5a6070, roughness: 0.6, metalness: 0.3 });
+  const visor = new THREE.MeshStandardMaterial({ color: 0xe0aa40, metalness: 1, roughness: 0.16, emissive: 0x4a3000 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xc03028, roughness: 0.6 });
+  const cap = (r, len, mat) => new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 14), mat);
+  const torso = cap(0.21, 0.34, suit); torso.position.y = 0.33; torso.scale.set(1.12, 1, 0.85); g.add(torso);
+  const hips = cap(0.17, 0.1, suit); hips.position.y = 0.02; hips.scale.set(1.15, 1, 0.9); g.add(hips);
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.22), suit); pack.position.set(0, 0.36, -0.25); g.add(pack);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.13, 0.09), dark); box.position.set(0, 0.3, 0.19); g.add(box);
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.02), red); flag.position.set(-0.21, 0.5, 0.06); flag.rotation.y = -0.6; g.add(flag);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 16), suit); helmet.position.y = 0.8; g.add(helmet);
+  const vis = new THREE.Mesh(new THREE.SphereGeometry(0.176, 24, 16, Math.PI / 2 - 0.95, 1.9, 0.7, 1.15), visor); vis.position.y = 0.8; g.add(vis);
+  const lamp = makeGlowSprite(0xfff4d8, 0.25, 0.9); lamp.position.set(0.15, 0.9, 0.08); g.add(lamp);
+  const jets = [];                                           // dysze plecaka odrzutowego (krótkie błyski)
+  for (const s of [-1, 1]) { const j = makeGlowSprite(0xdfe8ff, 0.22, 0); j.position.set(s * 0.21, 0.06, -0.4); g.add(j); jets.push(j); }
+  const limbs = {};
+  const limb = (name, x, y, r1, l1, r2, l2, mat, end) => {
+    const a = new THREE.Group(); a.position.set(x, y, 0); g.add(a);
+    const up = cap(r1, l1, mat); up.position.y = -(l1 / 2 + r1 * 0.6); a.add(up);
+    const b = new THREE.Group(); b.position.y = -(l1 + r1 * 1.2); a.add(b);
+    const lo = cap(r2, l2, mat); lo.position.y = -(l2 / 2 + r2 * 0.6); b.add(lo);
+    const e = end(); e.position.y = -(l2 + r2 * 1.2); b.add(e);
+    limbs[name] = { a, b };
+  };
+  const glove = () => new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), dark);
+  const boot = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.11, 0.26), dark); m.position.z = 0.05; return m; };
+  limb('armL', -0.29, 0.53, 0.075, 0.22, 0.068, 0.22, suit, glove);
+  limb('armR', 0.29, 0.53, 0.075, 0.22, 0.068, 0.22, suit, glove);
+  limb('legL', -0.11, -0.06, 0.095, 0.34, 0.085, 0.34, suit, boot);
+  limb('legR', 0.11, -0.06, 0.095, 0.34, 0.085, 0.34, suit, boot);
+  return { group: g, limbs, jets };
+}
+
+const bh = (() => {
+  const root = new THREE.Group();                            // Twoje położenie na starcie; lokalne −Z = przód, +Y = góra
+  mode14Group.add(root);
+  const amb = new THREE.AmbientLight(0x9fb4ff, 0.32);
+  const head = new THREE.DirectionalLight(0xfff6e8, 1.5);    // lampa na hełmie
+  const disk = new THREE.DirectionalLight(0xffc890, 0);      // światło dysku (od strony dziury)
+  mode14Group.add(amb, head, head.target, disk, disk.target);
+  const ship = bhMakeShip();
+  root.add(ship.group);
+  const mate = bhMakeAstronaut();
+  const mateHolder = new THREE.Group();
+  mateHolder.matrixAutoUpdate = false;
+  mateHolder.add(mate.group);
+  root.add(mateHolder);
+  const tether = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), new THREE.MeshStandardMaterial({ color: 0xf0d060, roughness: 0.7 }), 48);
+  tether.frustumCulled = false;
+  root.add(tether);
+  const board = makeFitBoard(1900, 5);
+  root.add(board.sprite);
+  // lokalne kierunki: n – na dziurę, rt – w prawo, up – „w górę” prostopadle do n
+  const a = BH_DOWN_DEG * DEG;
+  const n = new THREE.Vector3(0, -Math.sin(a), -Math.cos(a));
+  const rt = new THREE.Vector3(1, 0, 0);
+  const up = new THREE.Vector3().crossVectors(rt, n).normalize();               // prostopadły do n i rt, w górę
+  const roll = BH_DISK_ROLL_DEG * DEG, tilt = BH_DISK_TILT_DEG * DEG;
+  const m = up.clone().multiplyScalar(Math.cos(roll)).addScaledVector(rt, Math.sin(roll));
+  const DN = m.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(n, -Math.sin(tilt)).normalize();
+  const DX = new THREE.Vector3().crossVectors(DN, n).normalize();
+  const DY = new THREE.Vector3().crossVectors(DN, DX).normalize();
+  bhU.uN.value.copy(n); bhU.uPerp.value.copy(up); bhU.uDN.value.copy(DN); bhU.uDX.value.copy(DX); bhU.uDY.value.copy(DY);
+  const vec = ([along, right, upw]) => n.clone().multiplyScalar(along).addScaledVector(rt, right).addScaledVector(up, upw);
+  const sX = vec(BH_SHIP_START).negate().normalize();                          // śluza (bok +X statku) zwrócona do Ciebie
+  const sZ = new THREE.Vector3().crossVectors(new THREE.Vector3(0.25, 1, 0), sX).normalize();
+  const shipQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(sX, new THREE.Vector3().crossVectors(sZ, sX), sZ));
+  const shipSpinAxis = new THREE.Vector3(0.3, 1, 0.2).normalize();
+  const rnd = seededRandom('bhparts');
+  for (const p of ship.parts) {
+    p.userData.axis = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize();
+    p.userData.spin = (0.4 + rnd()) * (rnd() < 0.5 ? -1 : 1);
+    p.userData.kick = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(0.6);
+  }
+  // kolega: nogami do dziury (tak ustawiają ciało siły pływowe), twarzą do Ciebie
+  const mateQ = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+    new THREE.Vector3().crossVectors(n, rt), n.clone().negate(), rt.clone().negate()));
+  const mateQ0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, -1.2, 0.35));
+  return { root, amb, head, disk, ship, mate, mateHolder, tether, board, n, rt, up, vec, shipQ, shipSpinAxis, mateQ, mateQ0,
+    shipStart: vec(BH_SHIP_START), mateStart: vec(BH_MATE_START), skyReady: false, ms: 0 };
+})();
+
+function layoutMode14() {
+  const fwd = horizontalForward();
+  bh.root.position.copy(eyePos);
+  bh.root.quaternion.setFromAxisAngle(UP, Math.atan2(-fwd.x, -fwd.z));
+  bh.root.updateMatrixWorld(true);
+  bhU.uToLocal.value.setFromMatrix4(bh.root.matrixWorld).invert();
+  if (!bh.skyReady) {
+    const t0 = performance.now();
+    bhU.uSky.value = bhMakeSky(bh.n, bh.rt, bh.up);
+    bh.skyReady = true;
+    bh.ms = performance.now() - t0;
+  }
+  const B = state.bh;
+  B.t = 0; B.playing = true; B.lastR = -1; B.job = null;
+  if (!renderer.xr.isPresenting) orbitControls.target.copy(eyePos).addScaledVector(fwd, 0.25);
+}
+function bhSetMass(i) { state.bh.mass = i; drawMenu(); }
+function bhSeek(t) { const B = state.bh; B.t = THREE.MathUtils.clamp(t, 0, BH_T_END); B.dirty = true; drawMenu(); }
+function bhRestart() { const B = state.bh; B.t = 0; B.playing = true; drawMenu(); }
+function bhMenu(id) {
+  const B = state.bh;
+  if (id === 'bhPlay') { if (B.t >= BH_T_END) B.t = 0; B.playing = !B.playing; }
+  else if (id === 'bhRestart') bhRestart();
+  else if (id === 'bhDisk') B.disk = !B.disk;
+  else if (id.startsWith('bhSpd')) { B.speed = BH_SPEEDS[+id.slice(5)]; B.playing = true; }
+  else if (id.startsWith('bhM')) bhSetMass(+id.slice(3));
+  drawMenu();
+}
+function stickBh(ctrl, dt) {
+  const gp = ctrl.userData.inputSource && ctrl.userData.inputSource.gamepad;
+  if (!gp || gp.axes.length <= ZOOM_STICK_AXIS || ctrl.userData.handedness !== 'right') return;
+  const x = gp.axes[ZOOM_STICK_AXIS - 1];
+  if (Math.abs(x) > STICK_DEADZONE) { state.bh.t = THREE.MathUtils.clamp(state.bh.t + x * dt * 6, 0, BH_T_END); state.bh.dirty = true; }
+}
+// pasek spadania w menu (z zaznaczonymi wydarzeniami dla wybranej masy)
+function drawBhBar(ctx, b) {
+  const B = state.bh, info = bhInfo(), r = Math.pow(10, bhLogR(B.t));
+  const x0 = b.x + 30, x1 = b.x + b.w - 30, yT = b.y + 72, f = B.t / BH_T_END;
+  ctx.font = 'bold 29px system-ui, sans-serif';
+  ctx.fillText(`Spadanie: ${bhFmt(r * info.Mm / 1000)} km od środka  ·  r = ${bhFmt(r)} M`, b.x + b.w / 2, b.y + 30);
+  ctx.fillStyle = '#1a2340'; roundRect(ctx, x0, yT - 7, x1 - x0, 14, 7); ctx.fill();
+  ctx.fillStyle = '#7fb0ff'; roundRect(ctx, x0, yT - 7, Math.max(14, (x1 - x0) * f), 14, 7); ctx.fill();
+  ctx.font = '17px system-ui, sans-serif';
+  const marks = [[info.ship, 'statek', '#ffb070'], [2, 'horyzont', '#ff6a6a'], [info.body, 'ciało', '#ffe070']];
+  let lastX = -1e9;
+  for (const [rr, name, c] of marks) {
+    const x = x0 + (x1 - x0) * bhTOfLog(Math.log10(rr)) / BH_T_END;
+    ctx.fillStyle = c; ctx.fillRect(x - 2, yT - 16, 4, 32);
+    if (x - lastX > 80) { ctx.fillText(name, x, yT + 30); lastX = x; }
+  }
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * f, yT, 17, 0, Math.PI * 2); ctx.fill();
+}
+const bhFmt = v => {
+  const a = Math.abs(v);
+  return v.toLocaleString('pl-PL', a >= 100 ? { maximumFractionDigits: 0 } : { maximumSignificantDigits: 3 });
+};
+function bhFmtTime(s) {
+  if (s < 1e-3) return bhFmt(s * 1e6) + ' µs';
+  if (s < 1) return bhFmt(s * 1000) + ' ms';
+  if (s < 120) return bhFmt(s) + ' s';
+  if (s < 7200) return bhFmt(s / 60) + ' min';
+  if (s < 172800) return bhFmt(s / 3600) + ' godz.';
+  return bhFmt(s / 86400) + ' dni';
+}
+function bhPhase(r, info) {
+  const lg = Math.log10(r), near = rr => lg <= Math.log10(rr) && lg > Math.log10(rr) - 0.2;
+  if (lg <= BH_PACE[BH_PACE.length - 1][1] + 0.05) return 'Osobliwość – tu kończy się znana fizyka';
+  if (near(info.body)) return 'Spaghettifikacja: ciało rozciąga się w stronę dziury i ściska z boków';
+  if (near(2)) return 'Horyzont zdarzeń – nic nie poczułeś, ale stąd nie ma już powrotu';
+  if (near(info.ship)) return 'Statek się rozpada – dziura ciągnie jego bliższy koniec mocniej niż dalszy';
+  if (r < info.body && r > 2) return 'Przy małej dziurze ciało rozrywa się daleko przed horyzontem';
+  if (r < info.body) return 'Ostatnie chwile – wszystko rozciąga się w stronę osobliwości';
+  if (r < 2) return 'Pod horyzontem: nawet światło leci tylko w głąb. Niebo widać już tylko za sobą';
+  if (r < 3) return 'Sfera fotonowa: tu światło może krążyć wokół dziury. Cień zajmuje pół nieba';
+  if (r < 6.5) return 'Wewnętrzny brzeg dysku – bliżej gaz już tylko spada do dziury';
+  if (r < 35) return 'Mijasz dysk: strona lecąca do Ciebie jest jaśniejsza i bielsza, druga czerwona';
+  if (r < 300) return 'Spadasz coraz szybciej – światło gwiazd za dziurą wygina się wokół niej';
+  return 'Spacer kosmiczny obok statku. Przed Tobą, w dole, świeci czarna dziura';
+}
+
+const _bhA = new THREE.Vector3(), _bhB = new THREE.Vector3(), _bhC = new THREE.Vector3(), _bhD = new THREE.Vector3();
+const _bhQ = new THREE.Quaternion(), _bhQ2 = new THREE.Quaternion(), _bhM = new THREE.Matrix4(), _bhM2 = new THREE.Matrix4(), _bhS = new THREE.Vector3(1, 1, 1);
+// położenie (względem Ciebie) ciała, które na starcie spoczywało w offset; od chwili rk pęka/odrywa się – potem leci swobodnie
+function bhDrift(out, offset, x) {
+  const n = bh.n, al = offset.dot(n);
+  return out.copy(offset).addScaledVector(n, -al).multiplyScalar(bhFp(x)).addScaledVector(n, al * bhFr(x));
+}
+function bhMatePos(out, time) {
+  return out.copy(bh.mateStart).addScaledVector(bh.up, 0.12 * Math.sin(time * 0.31)).addScaledVector(bh.rt, 0.1 * Math.sin(time * 0.23 + 1));
+}
+
+function updateMode14(dt) {
+  const B = state.bh, info = bhInfo();
+  B.time += dt;
+  if (B.playing) {
+    const lg = bhLogR(B.t);
+    let k = 1;
+    for (const re of [info.ship, 2, info.body]) { const z = (lg - Math.log10(re)) / BH_EVENT_WIDTH; k = Math.min(k, 1 - (1 - BH_EVENT_SLOW) * Math.exp(-z * z)); }
+    B.t += dt * B.speed * k;
+    if (B.t >= BH_T_END) { B.t = BH_T_END; B.playing = false; drawMenu(); }
+  }
+  const lg = bhLogR(B.t), r = Math.pow(10, lg), beta = Math.sqrt(2 / r), R0 = Math.pow(10, BH_PACE[0][1]);
+  // nowa tablica promieni liczona po kawałku (kilka klatek), potem podmieniana w teksturze
+  if (!B.job && r !== B.lastR) B.job = { r, beta, pe: bhShadowEdge(r, beta), i: 0 };
+  if (B.job) {
+    const J = B.job, all = B.lastR < 0, end = all ? BH_NPSI : Math.min(BH_NPSI, J.i + BH_TRACE_PER_FRAME);
+    for (; J.i < end; J.i++) bhTab[J.i] = bhTrace(J.r, J.beta, bhPsiOfX(J.i / (BH_NPSI - 1), J.pe), J.i);
+    if (J.i >= BH_NPSI) {
+      [bhTab, bhTabShown] = [bhTabShown, bhTab];
+      bhTex.image.data = bhTabShown;
+      bhTex.needsUpdate = true;
+      bhU.uPsiE.value = J.pe; bhU.uBeta.value = J.beta; bhU.uR.value = J.r;
+      B.lastR = J.r; B.pe = J.pe; B.job = null;
+    }
+  }
+  const fade = THREE.MathUtils.smoothstep(lg, BH_PACE[BH_PACE.length - 1][1], BH_PACE[BH_PACE.length - 1][1] + 0.35);
+  bhU.uFade.value = fade;
+  bhU.uDisk.value = B.disk ? 1 : 0;
+  bhU.uTime.value = B.time;
+  bhSky.position.copy(eyePos);
+  bh.root.updateMatrixWorld(true);
+  bhU.uToLocal.value.setFromMatrix4(bh.root.matrixWorld).invert();
+
+  // światła: lampa na hełmie i blask dysku (rośnie, gdy dysk zajmuje coraz więcej nieba)
+  bh.head.position.copy(eyePos).add(_bhA.set(0.2, 0.5, 0));
+  bh.head.target.position.copy(eyePos).add(_bhA.set(0, -0.4, -2).applyQuaternion(headQuat));
+  const nW = _bhB.copy(bh.n).applyQuaternion(bh.root.quaternion);
+  bh.disk.target.position.copy(eyePos);
+  bh.disk.position.copy(eyePos).addScaledVector(nW, 10);
+  bh.disk.intensity = B.disk ? Math.min(2.2, 2.5 * Math.pow(30 / Math.max(r, 2), 0.8)) * (r > 2 ? 1 : 0.6) * fade : 0;
+  bh.amb.intensity = 0.32 * fade + 0.05;
+  bh.head.intensity = 1.5 * fade;
+
+  // statek: dryfuje, a po przekroczeniu wytrzymałości rozpada się na części
+  const S = bh.ship;
+  const push = _bhA.copy(bh.shipStart).normalize().multiplyScalar(BH_SHIP_PUSH_M * (1 - Math.exp(-B.t / 9))).add(bh.shipStart);
+  const center = bhDrift(_bhA, push, Math.max(r, info.ship) / R0);
+  if (r < info.ship) {                                       // po rozpadzie środek dalej leci swobodnie od miejsca rozpadu
+    const c0 = _bhC.copy(center);
+    bhDrift(center, c0, r / info.ship);
+  }
+  S.group.position.copy(center);
+  const spin = 0.08 * Math.log(R0 / Math.max(r, info.ship));
+  S.group.quaternion.copy(bh.shipQ).premultiply(_bhQ.setFromAxisAngle(bh.shipSpinAxis, spin));
+  const broken = r < info.ship, xb = r / info.ship, sLog = broken ? Math.log(info.ship / r) : 0;
+  for (const p of S.parts) {
+    const home = p.userData.home;
+    if (!broken) { p.position.copy(home); p.quaternion.identity(); continue; }
+    // część w układzie korzenia: offset od środka statku – osobno wzdłuż kierunku do dziury i w bok
+    const off = _bhC.copy(home).addScaledVector(p.userData.kick, sLog * 0.8).applyQuaternion(S.group.quaternion);
+    bhDrift(off, off, xb);
+    off.applyQuaternion(_bhQ.copy(S.group.quaternion).invert());
+    p.position.copy(off);
+    p.quaternion.setFromAxisAngle(p.userData.axis, p.userData.spin * sLog * 0.8);
+  }
+  const blink = (B.time % 1.2) < 0.12;
+  S.strobe.visible = blink;
+  for (const nv of S.nav) nv.material.opacity = 0.55 + 0.4 * Math.sin(B.time * 3);
+  S.group.visible = fade > 0.02;
+
+  // kolega na lince: rozciąganie (spaghettifikacja) wzdłuż kierunku do dziury, ściskanie w bok
+  const mp = bhMatePos(_bhC, B.time);
+  const tid = bhTidal(r, BH_BODY_M, info.Mm), tidRel = tid / (BH_BODY_BREAK_G * BH_G0);
+  let fr, fp;
+  if (r >= info.body) { const e = 0.12 * Math.min(1, tidRel) ** 2; fr = 1 + e; fp = 1 / Math.sqrt(1 + e); }
+  else { fr = 1.12 * bhFr(r / info.body); fp = bhFp(r / info.body) / Math.sqrt(1.12); }
+  const align = THREE.MathUtils.smoothstep(Math.log10(R0 / r), 0.4, 1.6);
+  _bhQ.slerpQuaternions(bh.mateQ0, bh.mateQ, align);
+  _bhQ2.setFromAxisAngle(bh.n, 0.3 * Math.sin(B.time * 0.25));
+  _bhQ.premultiply(_bhQ2);
+  const n = bh.n;
+  // A = fp·I + (fr − fp)·n nᵀ  (rozciąganie wzdłuż n)
+  _bhM.set(
+    fp + (fr - fp) * n.x * n.x, (fr - fp) * n.x * n.y, (fr - fp) * n.x * n.z, mp.x,
+    (fr - fp) * n.y * n.x, fp + (fr - fp) * n.y * n.y, (fr - fp) * n.y * n.z, mp.y,
+    (fr - fp) * n.z * n.x, (fr - fp) * n.z * n.y, fp + (fr - fp) * n.z * n.z, mp.z,
+    0, 0, 0, 1);
+  _bhM.multiply(_bhM2.makeRotationFromQuaternion(_bhQ));
+  bh.mateHolder.matrix.copy(_bhM);
+  bh.mateHolder.matrixWorldNeedsUpdate = true;
+  bh.mateHolder.visible = fade > 0.02;
+  bh.mate.jets.forEach((j, k) => { j.material.opacity = r > info.body && Math.sin(B.time * 5.3 + k * 2.1) > 0.94 ? 0.9 : 0; });
+  const L = bh.mate.limbs, sw = Math.sin(B.time * 0.9), ease = r > info.body ? 1 : 0.2;
+  L.armL.a.rotation.set(-0.3 + 0.25 * sw * ease, 0, -0.55 - 0.2 * sw * ease); L.armL.b.rotation.x = -0.6;
+  L.armR.a.rotation.set(-0.5 - 0.3 * sw * ease, 0, 0.7 + 0.25 * sw * ease); L.armR.b.rotation.x = -0.8;
+  L.legL.a.rotation.set(-0.25 + 0.1 * sw * ease, 0, -0.08); L.legL.b.rotation.x = 0.45;
+  L.legR.a.rotation.set(-0.05 - 0.1 * sw * ease, 0, 0.08); L.legR.b.rotation.x = 0.3;
+
+  // linka: od Twojego pasa do pasa kolegi; luźna – lekko wygięta, napięta – prosta, po pęknięciu dwa kawałki
+  const me = _bhA.copy(eyePos).applyMatrix4(_bhM2.copy(bh.root.matrixWorld).invert()).add(_bhD.set(0.12, -0.6, 0.02));
+  const matePt = _bhB.copy(mp);
+  const T = bh.tether, NS = 24;
+  const seg = (i, a, b) => {
+    const len = a.distanceTo(b);
+    _bhM.lookAt(a, b, UP);
+    _bhQ.setFromRotationMatrix(_bhM).multiply(_bhQ2.setFromAxisAngle(_bhD.set(1, 0, 0), Math.PI / 2));
+    T.setMatrixAt(i, _bhM.compose(_bhC.copy(a).add(b).multiplyScalar(0.5), _bhQ, _bhS.set(0.008, len, 0.008)));
+  };
+  const curve = (i0, a, b, sag, side, cnt) => {
+    let prev = a.clone();
+    for (let i = 1; i <= cnt; i++) {
+      const t = i / cnt, p = a.clone().lerp(b, t).addScaledVector(side, sag * 4 * t * (1 - t));
+      seg(i0 + i - 1, prev, p); prev = p;
+    }
+  };
+  const dist = me.distanceTo(matePt);
+  const side = _bhD.copy(bh.up).multiplyScalar(-0.6).addScaledVector(bh.n, 0.5).normalize().clone();   // luźna linka zwisa w dół, z dala od twarzy
+  curve(0, me, matePt, Math.sqrt(Math.max(0, BH_TETHER_M - dist) * BH_TETHER_M) * 0.45, side, NS * 2);
+  T.count = 2 * NS;
+  T.instanceMatrix.needsUpdate = true;
+  T.visible = fade > 0.02;
+
+  // tablica z liczbami
+  B.boardT -= dt;
+  if (B.boardT <= 0) {
+    B.boardT = 0.12;
+    const tau = Math.SQRT2 / 3 * Math.pow(r, 1.5) * info.Ms;
+    const tidG = tid / BH_G0;
+    const back = 1 / (1 + beta);
+    const ringDen = 1 - beta * Math.cos(B.pe || 0);
+    const ring = ringDen > 0.02 ? 1 / ringDen : null;
+    const lines = [
+      bhPhase(r, info),
+      `Odległość od środka: ${bhFmt(r * info.Mm / 1000)} km  ·  horyzont: ${bhFmt(2 * info.Mm / 1000)} km`,
+      (r > 2 ? `Prędkość spadania: ${bhFmt(beta)} c` : 'Pod horyzontem przestrzeń „płynie” w głąb szybciej niż światło')
+        + `  ·  do osobliwości (Twój zegar): ${bhFmtTime(tau)}`,
+      `Stopy ciągnie mocniej niż głowę o ${tidG < 1e-3 ? bhFmt(tidG * 1000) + ' tysięcznych g' : bhFmt(tidG) + ' g'}`
+        + (r < info.body ? ' – więcej, niż wytrzyma ciało' : tidG > 3 ? ' – boli' : ''),
+      `Barwy: niebo za Tobą ×${bhFmt(back)} (czerwieńsze)` + (ring ? `  ·  przy brzegu cienia ×${bhFmt(ring)} (bielsze, niebieskie)` : ''),
+    ];
+    bh.board.setText(lines, ['#ffd27a', '#ffffff', '#cfe0ff', r < info.body ? '#ff8a7a' : '#ffffff', '#cfe0ff']);
+    const bp = bh.board.sprite.position.set(1.25, 0.62, -2.7);
+    const h = bp.length() * Math.tan(7.5 * DEG);
+    bh.board.sprite.scale.set(h * bh.board.sprite.userData.aspect, h, 1);
+  }
+  B.menuT -= dt;
+  if ((B.playing || B.dirty) && B.menuT <= 0 && !state.menuHidden) { B.menuT = 0.25; B.dirty = false; drawMenu(); }
+}
+
 // wysokość narysowanej części panelu (tryby z dodatkowymi rzędami przycisków mają wyższy panel)
-const menuUsedH = () => ({ 3: 716, 10: 716, 11: 716, 12: 716, 13: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
+const menuUsedH = () => ({ 3: 716, 10: 716, 11: 716, 12: 716, 13: 716, 14: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
 const MENU_HEIGHT_M = MENU_WIDTH_M * MENU_CANVAS_H / MENU_CANVAS_W;
 // kolejność trybów w menu (numer na przycisku = miejsce na tej liście; dawne Tryby 5 „Kosmos” i 7 „Galaktyka”
 // są teraz częścią Podróży – od człowieka do całego kosmosu)
-const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13];
-const MODE_NAMES = { 1: 'Model', 2: 'Planety', 3: 'Ludziki', 4: 'Obiekty', 5: 'Kosmos', 6: 'Skala', 7: 'Galaktyka', 8: 'Grawitacja', 9: 'Światło', 10: 'Podróż', 11: 'Atom', 12: 'Historia', 13: '4D' };
+const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14];
+const MODE_NAMES = { 1: 'Model', 2: 'Planety', 3: 'Ludziki', 4: 'Obiekty', 5: 'Kosmos', 6: 'Skala', 7: 'Galaktyka', 8: 'Grawitacja', 9: 'Światło', 10: 'Podróż', 11: 'Atom', 12: 'Historia', 13: '4D', 14: 'Czarna dziura' };
 const menuButtons = [
   { id: 'hide', label: 'Schowaj ✕', x: 760, y: 18, w: 246, h: 70, small: true },
-  ...MODE_ORDER.map((m, i) => ({ id: 'mode' + m, label: 'Tryb ' + (i + 1), sub: MODE_NAMES[m], x: 18 + i * 90, y: 196, w: 86, h: 120, small: true, font: 'bold 21px system-ui, sans-serif', subFont: '15px system-ui, sans-serif' })),
+  ...MODE_ORDER.map((m, i) => ({ id: 'mode' + m, label: 'Tryb ' + (i + 1), sub: MODE_NAMES[m], x: 18 + i * 82.5, y: 196, w: 78, h: 120, small: true, font: 'bold 20px system-ui, sans-serif', subFont: '15px system-ui, sans-serif', fitSub: true })),
+  // Tryb 14: pasek spadania, odtwarzanie, tempo, masa dziury, dysk
+  { id: 'bhBar', draw: drawBhBar, drag: f => bhSeek(f * BH_T_END), x: 18, y: 332, w: 988, h: 112, modes: [14] },
+  { id: 'bhPlay', label: () => (state.bh.playing ? '❚❚ Pauza' : '▶ Start'), x: 18, y: 456, w: 236, h: 116, modes: [14], small: true },
+  { id: 'bhRestart', label: '⟲ Od początku', x: 266, y: 456, w: 236, h: 116, modes: [14], small: true, font: 'bold 30px system-ui, sans-serif' },
+  ...BH_SPEEDS.map((v, i) => ({ id: 'bhSpd' + i, label: ['×½', '×1', '×2', '×4'][i], x: 514 + i * 124, y: 456, w: 118, h: 116, modes: [14], small: true, active: () => state.bh.speed === v })),
+  ...BH_MASSES.map((M, i) => ({ id: 'bhM' + i, label: M.label, sub: M.sub, x: 18 + i * 248, y: 588, w: 236, h: 116, modes: [14], small: true, font: 'bold 30px system-ui, sans-serif', subFont: '24px system-ui, sans-serif', active: () => state.bh.mass === i })),
+  { id: 'bhDisk', label: () => (state.bh.disk ? 'Dysk: widoczny' : 'Dysk: ukryty'), x: 762, y: 588, w: 244, h: 116, modes: [14], small: true, font: 'bold 28px system-ui, sans-serif' },
   // Tryb 13: bryły 4D, położenie w 4. wymiarze, widok, obroty, pokazy
   ...T4_SHAPES.map((sh, i) => ({ id: 't4s' + i, label: sh.short, x: 18 + i * 166, y: 332, w: 159, h: 112, modes: [13], small: true, font: 'bold 26px system-ui, sans-serif',
     active: () => state.t4.shape === i && state.t4.demo !== 'box' && state.t4.demo !== 'flat' })),
@@ -9555,6 +10305,7 @@ const MENU_HINTS = {
   8: 'Spust: chwyć obiekt i włóż w siatkę · gałka: obróć siatkę · sondy: porównaj upływ czasu',
   10: 'Gałka/2 ręce: człowiek ↔ kosmos · pasek: skocz tam lub wybierz zwolnienie',
   12: 'Suwak / prawa gałka ◀ ▶: czas · A: pauza · B: dalej · spust: obróć scenę',
+  14: 'A: pauza · B: od początku · gałka ◀ ▶: przewiń · rozejrzyj się na boki',
   13: 'Spust: weź do ręki · prawa gałka: obrót 4D · lewa ▲▼: 4. wymiar · A: bryła · B: widok',
   11: 'Wybierz orbital albo pierwiastek · spust: obracaj atom · gałka/2 ręce: obrót i powiększenie',
   9: 'Prędkość: statek się skraca, jego zegar tyka wolniej · „Widok z pokładu”: tak widzi kosmos załoga',
@@ -9633,6 +10384,7 @@ function drawMenu() {
     ctx.fillText(label, b.x + b.w / 2, b.y + b.h / 2 - (sub ? 18 : 0));
     if (sub) {
       ctx.font = b.subFont || '32px system-ui, sans-serif';
+      if (b.fitSub) for (let size = 15; size > 10 && ctx.measureText(sub).width > b.w - 6; size--) ctx.font = size - 1 + 'px system-ui, sans-serif';
       ctx.fillText(sub, b.x + b.w / 2, b.y + b.h / 2 + 26);
     }
   }
@@ -9654,6 +10406,7 @@ function onMenuButton(button) {
   if (button.id.startsWith('temp')) { setM3Temperature(+button.id.slice(4)); return; }
   if (button.id.startsWith('ev_')) { m3StartEvent(button.id.slice(3)); return; }
   if (button.id.startsWith('t4')) { t4Menu(button.id); drawMenu(); return; }
+  if (button.id.startsWith('bh')) { bhMenu(button.id); return; }
   if (button.id.startsWith('jz')) { jSlowAction(button.id); return; }
   if (button.id.startsWith('hspd')) { state.hist.speed = HIST_SPEEDS[+button.id.slice(4)]; histSetPlaying(true); return; }
   switch (button.id) {
@@ -9683,6 +10436,7 @@ function onMenuButton(button) {
     case 'mode11': setMode(11); break;
     case 'mode12': setMode(12); break;
     case 'mode13': setMode(13); break;
+    case 'mode14': setMode(14); break;
     case 'histPrev': histStep(-1); break;
     case 'histNext': histStep(1); break;
     case 'histPlay': histSetPlaying(!state.hist.playing); break;
@@ -9739,7 +10493,8 @@ function setMode(mode) {
   mode11Group.visible = mode === 11;
   mode12Group.visible = mode === 12;
   mode13Group.visible = mode === 13;
-  stars.visible = mode !== 5 && mode !== 7 && mode !== 10;
+  mode14Group.visible = mode === 14;
+  stars.visible = mode !== 5 && mode !== 7 && mode !== 10 && mode !== 14;
   if (mode === 7 && state.journey) { state.journey = false; layoutMode7(); }
   if (mode === 10 && !state.journey) { layoutMode10(); }
   if (mode === 5) jCosmosReset();                        // w przestrzeni międzygalaktycznej nie ma pobliskich gwiazd
@@ -9762,6 +10517,7 @@ function layoutMode(mode) {
   if (mode === 11) layoutMode11();
   if (mode === 12) layoutMode12();
   if (mode === 13) layoutMode13();
+  if (mode === 14) layoutMode14();
 }
 
 // Suwak: pozycja trafienia na pasku -> prędkość
@@ -9783,6 +10539,7 @@ function focusOrbitOnMode(mode) {
   if (mode === 11) orbitControls.target.copy(atom.group.position);
   if (mode === 12) orbitControls.target.copy(hist.root.position);
   if (mode === 13) orbitControls.target.copy(t4.root.position);
+  if (mode === 14) orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.25);
   const shelf = shelfFor(mode);
   if (shelf) {
     const c = new THREE.Vector3();
@@ -10030,6 +10787,8 @@ function onButtonDown(ctrl, index) {
   if (state.mode === 12 && hand === 'right' && index === RESET_BUTTON) histStep(1);
   if (state.mode === 13 && hand === 'right' && index === KNIFE_BUTTON) { t4Menu('t4s' + (state.t4.shape + 1) % T4_SHAPES.length); drawMenu(); }
   if (state.mode === 13 && hand === 'right' && index === RESET_BUTTON) { t4Menu('t4v' + (state.t4.view + 1) % 3); drawMenu(); }
+  if (state.mode === 14 && hand === 'right' && index === KNIFE_BUTTON) bhMenu('bhPlay');
+  if (state.mode === 14 && hand === 'right' && index === RESET_BUTTON) bhMenu('bhRestart');
 }
 
 // Gałka w Trybie 5: powiększanie/pomniejszanie całego kosmosu wokół głowy
@@ -10163,6 +10922,14 @@ window.addEventListener('keydown', e => {
   if (state.mode === 9 && key === 'w') toggleSrShip();
   if (state.mode === 11 && '1234567'.includes(e.key) && e.key !== '') atomSet({ kind: 'orbital', orb: Object.keys(ATOM_ORBITALS)[+e.key - 1], variant: 0 });
   if (state.mode === 12 && e.key === ' ') histSetPlaying(!state.hist.playing);
+  if (state.mode === 14) {
+    if (e.key === ' ') bhMenu('bhPlay');
+    if (e.key === 'Home') bhMenu('bhRestart');
+    if (e.key === 'ArrowLeft') bhSeek(state.bh.t - 2);
+    if (e.key === 'ArrowRight') bhSeek(state.bh.t + 2);
+    if (key === 'd') bhMenu('bhDisk');
+    if ('123'.includes(e.key) && e.key !== '') bhMenu('bhM' + (+e.key - 1));
+  }
   if (state.mode === 13) {
     const T = state.t4, act = id => { t4Menu(id); drawMenu(); };
     if ('12345'.includes(e.key) && e.key !== '') act('t4s' + (+e.key - 1));
@@ -10323,6 +11090,9 @@ function updateStatus(time) {
   } else if (mode === 13) {
     const T = state.t4, nm = T.demo === 'box' ? 'Pudełko' : T.demo === 'flat' ? 'Świat 2D' : T4_SHAPES[T.shape].short;
     text = `4D: ${nm}  ·  W = ${T.w.toFixed(2).replace('.', ',')}  ·  widok: ${T4_VIEWS[T.view]}  ·  ${state.fps} FPS`;
+  } else if (mode === 14) {
+    const B = state.bh;
+    text = `Czarna dziura ${BH_MASSES[B.mass].label}  ·  tempo ×${String(B.speed).replace('.', ',')}${B.playing ? '' : '  ·  pauza'}  ·  ${state.fps} FPS`;
   } else if (mode === 10) {
     const L = state.mwLog;
     text = `1 m w goglach = ${formatMeters(M_PER_LY / Math.pow(10, L))}  ·  ${journeyFocusText(L)}  ·  ${state.fps} FPS`;
@@ -10404,6 +11174,7 @@ renderer.setAnimationLoop((time, frame) => {
     if (state.mode === 8 && presenting) stickST(ctrl, dt);
     if (state.mode === 11 && presenting) stickAtom(ctrl, dt);
     if (state.mode === 12 && presenting) stickHist(ctrl, dt);
+    if (state.mode === 14 && presenting) stickBh(ctrl, dt);
     if (state.mode === 13 && presenting) stickT4(ctrl, dt);
     const knifeHand = isKnifeHand(ctrl);
     ctrl.userData.ray.visible = presenting && !knifeHand;
@@ -10489,6 +11260,8 @@ renderer.setAnimationLoop((time, frame) => {
   } else if (state.mode === 13) {
     updateMode13(dt);
     updateHeadlight(mode13Light);
+  } else if (state.mode === 14) {
+    updateMode14(dt);
   } else if (state.mode === 9) {
     updateMode9(dt);
     updateHeadlight(mode9Light);
@@ -10518,5 +11291,6 @@ window.solar = {
   setKnife, updateKnife, tryKnifeCut, grabShelf, setMenuHidden, onPressStart, onPressEnd, startBehavior, startFollow, stopFollow, m3Extras, m3Features, setM3Zoom, rotateM3Planet, m3CosmosParts,
   m3W, m3StartEvent, m3EndEvent, setM3Temperature, m3Atmo, mwSkyUniforms, mwPivot, jSlow, jSlowAction, jBarPress, jBarDrag, stars, makeGlobeSampler, mwQuatSol,
   models, scaleItems, scaleJump, scaleZoom, m3Surface, layoutMode, mwGoTo, mwZoom, mw, stObjects, stRoot, toggleSheet, mwPath, stProbes, toggleProbes, toggleInside, sr, setSrSpeed, toggleSrShip, srShip, journey, layoutMode10, surfaceAction, atom, atomSet, hist, HIST, histSeek, histSetPlaying, t4, T4_SHAPES, t4Menu, t4SetW, m3Ride, enterSurface, exitSurface, scaleFocusClick, turnAroundFocus, pitchSystem,
+  bh, bhInfo, bhSeek, bhMenu, bhTab, bhU,
   jWebInfo: () => jObs && jObs.levels.map(l => ({ k: l.k, cell: Math.round(l.cell), R: Math.round(l.R), nodes: l.nodes.length, points: l.pts.geometry.attributes.position.count, on: l.pts.visible, a: +l.mat.uniforms.uAlpha.value.toFixed(3) })),
 };
