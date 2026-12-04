@@ -413,6 +413,7 @@ textures/           – tekstury planet (patrz textures/README.md)
 
 - **three.js** r170, licencja MIT (`lib/LICENSE-three.txt`).
 - **Tekstury:** Solar System Scope (<https://www.solarsystemscope.com/textures/>), licencja **CC BY 4.0**.
+  Księżyc, Wenus, Mars, Jowisz i Neptun – tekstury przeliczone z modeli 3D dostarczonych przez autora projektu (pliki w `textures/`).
   Pluton: NASA/JHUAPL/SwRI (New Horizons), domena publiczna.
   Plików tekstur nie ma w repozytorium. Jak je pobrać i nazwać, opisuje [`textures/README.md`](textures/README.md).
   Bez nich aplikacja działa na kolorowych teksturach zastępczych.

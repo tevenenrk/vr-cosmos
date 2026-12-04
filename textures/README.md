@@ -7,16 +7,21 @@ Jeśli któregoś pliku brakuje, aplikacja działa dalej i używa prostej, kolor
 |-----------------------------|--------------------|-------------|
 | `2k_sun.jpg`                | Słońce             | Solar System Scope |
 | `2k_mercury.jpg`            | Merkury            | Solar System Scope |
-| `2k_venus_atmosphere.jpg`   | Wenus (chmury)     | Solar System Scope |
+| `2k_venus_surface.jpg`      | Wenus (powierzchnia) | **w repozytorium** – z modelu `wenus.glb` |
 | `2k_earth_daymap.jpg`       | Ziemia             | Solar System Scope |
-| `2k_mars.jpg`               | Mars               | Solar System Scope |
-| `2k_jupiter.jpg`            | Jowisz             | Solar System Scope |
+| `2k_mars.jpg`               | Mars               | **w repozytorium** – z modelu `mars.glb` |
+| `2k_jupiter.jpg`            | Jowisz             | **w repozytorium** – z modelu `Jowisz.glb` |
 | `2k_saturn.jpg`             | Saturn             | Solar System Scope |
 | `2k_saturn_ring_alpha.png`  | Pierścienie Saturna| Solar System Scope |
 | `2k_uranus.jpg`             | Uran               | Solar System Scope |
-| `2k_neptune.jpg`            | Neptun             | Solar System Scope |
+| `2k_neptune.jpg`            | Neptun             | **w repozytorium** – z modelu `neptun.glb` |
 | `2k_pluto.jpg`              | Pluton             | NASA (patrz niżej) |
-| `2k_moon.jpg`               | Księżyc            | Solar System Scope |
+| `2k_moon.jpg`               | Księżyc (4096×2048)| **w repozytorium** – z modelu `ksiezyc.glb` |
+
+## Tekstury z modeli 3D (już w repozytorium)
+Księżyc, Wenus, Mars, Jowisz i Neptun mają tekstury przeliczone z modeli `.glb` (model ma własny rozkład tekstury,
+więc kolor każdego punktu kuli został przepisany na zwykłą mapę równokątną 2:1, jak w pozostałych plikach).
+Mars w modelu ma biegun wzdłuż osi X – przy przeliczaniu kula została obrócona tak, żeby czapy polarne były u góry i u dołu.
 
 ## Solar System Scope (CC BY 4.0)
 1. Wejdź na <https://www.solarsystemscope.com/textures/>.
@@ -24,8 +29,8 @@ Jeśli któregoś pliku brakuje, aplikacja działa dalej i używa prostej, kolor
 3. Licencja CC BY 4.0 wymaga podania autora. W README projektu jest już wpis:
    „Tekstury: Solar System Scope (solarsystemscope.com), CC BY 4.0”.
 
-Chcesz powierzchnię Wenus zamiast chmur? Pobierz `2k_venus_surface.jpg` i zmień nazwę na `2k_venus_atmosphere.jpg`
-albo popraw nazwę w tablicy `BODIES` w `main.js`.
+Wenus pokazuje powierzchnię (z modelu). Chcesz zamiast niej chmury? Pobierz `2k_venus_atmosphere.jpg` z Solar System Scope
+i wpisz tę nazwę w tablicy `BODIES` w `main.js`.
 
 ## Pluton (NASA)
 Solar System Scope nie ma Plutona. Użyj mapy z misji New Horizons (NASA/JHUAPL/SwRI, domena publiczna), np.

@@ -463,7 +463,7 @@ const BODIES = [
     info: { rows: [['Średnica', '1 392 700 km'], ['Obieg Galaktyki', '~230 mln lat'], ['Temperatura jądra', '~15 mln °C']], fact: 'Zmieściłoby się w nim ok. 1,3 mln Ziem.' } },
   { id: 'mercury', name: 'Merkury', radiusKm: 2439.7, au: 0.387, periodDays: 87.969, L0: 252.25, tilt: 0.03, color: 0xa8a29a, type: 'rocky', texture: '2k_mercury.jpg',
     info: { rows: [['Średnica', '4 879 km'], ['Okres obiegu', '88 dni'], ['Od Słońca', '57,9 mln km']], fact: 'Jedna doba słoneczna trwa tu 176 ziemskich dni.' } },
-  { id: 'venus', name: 'Wenus', radiusKm: 6051.8, au: 0.723, periodDays: 224.70, L0: 181.98, tilt: 177.4, color: 0xe8c47c, type: 'rocky', texture: '2k_venus_atmosphere.jpg',
+  { id: 'venus', name: 'Wenus', radiusKm: 6051.8, au: 0.723, periodDays: 224.70, L0: 181.98, tilt: 177.4, color: 0xe8c47c, type: 'rocky', texture: '2k_venus_surface.jpg',
     info: { rows: [['Średnica', '12 104 km'], ['Okres obiegu', '225 dni'], ['Od Słońca', '108,2 mln km']], fact: 'Najgorętsza planeta: ok. 465 °C przy powierzchni.' } },
   { id: 'earth', name: 'Ziemia', radiusKm: 6371.0, au: 1.000, periodDays: 365.26, L0: 100.46, tilt: 23.44, color: 0x3d7fe0, type: 'rocky', texture: '2k_earth_daymap.jpg',
     info: { rows: [['Średnica', '12 742 km'], ['Okres obiegu', '365,25 dnia'], ['Od Słońca', '149,6 mln km']], fact: 'Jedyne znane miejsce we Wszechświecie z życiem.' } },
@@ -3286,6 +3286,7 @@ if (MODE3_MINI_COSMOS) {
       const moonPivot = new THREE.Group();
       pl.group.add(moonPivot);
       const moon = new THREE.Mesh(sphereGeometry, new THREE.MeshStandardMaterial({ map: placeholderTexture(MOONS.earth[0]), roughness: 0.9 }));
+      useTextureFile(moon.material, MOONS.earth[0].texture);
       moon.scale.setScalar(pd.r * 0.27);
       moon.position.x = pd.r * 2.2;
       moonPivot.add(moon);
