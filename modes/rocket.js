@@ -877,9 +877,10 @@ void main() {
     { id: 'rkPlay', label: () => (S.playing ? '❚❚ Pauza' : S.t >= T_END ? '⟲ Jeszcze raz' : '▶ Start'), x: 18, y: 456, w: 180, h: 116, small: true, font: 'bold 30px system-ui, sans-serif' },
     { id: 'rkRestart', label: '⟲ T−10', x: 206, y: 456, w: 118, h: 116, small: true, font: 'bold 26px system-ui, sans-serif' },
     ...SPEEDS.map((v, i) => ({ id: 'rkSpd' + i, label: SPEED_LABELS[i], x: 332 + i * 97, y: 456, w: 91, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', active: () => S.speed === v })),
-    ...VIEWS.map((v, i) => ({ id: 'rkView' + i, label: v, x: 18 + i * 166, y: 588, w: 160, h: 116, small: true, font: 'bold 30px system-ui, sans-serif', active: () => S.view === i })),
-    { id: 'rkDusk', label: () => (S.dusk ? 'Zmierzch' : 'Dzień'), sub: 'pora startu', x: 682, y: 588, w: 160, h: 116, small: true, font: 'bold 30px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
-    { id: 'rkSound', label: () => (S.sound ? 'Dźwięk ✓' : 'Dźwięk'), sub: () => (S.sound ? 'włączony' : 'wyłączony'), x: 848, y: 588, w: 158, h: 116, small: true, font: 'bold 30px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
+    ...VIEWS.map((v, i) => ({ id: 'rkView' + i, label: v, x: 18 + i * 134, y: 588, w: 128, h: 116, small: true, font: 'bold 26px system-ui, sans-serif', active: () => S.view === i })),
+    { id: 'rkDusk', label: () => (S.dusk ? 'Zmierzch' : 'Dzień'), sub: 'pora startu', x: 554, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
+    { id: 'rkSound', label: () => (S.sound ? 'Dźwięk ✓' : 'Dźwięk'), sub: () => (S.sound ? 'włączony' : 'wyłączony'), x: 700, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
+    { id: 'rkOrbit', label: 'Na orbitę ▶', sub: () => (S.t >= EV.SECO ? 'jesteś na orbicie' : 'tryb „Orbita”'), x: 846, y: 588, w: 160, h: 116, small: true, font: 'bold 26px system-ui, sans-serif', subFont: '18px system-ui, sans-serif', active: () => S.t >= EV.SECO },
   ];
   function onButton(id) {
     if (id === 'rkPlay') { if (S.t >= T_END) S.t = T_START; S.playing = !S.playing; }
@@ -888,6 +889,7 @@ void main() {
     else if (id.startsWith('rkView')) S.view = +id.slice(6);
     else if (id === 'rkDusk') { S.dusk = !S.dusk; setSky(); }
     else if (id === 'rkSound') { S.sound = !S.sound; if (S.sound) audioOn(); else audioOff(); }
+    else if (id === 'rkOrbit' && ctx.setMode) ctx.setMode(16);
   }
   function speedStep(d) { const i = clamp(SPEEDS.indexOf(S.speed) + d, 0, SPEEDS.length - 1); S.speed = SPEEDS[i]; drawMenu(); }
 
@@ -935,6 +937,7 @@ void main() {
       else if (e.key.toLowerCase() === 'v') S.view = (S.view + 1) % VIEWS.length;
       else if ('1234'.includes(e.key) && e.key !== '') S.view = +e.key - 1;
       else if (e.key.toLowerCase() === 'n') onButton('rkDusk');
+      else if (e.key.toLowerCase() === 'o') onButton('rkOrbit');
       else return;
       drawMenu();
     },

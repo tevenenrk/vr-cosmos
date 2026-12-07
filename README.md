@@ -3,7 +3,7 @@
 Interaktywny Układ Słoneczny w goglach VR, działający w przeglądarce **Meta Quest Browser**.
 Nie trzeba nic instalować w goglach: wystarczy otworzyć stronę i kliknąć **ENTER VR**.
 
-Trzynaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
+Czternaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
 W trybie przycisk **◀ Menu główne** (na PC: **Esc**) wraca do wyboru; wtedy pamięć karty graficznej zajęta przez
 tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa (jak po **Reset**):
 
@@ -127,9 +127,30 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   (z boku, jak z drona), *Z ziemi* (widz 4 km od wyrzutni – dźwięk dochodzi z opóźnieniem) i *Kamera* na drugim
   stopniu patrząca w tył. **Pora startu:** dzień albo zmierzch (rakieta wylatuje z cienia Ziemi w słońce,
   w dole świecą miasta). Ekrany pokazują czas, wysokość, prędkość, przeciążenie, profil lotu i paliwo.
-  Tryb jest w osobnym pliku i jest wczytywany dopiero po wybraniu go w menu.
+  Tryb jest w osobnym pliku i jest wczytywany dopiero po wybraniu go w menu. Przycisk **Na orbitę ▶** przenosi
+  do Trybu 14.
 
-Ziemia w Trybach 1–12 to model 3D z teksturą (`models/earth.glb`). W Trybie 13 Ziemia jest liczona w shaderze
+- **Tryb 14 – Orbita:** patrzysz na Ziemię z wysokości stacji kosmicznej (410 km, orbita nachylona o 51,6° jak ISS)
+  i oglądasz zjawiska tak, jak naprawdę wyglądałyby z orbity – z ich prawdziwymi rozmiarami i tempem:
+  - **Zorza polarna** nad Kanadą: spokojny łuk, subburza (kurtyny, promienie, różowy dolny brzeg, czerwień
+    tlenu na 200–300 km, czyli na wysokości stacji), zorza pulsująca; nad brzegiem Ziemi zielona poświata nocnego nieba.
+  - **Wulkan Hunga Tonga** (15 I 2022): kolumna erupcyjna do 57 km, parasol rosnący do ok. 600 km średnicy
+    i rzucający cień na ocean, burza piorunów (w nocy), fala ciśnienia, która okrążyła Ziemię.
+  - **Wybuch jądrowy 1 Mt** i **Car-bomba 50 Mt** w powietrzu nad bezludną, zaśnieżoną tajgą: błysk (oko „przymyka
+    się” i powoli przyzwyczaja), kula ognista stygnąca od bieli do czerwieni, wznoszenie i grzyb (20 km / 64 km),
+    pierścień fali uderzeniowej w chmurach, rozwiane chmury, spalony las i pożary (łuna w nocy).
+  - **Planetoida Chicxulub** (66 mln lat temu): 10-kilometrowy kamień nadlatuje z prędkością 20 km/s,
+    wejście w atmosferę (6 s), błysk, pióropusz par skalnych uciekający w kosmos, kurtyna wyrzutu, krater
+    (100 → 180 km), fala uderzeniowa, tsunami w Zatoce Meksykańskiej i świecące niebo, gdy wyrzucona skała
+    wraca do atmosfery na całym świecie.
+
+  **Widoki:** *Kopuła* (okna modułu obserwacyjnego, prawdziwy przelot stacji obok miejsca zdarzenia),
+  *Nad* (zawieszony na wysokości orbity), *Z boku* (zjawisko na tle brzegu Ziemi), *Z bliska* (z samolotu,
+  a przy zorzy – z ziemi) i *Satelita* (wysoko, cała półkula). **Czas:** pauza, przewijanie i tempo od ×¼ do ×300.
+  Pora dnia (dzień/noc), opis z liczbami (wysokość chmury, promień fali, odległość od Ciebie) i podgląd fali
+  ciśnienia, której gołym okiem nie widać.
+
+Ziemia w Trybach 1–12 to model 3D z teksturą (`models/earth.glb`). W Trybach 13 i 14 Ziemia jest liczona w shaderze
 (kula + atmosfera, zdjęcia NASA) – dzięki temu wygląda dobrze i z wyrzutni, i z orbity.
 
 ---
@@ -285,6 +306,22 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 | Pora startu | przycisk **Dzień / Zmierzch** (na PC: **N**) |
 | Dźwięk | przycisk **Dźwięk** (domyślnie wyłączony) |
 | Rozglądanie się | obracaj głową; w kabinie: przód = nos rakiety, w dół = okno w podłodze (po obrocie rakiety widać przez nie Ziemię) |
+| Do Trybu 14 | przycisk **Na orbitę ▶** (na PC: **O**) |
+
+### Tryb 14 – Orbita
+
+| Akcja | Jak |
+|---|---|
+| Scenariusz | przyciski **Zorza / Wulkan / Bomba 1 Mt / Car-bomba / Planetoida** (na PC: **S** – następny) |
+| Pauza / dalej | **A** albo przycisk w menu (na PC: **spacja**) |
+| Od początku | przycisk **⟲ Początek** (na PC: **Home**) |
+| Przewijanie | **prawa gałka** lewo/prawo albo pasek w menu (na PC: **← →**); pasek jest nieliniowy – pierwsze sekundy wybuchu są szersze |
+| Tempo | przyciski **×¼ … ×300** albo **prawa gałka** góra/dół (na PC: **, .**) |
+| Widok | **B** (następny) albo przyciski **Kopuła / Nad / Z boku / Z bliska / Satelita** (na PC: **V** lub **1–5**) |
+| Pora dnia | przycisk **Dzień / Noc** (na PC: **N**) |
+| Opis | przycisk **Opis** – tablica z opisem i liczbami (na PC: **I**) |
+| Fala ciśnienia | przycisk **Ciśnienie** – barwny pierścień (na PC: **P**) |
+| Rozglądanie się | cel jest przed Tobą ok. 20° w dół; w kopule okna są pod Tobą i wokół, Ziemia w dole |
 
 Na panelu menu widać skalę i **FPS** (cel: 72).
 
@@ -498,6 +535,36 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 - Świat jest w metrach, w układzie „wyrzutni” (x = wschód, y = góra, z = południe). Zamiast ruszać kamerą,
   przesuwamy cały świat tak, żeby wybrany punkt widzenia wypadał w Twoich oczach.
 
+### Tryb 14 – Orbita
+- **Orbita** (`modes/orbit.js`): kołowa, 410 km, nachylenie 51,64°, okres ok. 92,7 min; położenie liczone
+  w układzie inercjalnym i obracane razem z Ziemią. W widoku *Kopuła* orbita jest dobrana tak, żeby stacja przeleciała
+  obok miejsca zdarzenia; gdy miejsce schowa się za horyzontem, zaczyna się kolejny przelot. Słońce stoi w miejscu
+  w przestrzeni, więc w czasie długich scenariuszy granica dnia i nocy przesuwa się po Ziemi.
+- **Ziemia** – ten sam shader co w Trybie 13 (`modes/earth.js`) z dodatkami (włączanymi tylko tutaj):
+  światło błysku oświetlające ziemię, chmury i powietrze (mgiełka wokół kuli ognistej), pierścień fali w chmurach,
+  rozwiane chmury, spalony teren i pożary, krater ze stopioną skałą, tsunami na wodzie, cień parasola/kapelusza
+  na ziemi, świecące niebo (warstwa 50–90 km) i poświata nocnego nieba (zielona warstwa ok. 95 km – liczona
+  analitycznie jako długość drogi promienia w warstwie, dlatego najjaśniejsza przy brzegu Ziemi).
+- **Wybuch jądrowy** (Glasstone i Dolan, *The Effects of Nuclear Weapons*; skalowanie z mocą W): największy
+  promień kuli ognistej 60 m·W^0,4 (1 Mt ≈ 1 km, 50 Mt ≈ 4,6 km), impuls cieplny P ∝ x²·e^(2(1−x)), x = t/t_max,
+  t_max = 0,0417·W^0,44 s (35% energii); temperatura kuli → barwa (krzywa Plancka) i jasność w świetle widzialnym
+  (prawo Wiena). Fala uderzeniowa: Sedow–Taylor R = 1,03·(E t²/ρ)^(1/5), potem prędkość dźwięku. Chmura wznosi się
+  ze stałą czasową ok. 150 s do szczytu 20 km (1 Mt) / 64 km (50 Mt); kapelusz 21 / 95 km. Kolor: rdzawy od tlenków
+  azotu, potem biały od skroplonej pary.
+- **Hunga Tonga**: kolumna do 57,5 km (stała czasowa 7 min), parasol na 31 km rośnie jak t^(2/3) (prąd grawitacyjny),
+  fala Lamba 318 m/s, pioruny losowane z częstością do 45/s (proces Poissona w czasie sceny).
+- **Chicxulub**: 10 km, 20 km/s, 60° z północnego wschodu; krater przejściowy 100 km w ok. 100 s, końcowy 180 km;
+  kurtyna wyrzutu z rzutu ukośnego pod 45° (podstawa tam, gdzie właśnie spada skała: g·t²/2, góra – okruchy 2,5 km/s);
+  fala w powietrzu Sedow–Taylor z energią 2·10²² J; czoło spadających sferul ok. 5 km/s po powierzchni.
+- **Zorza**: 3 kurtyny (po 2400 odcinków) wokół bieguna geomagnetycznego (80,7°N, 72,7°W) na ok. 25–28° od niego;
+  fałdy i ich ruch – szum w shaderze. Barwa z wysokości: zieleń tlenu (557,7 nm) z ostrym dolnym brzegiem ok. 100 km,
+  czerwień tlenu (630 nm) powyżej 200 km, fiolet azotu na dole w czasie burzy. Kurtyna jest cienka, więc świeci
+  najmocniej oglądana z boku (droga w warstwie ∝ 1/cos).
+- **Chmury** (grzyb, kolumna, parasol, pióropusz, kurtyna) to bryły obrotowe pofałdowane szumem w shaderze,
+  z oświetleniem jak w chmurach (rozpraszanie z „zawinięciem”, ciemniejszy spód, jasny brzeg pod światło,
+  własne świecenie) i z krzywizną Ziemi dla chmur o rozmiarach setek km.
+- **Oko**: ekspozycja dopasowuje się do jasności błysku – szybko się przymyka (0,1 s), powoli otwiera (ok. 2 s).
+
 ### Menu główne i pamięć
 - Wszystkie tryby są w jednym pliku i ich obiekty powstają przy starcie strony, ale rysowany i liczony jest
   tylko aktywny tryb – liczba trybów nie zmienia płynności żadnego z nich.
@@ -515,10 +582,11 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 ```
 index.html          – strona startowa (przycisk ENTER VR, import three.js)
 main.js             – aplikacja (Tryby 1–12, menu, sterowanie); konfiguracja na górze pliku
-modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-flight.js (tor lotu), earth.js (Ziemia z atmosferą)
+modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-flight.js (tor lotu), orbit.js (Tryb 14),
+                      earth.js (Ziemia z atmosferą, wspólna dla Trybów 13 i 14)
 lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils), licencja MIT
 models/             – modele 3D .glb (patrz models/README.md)
-textures/           – tekstury planet (patrz textures/README.md); textures/earth/ – Ziemia z bliska (Tryb 13)
+textures/           – tekstury planet (patrz textures/README.md); textures/earth/ – Ziemia z bliska (Tryby 13 i 14)
 ```
 
 ## Źródła i licencje
