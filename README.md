@@ -3,7 +3,9 @@
 Interaktywny Układ Słoneczny w goglach VR, działający w przeglądarce **Meta Quest Browser**.
 Nie trzeba nic instalować w goglach: wystarczy otworzyć stronę i kliknąć **ENTER VR**.
 
-Dwanaście trybów (przełączane na panelu menu):
+Dwanaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
+W trybie przycisk **◀ Menu główne** (na PC: **Esc**) wraca do wyboru; wtedy pamięć karty graficznej zajęta przez
+tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa (jak po **Reset**):
 
 - **Tryb 1 – Model:** cały układ do orbity Plutona w prawdziwej skali, z księżycami i pierścieniami.
   Planety krążą po eliptycznych orbitach (prawa Keplera) i obracają się wokół osi, księżyce krążą wokół planet.
@@ -445,6 +447,13 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   pływowe zepchnęłyby go też na linię Ty–dziura), żeby jego rozciąganie było widać z boku.
 - Czas do osobliwości liczony Twoim zegarem: τ = (√2/3)·(r/M)^1,5 · GM/c³; spadanie w pokazie jest bardzo
   zwolnione (przy 10 tys. mas Słońca od horyzontu do osobliwości mija naprawdę ok. 0,07 s).
+
+### Menu główne i pamięć
+- Wszystkie tryby są w jednym pliku i ich obiekty powstają przy starcie strony, ale rysowany i liczony jest
+  tylko aktywny tryb – liczba trybów nie zmienia płynności żadnego z nich.
+- Przy powrocie do menu głównego `freeGpu()` zwalnia z karty graficznej siatki i tekstury trybu (lista obiektów
+  trybu: `modeRoots()`); three.js wysyła je ponownie przy następnym wejściu. Shadery zostają (są małe, a ich
+  ponowna kompilacja zacinałaby wejście). Niebo czarnej dziury jest usuwane całkiem i liczone od nowa.
 
 ## Struktura plików
 

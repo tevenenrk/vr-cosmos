@@ -603,7 +603,7 @@ let nowS = 0;                     // czas bieżącej klatki [s]
 //  STAN APLIKACJI
 // =====================================================================
 const state = {
-  mode: 1,
+  mode: 0,               // 0 = menu główne (wybór trybu)
   hoveredButton: null,
   status: '',
   menuNeedsPlacement: true,
@@ -1890,6 +1890,7 @@ function updateHeadlight(light) {
 function createShelf(mode) {
   const group = new THREE.Group();
   group.visible = false;
+  group.name = 'shelf' + mode;
   scene.add(group);
   return { mode, group, items: [], pairs: [], light: makeHeadlight(group) };
 }
@@ -2485,6 +2486,7 @@ function updateShelfAnimations(shelf, dt) {
 //  TRYB 3: PLANETA Z LUDZIKAMI
 // =====================================================================
 const mode3Group = new THREE.Group();
+mode3Group.name = 'mode3';
 mode3Group.visible = false;
 scene.add(mode3Group);
 const mode3Light = (() => {                        // słabe światło "z głowy" + otoczenie; główne światło daje Słońce
@@ -4591,6 +4593,7 @@ function layoutMode3() {
 //   Skala: 1 m = LY_MILLIONS_PER_M mln lat świetlnych.
 // =====================================================================
 const mode5Group = new THREE.Group();
+mode5Group.name = 'mode5';
 mode5Group.visible = false;
 scene.add(mode5Group);
 const universe = new THREE.Group();          // to chwytasz: przesuwasz, obracasz, skalujesz cały kosmos
@@ -4879,6 +4882,7 @@ function formatLy(millions) {
 //   Obiekty stoją w rzędzie; zbyt małe i zbyt duże płynnie znikają.
 // =====================================================================
 const mode6Group = new THREE.Group();
+mode6Group.name = 'mode6';
 mode6Group.visible = false;
 scene.add(mode6Group);
 const mode6Light = makeHeadlight(mode6Group);
@@ -5680,6 +5684,7 @@ function updateScaleMode(dt) {
 //   Warstwy: Galaktyka (140 tys. gwiazd) → sąsiedztwo Słońca (1000 lat św.) → Układ Słoneczny → Słońce.
 // =====================================================================
 const mode7Group = new THREE.Group();
+mode7Group.name = 'mode7';
 mode7Group.visible = false;
 scene.add(mode7Group);
 mode7Group.add(new THREE.AmbientLight(0xffffff, 0.12));
@@ -7194,6 +7199,7 @@ function placeBoard(board, pos, lift, angleDeg) {
 }
 
 const mode8Group = new THREE.Group();
+mode8Group.name = 'mode8';
 mode8Group.visible = false;
 scene.add(mode8Group);
 const mode8Light = makeHeadlight(mode8Group);
@@ -7536,6 +7542,7 @@ function updateMode8(dt) {
 //   z Twojego punktu widzenia błysk leci po skosie, więc dłuższą drogą.
 // =====================================================================
 const mode9Group = new THREE.Group();
+mode9Group.name = 'mode9';
 mode9Group.visible = false;
 scene.add(mode9Group);
 const mode9Light = makeHeadlight(mode9Group);
@@ -7863,6 +7870,7 @@ function updateSrShip(dt) {
 //   rozmiary z efektywnym ładunkiem jądra (reguły Slatera). Dla porównania: stary, planetarny model Bohra.
 // =====================================================================
 const mode11Group = new THREE.Group();
+mode11Group.name = 'mode11';
 mode11Group.visible = false;
 scene.add(mode11Group);
 const mode11Light = makeHeadlight(mode11Group);
@@ -8103,6 +8111,7 @@ function stickAtom(ctrl, dt) {
 //   a węgiel krąży przez gwiazdy, dysk wokół młodego Słońca, Ziemię, organizmy – aż do Ciebie.
 // =====================================================================
 const mode12Group = new THREE.Group();
+mode12Group.name = 'mode12';
 mode12Group.visible = false;
 scene.add(mode12Group);
 const mode12Light = makeHeadlight(mode12Group);
@@ -8991,6 +9000,7 @@ function drawHistTimeline(ctx, b) {
 //   Obroty w płaszczyznach z W (XW, YW, ZW) nie mają odpowiednika w 3D – zmieniają kształt przekroju.
 // =====================================================================
 const mode13Group = new THREE.Group();
+mode13Group.name = 'mode13';
 mode13Group.visible = false;
 scene.add(mode13Group);
 const mode13Light = makeHeadlight(mode13Group);
@@ -9497,6 +9507,7 @@ const MENU_CANVAS_W = 1024, MENU_CANVAS_H = 730;
 //     rozwiązania równania dewiacji geodezyjnych dla takiego spadku) – stąd „spaghettifikacja”.
 // =====================================================================
 const mode14Group = new THREE.Group();
+mode14Group.name = 'mode14';
 mode14Group.visible = false;
 scene.add(mode14Group);
 const BH_MASSES = [                    // masa dziury (przyciski w menu); od niej zależy, GDZIE coś pęka – obraz nieba jest ten sam
@@ -9832,7 +9843,7 @@ function bhMakeSky(nL, rightL, upL) {
   const rt = new THREE.WebGLCubeRenderTarget(W / 4);
   rt.fromEquirectangularTexture(renderer, tex);
   tex.dispose();
-  return rt.texture;
+  return rt;
 }
 
 // ---------- statek (oś = lokalne Z, dziób w stronę −Z); części osobno – po przekroczeniu wytrzymałości rozlatują się
@@ -9989,7 +10000,8 @@ function layoutMode14() {
   bhU.uToLocal.value.setFromMatrix4(bh.root.matrixWorld).invert();
   if (!bh.skyReady) {
     const t0 = performance.now();
-    bhU.uSky.value = bhMakeSky(bh.n, bh.rt, bh.up);
+    bh.skyRT = bhMakeSky(bh.n, bh.rt, bh.up);
+    bhU.uSky.value = bh.skyRT.texture;
     bh.skyReady = true;
     bh.ms = performance.now() - t0;
   }
@@ -10221,15 +10233,41 @@ function updateMode14(dt) {
 }
 
 // wysokość narysowanej części panelu (tryby z dodatkowymi rzędami przycisków mają wyższy panel)
-const menuUsedH = () => ({ 3: 716, 10: 716, 11: 716, 12: 716, 13: 716, 14: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
+const menuUsedH = () => ({ 0: 730, 1: 460, 3: 716, 10: 716, 11: 716, 12: 716, 13: 716, 14: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
 const MENU_HEIGHT_M = MENU_WIDTH_M * MENU_CANVAS_H / MENU_CANVAS_W;
 // kolejność trybów w menu (numer na przycisku = miejsce na tej liście; dawne Tryby 5 „Kosmos” i 7 „Galaktyka”
 // są teraz częścią Podróży – od człowieka do całego kosmosu)
 const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14];
+// krótki opis na kafelku w menu głównym
+const MODE_DESC = { 1: 'Układ Słoneczny w skali', 2: 'Planety w prawdziwych proporcjach', 3: 'Planeta z ludzikami i pogodą', 4: 'Niezwykłe obiekty kosmosu',
+  10: 'Od człowieka do całego kosmosu', 6: 'Porównaj rozmiary: od atomu do gwiazd', 8: 'Zakrzywiona czasoprzestrzeń', 9: 'Prędkość bliska światła',
+  11: 'Orbitale i pierwiastki', 12: 'Historia jednego atomu', 13: 'Bryły czterowymiarowe', 14: 'Spadanie do czarnej dziury' };
+function drawModeTile(ctx, b) {
+  ctx.font = 'bold 24px system-ui, sans-serif'; ctx.fillStyle = '#9fb3e0';
+  ctx.fillText('Tryb ' + b.num, b.x + b.w / 2, b.y + 34);
+  ctx.font = 'bold 34px system-ui, sans-serif'; ctx.fillStyle = '#ffffff';
+  ctx.fillText(MODE_NAMES[b.mode], b.x + b.w / 2, b.y + 78);
+  // opis w 1–2 linijkach
+  ctx.font = '19px system-ui, sans-serif'; ctx.fillStyle = '#c4d0ec';
+  const words = (MODE_DESC[b.mode] || '').split(' '), lines = [''];
+  for (const w of words) { const t = (lines[lines.length - 1] + ' ' + w).trim(); if (ctx.measureText(t).width > b.w - 24 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; }
+  lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, b.x + b.w / 2, b.y + 116 + i * 24));
+}
+function drawModeTitle(ctx, b) {
+  const i = MODE_ORDER.indexOf(state.mode);
+  ctx.font = 'bold 38px system-ui, sans-serif';
+  ctx.fillText(i >= 0 ? `Tryb ${i + 1} · ${MODE_NAMES[state.mode]}` : MODE_NAMES[state.mode] || '', b.x + b.w / 2, b.y + 44);
+  ctx.font = '24px system-ui, sans-serif'; ctx.fillStyle = '#c4d0ec';
+  ctx.fillText(MODE_DESC[state.mode] || '', b.x + b.w / 2, b.y + 88);
+}
 const MODE_NAMES = { 1: 'Model', 2: 'Planety', 3: 'Ludziki', 4: 'Obiekty', 5: 'Kosmos', 6: 'Skala', 7: 'Galaktyka', 8: 'Grawitacja', 9: 'Światło', 10: 'Podróż', 11: 'Atom', 12: 'Historia', 13: '4D', 14: 'Czarna dziura' };
 const menuButtons = [
   { id: 'hide', label: 'Schowaj ✕', x: 760, y: 18, w: 246, h: 70, small: true },
-  ...MODE_ORDER.map((m, i) => ({ id: 'mode' + m, label: 'Tryb ' + (i + 1), sub: MODE_NAMES[m], x: 18 + i * 82.5, y: 196, w: 78, h: 120, small: true, font: 'bold 20px system-ui, sans-serif', subFont: '15px system-ui, sans-serif', fitSub: true })),
+  // menu główne: kafelki trybów (wejście buduje tryb od nowa)
+  ...MODE_ORDER.map((m, i) => ({ id: 'mode' + m, draw: drawModeTile, mode: m, num: i + 1, x: 18 + (i % 4) * 249, y: 196 + Math.floor(i / 4) * 175, w: 241, h: 167, modes: [0] })),
+  // w trybie: powrót do menu głównego (zwalnia pamięć trybu) i nazwa trybu
+  { id: 'home', label: '◀ Menu główne', x: 18, y: 196, w: 330, h: 120, notModes: [0], small: true },
+  { id: 'modeTitle', draw: drawModeTitle, x: 360, y: 196, w: 646, h: 120, notModes: [0] },
   // Tryb 14: pasek spadania, odtwarzanie, tempo, masa dziury, dysk
   { id: 'bhBar', draw: drawBhBar, drag: f => bhSeek(f * BH_T_END), x: 18, y: 332, w: 988, h: 112, modes: [14] },
   { id: 'bhPlay', label: () => (state.bh.playing ? '❚❚ Pauza' : '▶ Start'), x: 18, y: 456, w: 236, h: 116, modes: [14], small: true },
@@ -10295,6 +10333,7 @@ const menuButtons = [
   { id: 'glue', label: 'Sklej (B)', x: 682, y: 332, w: 324, h: 112, modes: [2, 4] },
 ];
 const MENU_HINTS = {
+  0: 'Wybierz tryb: wskaż kafelek i naciśnij spust · Y: pokaż/schowaj menu',
   1: 'Grip na planecie: leć · B: trzymaj/puść · prawa gałka: zoom/obrót · lewa: obrót w 2 osiach',
   2: 'Wyciągnij kulkę z galerii – urośnie · odłóż – zmaleje · A: nóż · B: sklej · X: stań na planecie',
   3: 'Spust: chwyć planetę · gałka/2 ręce: powiększ · B: kamera za ludzikiem',
@@ -10333,7 +10372,7 @@ const menuTab = (() => {
   return m;
 })();
 
-const menuVisibleButtons = () => menuButtons.filter(b => !b.modes || b.modes.includes(state.mode));
+const menuVisibleButtons = () => menuButtons.filter(b => (!b.modes || b.modes.includes(state.mode)) && !(b.notModes && b.notModes.includes(state.mode)));
 
 function drawMenu() {
   const ctx = menuCtx;
@@ -10411,6 +10450,8 @@ function onMenuButton(button) {
   if (button.id.startsWith('hspd')) { state.hist.speed = HIST_SPEEDS[+button.id.slice(4)]; histSetPlaying(true); return; }
   switch (button.id) {
     case 'hide': setMenuHidden(true); break;
+    case 'home': setMode(0); break;
+    case 'modeTitle': break;
     case 'mode1': setMode(1); break;
     case 'mode2': setMode(2); break;
     case 'mode3': setMode(3); break;
@@ -10467,7 +10508,36 @@ function setMenuHidden(hidden) {
   else placeMenuTab(true);
 }
 
+// obiekty (korzenie sceny) należące do trybów – po powrocie do menu głównego ich pamięć w karcie graficznej jest zwalniana
+const modeRoots = mode => ({ 1: [systemGroup, mode1Labels], 2: [shelf2.group, surfGroup], 3: [mode3Group], 4: [shelf4.group], 5: [mode5Group], 6: [mode6Group],
+  7: [mode7Group], 8: [mode8Group], 9: [mode9Group], 10: [mode7Group, mode5Group], 11: [mode11Group], 12: [mode12Group], 13: [mode13Group], 14: [mode14Group] }[mode] || []);
+// Zwalnia z karty graficznej siatki i tekstury (obiekty w JS zostają – three.js wyśle je ponownie przy następnym rysowaniu).
+// Shadery zostają (są małe, a ich ponowna kompilacja zacinałaby wejście do trybu).
+function freeGpu(root) {
+  const seen = new Set();
+  const tex = t => { if (t && t.isTexture && !t.isRenderTargetTexture && !seen.has(t)) { seen.add(t); t.dispose(); } };
+  root.traverse(o => {
+    if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
+    if (o.isInstancedMesh) o.dispose();
+    if (o.isSkinnedMesh && o.skeleton && !seen.has(o.skeleton)) { seen.add(o.skeleton); o.skeleton.dispose(); }   // tekstura kości – powstanie od nowa
+    const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of mats) {
+      if (seen.has(m)) continue;
+      seen.add(m);
+      for (const k in m) tex(m[k]);
+      if (m.uniforms) for (const u of Object.values(m.uniforms)) { if (Array.isArray(u.value)) u.value.forEach(tex); else tex(u.value); }
+    }
+  });
+}
+function freeMode(prev, next) {
+  const keep = new Set(modeRoots(next));
+  for (const root of modeRoots(prev)) if (!keep.has(root)) freeGpu(root);
+  if (prev === 14 && bh.skyRT) { bh.skyRT.dispose(); bh.skyRT = null; bhU.uSky.value = null; bh.skyReady = false; }   // niebo czarnej dziury – zbudowane od nowa przy wejściu
+  state.placed[prev] = false;                       // następne wejście ułoży tryb od początku
+}
+
 function setMode(mode) {
+  const prev = state.mode;
   if (state.follow && mode !== 3) { state.follow = null; state.m3Pick = false; layoutMode3(); }
   if (state.surf && mode !== 2) exitSurface();
   if (state.srShip && mode !== 9) toggleSrShip();
@@ -10498,6 +10568,8 @@ function setMode(mode) {
   if (mode === 7 && state.journey) { state.journey = false; layoutMode7(); }
   if (mode === 10 && !state.journey) { layoutMode10(); }
   if (mode === 5) jCosmosReset();                        // w przestrzeni międzygalaktycznej nie ma pobliskich gwiazd
+  if (prev && prev !== mode) freeMode(prev, mode);
+  if (mode === 0 && state.menuHidden) setMenuHidden(false);   // w menu głównym panel zawsze widoczny
   if (!state.placed[mode]) { layoutMode(mode); state.placed[mode] = true; }
   else if (!renderer.xr.isPresenting) focusOrbitOnMode(mode);
   drawMenu();
@@ -10538,6 +10610,7 @@ function focusOrbitOnMode(mode) {
   if (mode === 9) orbitControls.target.copy(sr.origin);
   if (mode === 11) orbitControls.target.copy(atom.group.position);
   if (mode === 12) orbitControls.target.copy(hist.root.position);
+  if (mode === 0) orbitControls.target.copy(menuMesh.position);
   if (mode === 13) orbitControls.target.copy(t4.root.position);
   if (mode === 14) orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.25);
   const shelf = shelfFor(mode);
@@ -10916,6 +10989,7 @@ window.addEventListener('keydown', e => {
   if (renderer.xr.isPresenting) return;
   const key = e.key.toLowerCase();
   if (key === 'm') setMenuHidden(!state.menuHidden);
+  if (e.key === 'Escape' && state.mode) { setMode(0); return; }
   if (state.mode === 3 && key === 'l') togglePersonPick();
   if (state.mode === 8 && key === 's') toggleSheet();
   if (state.mode === 9 && '123456'.includes(e.key) && e.key !== '') setSrSpeed(SR_SPEEDS[+e.key - 1]);
@@ -11060,7 +11134,9 @@ function formatScale(s) {
 function updateStatus(time) {
   let text;
   const mode = state.mode;
-  if (mode === 1) {
+  if (mode === 0) {
+    text = `Menu główne  ·  trybów: ${MODE_ORDER.length}  ·  ${state.fps} FPS`;
+  } else if (mode === 1) {
     const s = systemGroup.scale.x;
     const date = new Date(Date.now() + simulatedDays * 86400000).toLocaleDateString('pl-PL');
     const speed = state.timePaused ? 'pauza' : `${TIME_SPEEDS[state.timeIndex].toLocaleString('pl-PL')} dni/s`;
@@ -11281,7 +11357,7 @@ renderer.setAnimationLoop((time, frame) => {
 });
 
 resetSystem();
-setMode(1);
+setMode(0);
 
 // Dostęp do obiektów z konsoli przeglądarki (pomocne przy debugowaniu)
 window.solar = {
