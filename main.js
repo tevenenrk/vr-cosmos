@@ -618,6 +618,9 @@ const state = {
   m5Hands: new Set(),    // Tryb 5: dłonie z wciśniętym spustem (zoom dwiema rękami)
   m5Pinch: null,
 };
+// tryby w osobnych plikach (modes/*.js) – wczytywane dopiero po wybraniu w menu głównym (patrz loadExtMode)
+const EXT_MODES = { 15: { load: () => import('./modes/rocket.js') } };
+let ext = null, extToken = 0;
 
 // =====================================================================
 //  RENDERER, SCENA, KAMERA
@@ -10233,25 +10236,29 @@ function updateMode14(dt) {
 }
 
 // wysokość narysowanej części panelu (tryby z dodatkowymi rzędami przycisków mają wyższy panel)
-const menuUsedH = () => ({ 0: 730, 1: 460, 3: 716, 10: 716, 11: 716, 12: 716, 13: 716, 14: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
+const menuUsedH = () => (ext && ext.mode === state.mode && ext.api.menuH) || ({ 0: 730, 1: 460, 3: 716, 10: 716, 11: 716, 12: 716, 13: 716, 14: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
 const MENU_HEIGHT_M = MENU_WIDTH_M * MENU_CANVAS_H / MENU_CANVAS_W;
 // kolejność trybów w menu (numer na przycisku = miejsce na tej liście; dawne Tryby 5 „Kosmos” i 7 „Galaktyka”
 // są teraz częścią Podróży – od człowieka do całego kosmosu)
-const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14];
+const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14, 15];
 // krótki opis na kafelku w menu głównym
 const MODE_DESC = { 1: 'Układ Słoneczny w skali', 2: 'Planety w prawdziwych proporcjach', 3: 'Planeta z ludzikami i pogodą', 4: 'Niezwykłe obiekty kosmosu',
   10: 'Od człowieka do całego kosmosu', 6: 'Porównaj rozmiary: od atomu do gwiazd', 8: 'Zakrzywiona czasoprzestrzeń', 9: 'Prędkość bliska światła',
-  11: 'Orbitale i pierwiastki', 12: 'Historia jednego atomu', 13: 'Bryły czterowymiarowe', 14: 'Spadanie do czarnej dziury' };
+  11: 'Orbitale i pierwiastki', 12: 'Historia jednego atomu', 13: 'Bryły czterowymiarowe', 14: 'Spadanie do czarnej dziury', 15: 'Lot rakietą na orbitę – z kabiny i z zewnątrz' };
+// kafelki w menu głównym: 4 w rzędzie; przy więcej niż 12 trybach – niższe (siatka 4 × 4)
+const TILE_STEP = MODE_ORDER.length > 12 ? 132 : 175;
 function drawModeTile(ctx, b) {
-  ctx.font = 'bold 24px system-ui, sans-serif'; ctx.fillStyle = '#9fb3e0';
-  ctx.fillText('Tryb ' + b.num, b.x + b.w / 2, b.y + 34);
+  const k = b.h / 167;
+  ctx.font = `bold ${Math.round(24 * Math.max(k, 0.85))}px system-ui, sans-serif`; ctx.fillStyle = '#9fb3e0';
+  ctx.fillText('Tryb ' + b.num, b.x + b.w / 2, b.y + 34 * k);
   ctx.font = 'bold 34px system-ui, sans-serif'; ctx.fillStyle = '#ffffff';
-  ctx.fillText(MODE_NAMES[b.mode], b.x + b.w / 2, b.y + 78);
+  for (let size = 34; size > 22 && ctx.measureText(MODE_NAMES[b.mode]).width > b.w - 16; size -= 2) ctx.font = `bold ${size - 2}px system-ui, sans-serif`;
+  ctx.fillText(MODE_NAMES[b.mode], b.x + b.w / 2, b.y + 78 * k - (k < 1 ? 4 : 0));
   // opis w 1–2 linijkach
   ctx.font = '19px system-ui, sans-serif'; ctx.fillStyle = '#c4d0ec';
   const words = (MODE_DESC[b.mode] || '').split(' '), lines = [''];
   for (const w of words) { const t = (lines[lines.length - 1] + ' ' + w).trim(); if (ctx.measureText(t).width > b.w - 24 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; }
-  lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, b.x + b.w / 2, b.y + 116 + i * 24));
+  lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, b.x + b.w / 2, b.y + (k < 1 ? 84 : 116) + i * (k < 1 ? 21 : 24)));
 }
 function drawModeTitle(ctx, b) {
   const i = MODE_ORDER.indexOf(state.mode);
@@ -10260,11 +10267,11 @@ function drawModeTitle(ctx, b) {
   ctx.font = '24px system-ui, sans-serif'; ctx.fillStyle = '#c4d0ec';
   ctx.fillText(MODE_DESC[state.mode] || '', b.x + b.w / 2, b.y + 88);
 }
-const MODE_NAMES = { 1: 'Model', 2: 'Planety', 3: 'Ludziki', 4: 'Obiekty', 5: 'Kosmos', 6: 'Skala', 7: 'Galaktyka', 8: 'Grawitacja', 9: 'Światło', 10: 'Podróż', 11: 'Atom', 12: 'Historia', 13: '4D', 14: 'Czarna dziura' };
+const MODE_NAMES = { 1: 'Model', 2: 'Planety', 3: 'Ludziki', 4: 'Obiekty', 5: 'Kosmos', 6: 'Skala', 7: 'Galaktyka', 8: 'Grawitacja', 9: 'Światło', 10: 'Podróż', 11: 'Atom', 12: 'Historia', 13: '4D', 14: 'Czarna dziura', 15: 'Start rakiety' };
 const menuButtons = [
   { id: 'hide', label: 'Schowaj ✕', x: 760, y: 18, w: 246, h: 70, small: true },
   // menu główne: kafelki trybów (wejście buduje tryb od nowa)
-  ...MODE_ORDER.map((m, i) => ({ id: 'mode' + m, draw: drawModeTile, mode: m, num: i + 1, x: 18 + (i % 4) * 249, y: 196 + Math.floor(i / 4) * 175, w: 241, h: 167, modes: [0] })),
+  ...MODE_ORDER.map((m, i) => ({ id: 'mode' + m, draw: drawModeTile, mode: m, num: i + 1, x: 18 + (i % 4) * 249, y: 196 + Math.floor(i / 4) * TILE_STEP, w: 241, h: TILE_STEP - 8, modes: [0] })),
   // w trybie: powrót do menu głównego (zwalnia pamięć trybu) i nazwa trybu
   { id: 'home', label: '◀ Menu główne', x: 18, y: 196, w: 330, h: 120, notModes: [0], small: true },
   { id: 'modeTitle', draw: drawModeTitle, x: 360, y: 196, w: 646, h: 120, notModes: [0] },
@@ -10394,7 +10401,7 @@ function drawMenu() {
   ctx.fillText(state.status, 30, 142);
   ctx.fillStyle = '#7f8db0';
   ctx.font = '25px system-ui, sans-serif';
-  ctx.fillText(MENU_HINTS[state.mode], 30, 180);
+  ctx.fillText(ext && ext.mode === state.mode ? ext.api.hint : EXT_MODES[state.mode] ? (state.extError ? 'Błąd wczytywania trybu: ' + state.extError : 'Wczytywanie trybu…') : MENU_HINTS[state.mode], 30, 180);
 
   for (const b of menuVisibleButtons()) {
     const active = b.id === 'mode' + state.mode || (b.id === 'knife' && state.knife) || (b.active && b.active());
@@ -10439,6 +10446,8 @@ function menuButtonAtUV(uv) {
 
 function onMenuButton(button) {
   if (!button) return;
+  if (button.ext) { if (ext) ext.api.onButton(button.id); drawMenu(); return; }
+  if (button.draw === drawModeTile) { setMode(button.mode); return; }
   if (button.id.startsWith('sr') && !isNaN(+button.id.slice(2))) { setSrSpeed(+button.id.slice(2)); return; }
   if (button.id.startsWith('orb_')) { atomSet({ kind: 'orbital', orb: button.id.slice(4), variant: 0 }); return; }
   if (button.id.startsWith('el_')) { atomSet({ kind: 'element', el: button.id.slice(3) }); return; }
@@ -10533,7 +10542,44 @@ function freeMode(prev, next) {
   const keep = new Set(modeRoots(next));
   for (const root of modeRoots(prev)) if (!keep.has(root)) freeGpu(root);
   if (prev === 14 && bh.skyRT) { bh.skyRT.dispose(); bh.skyRT = null; bhU.uSky.value = null; bh.skyReady = false; }   // niebo czarnej dziury – zbudowane od nowa przy wejściu
+  if (ext && ext.mode === prev) unloadExtMode();
+  extToken++;                                        // przerwij wczytywanie, jeśli jeszcze trwało
   state.placed[prev] = false;                       // następne wejście ułoży tryb od początku
+}
+
+// =====================================================================
+//  TRYBY W OSOBNYCH PLIKACH (modes/*.js)
+//   wczytywane dopiero po kliknięciu kafelka (import()), po powrocie do menu usuwane w całości –
+//   razem z danymi w JS, więc kolejne takie tryby nie obciążają aplikacji
+// =====================================================================
+function extContext() {
+  return { scene, camera, renderer, state, eyePos, headQuat, horizontalForward, makeCanvas, canvasTexture, roundRect, drawMenu, orbitControls };
+}
+async function loadExtMode(mode) {
+  const token = ++extToken;
+  state.extError = null;
+  drawMenu();
+  try {
+    const mod = await EXT_MODES[mode].load();
+    if (token !== extToken || state.mode !== mode) return;           // w międzyczasie wybrano coś innego
+    const api = mod.create(extContext());
+    ext = { mode, api, buttons: api.buttons.map(b => ({ ...b, modes: [mode], ext: true })) };
+    menuButtons.push(...ext.buttons);
+    scene.add(api.group);
+    state.placed[mode] = true;
+  } catch (e) {
+    console.error(e);
+    state.extError = String(e && e.message || e);
+  }
+  drawMenu();
+}
+function unloadExtMode() {
+  const e = ext;
+  ext = null;
+  scene.remove(e.api.group);
+  e.api.dispose();
+  freeGpu(e.api.group);
+  for (const b of e.buttons) { const i = menuButtons.indexOf(b); if (i >= 0) menuButtons.splice(i, 1); }
 }
 
 function setMode(mode) {
@@ -10564,12 +10610,13 @@ function setMode(mode) {
   mode12Group.visible = mode === 12;
   mode13Group.visible = mode === 13;
   mode14Group.visible = mode === 14;
-  stars.visible = mode !== 5 && mode !== 7 && mode !== 10 && mode !== 14;
+  stars.visible = mode !== 5 && mode !== 7 && mode !== 10 && mode !== 14 && !EXT_MODES[mode];
   if (mode === 7 && state.journey) { state.journey = false; layoutMode7(); }
   if (mode === 10 && !state.journey) { layoutMode10(); }
   if (mode === 5) jCosmosReset();                        // w przestrzeni międzygalaktycznej nie ma pobliskich gwiazd
   if (prev && prev !== mode) freeMode(prev, mode);
   if (mode === 0 && state.menuHidden) setMenuHidden(false);   // w menu głównym panel zawsze widoczny
+  if (EXT_MODES[mode] && !(ext && ext.mode === mode)) { loadExtMode(mode); return; }
   if (!state.placed[mode]) { layoutMode(mode); state.placed[mode] = true; }
   else if (!renderer.xr.isPresenting) focusOrbitOnMode(mode);
   drawMenu();
@@ -10590,6 +10637,7 @@ function layoutMode(mode) {
   if (mode === 12) layoutMode12();
   if (mode === 13) layoutMode13();
   if (mode === 14) layoutMode14();
+  if (ext && ext.mode === mode) ext.api.layout();
 }
 
 // Suwak: pozycja trafienia na pasku -> prędkość
@@ -10613,6 +10661,7 @@ function focusOrbitOnMode(mode) {
   if (mode === 0) orbitControls.target.copy(menuMesh.position);
   if (mode === 13) orbitControls.target.copy(t4.root.position);
   if (mode === 14) orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.25);
+  if (ext && ext.mode === mode && ext.api.focus) ext.api.focus();
   const shelf = shelfFor(mode);
   if (shelf) {
     const c = new THREE.Vector3();
@@ -10862,6 +10911,7 @@ function onButtonDown(ctrl, index) {
   if (state.mode === 13 && hand === 'right' && index === RESET_BUTTON) { t4Menu('t4v' + (state.t4.view + 1) % 3); drawMenu(); }
   if (state.mode === 14 && hand === 'right' && index === KNIFE_BUTTON) bhMenu('bhPlay');
   if (state.mode === 14 && hand === 'right' && index === RESET_BUTTON) bhMenu('bhRestart');
+  if (ext && ext.mode === state.mode && ext.api.onControllerButton) ext.api.onControllerButton(hand, index, { A: KNIFE_BUTTON, B: RESET_BUTTON });
 }
 
 // Gałka w Trybie 5: powiększanie/pomniejszanie całego kosmosu wokół głowy
@@ -10990,6 +11040,7 @@ window.addEventListener('keydown', e => {
   const key = e.key.toLowerCase();
   if (key === 'm') setMenuHidden(!state.menuHidden);
   if (e.key === 'Escape' && state.mode) { setMode(0); return; }
+  if (ext && ext.mode === state.mode && ext.api.onKey) { ext.api.onKey(e); return; }
   if (state.mode === 3 && key === 'l') togglePersonPick();
   if (state.mode === 8 && key === 's') toggleSheet();
   if (state.mode === 9 && '123456'.includes(e.key) && e.key !== '') setSrSpeed(SR_SPEEDS[+e.key - 1]);
@@ -11166,6 +11217,8 @@ function updateStatus(time) {
   } else if (mode === 13) {
     const T = state.t4, nm = T.demo === 'box' ? 'Pudełko' : T.demo === 'flat' ? 'Świat 2D' : T4_SHAPES[T.shape].short;
     text = `4D: ${nm}  ·  W = ${T.w.toFixed(2).replace('.', ',')}  ·  widok: ${T4_VIEWS[T.view]}  ·  ${state.fps} FPS`;
+  } else if (EXT_MODES[mode]) {
+    text = `${ext && ext.mode === mode ? ext.api.status() : 'Wczytywanie trybu…'}  ·  ${state.fps} FPS`;
   } else if (mode === 14) {
     const B = state.bh;
     text = `Czarna dziura ${BH_MASSES[B.mass].label}  ·  tempo ×${String(B.speed).replace('.', ',')}${B.playing ? '' : '  ·  pauza'}  ·  ${state.fps} FPS`;
@@ -11252,6 +11305,7 @@ renderer.setAnimationLoop((time, frame) => {
     if (state.mode === 12 && presenting) stickHist(ctrl, dt);
     if (state.mode === 14 && presenting) stickBh(ctrl, dt);
     if (state.mode === 13 && presenting) stickT4(ctrl, dt);
+    if (ext && ext.mode === state.mode && presenting && ext.api.stick) ext.api.stick(ctrl, dt, { y: ZOOM_STICK_AXIS, dead: STICK_DEADZONE });
     const knifeHand = isKnifeHand(ctrl);
     ctrl.userData.ray.visible = presenting && !knifeHand;
     ctrl.userData.rayDot.visible = false;
@@ -11338,6 +11392,8 @@ renderer.setAnimationLoop((time, frame) => {
     updateHeadlight(mode13Light);
   } else if (state.mode === 14) {
     updateMode14(dt);
+  } else if (ext && ext.mode === state.mode) {
+    ext.api.update(dt);
   } else if (state.mode === 9) {
     updateMode9(dt);
     updateHeadlight(mode9Light);
@@ -11367,6 +11423,6 @@ window.solar = {
   setKnife, updateKnife, tryKnifeCut, grabShelf, setMenuHidden, onPressStart, onPressEnd, startBehavior, startFollow, stopFollow, m3Extras, m3Features, setM3Zoom, rotateM3Planet, m3CosmosParts,
   m3W, m3StartEvent, m3EndEvent, setM3Temperature, m3Atmo, mwSkyUniforms, mwPivot, jSlow, jSlowAction, jBarPress, jBarDrag, stars, makeGlobeSampler, mwQuatSol,
   models, scaleItems, scaleJump, scaleZoom, m3Surface, layoutMode, mwGoTo, mwZoom, mw, stObjects, stRoot, toggleSheet, mwPath, stProbes, toggleProbes, toggleInside, sr, setSrSpeed, toggleSrShip, srShip, journey, layoutMode10, surfaceAction, atom, atomSet, hist, HIST, histSeek, histSetPlaying, t4, T4_SHAPES, t4Menu, t4SetW, m3Ride, enterSurface, exitSurface, scaleFocusClick, turnAroundFocus, pitchSystem,
-  bh, bhInfo, bhSeek, bhMenu, bhTab, bhU,
+  bh, bhInfo, bhSeek, bhMenu, bhTab, bhU, ext: () => ext,
   jWebInfo: () => jObs && jObs.levels.map(l => ({ k: l.k, cell: Math.round(l.cell), R: Math.round(l.R), nodes: l.nodes.length, points: l.pts.geometry.attributes.position.count, on: l.pts.visible, a: +l.mat.uniforms.uAlpha.value.toFixed(3) })),
 };

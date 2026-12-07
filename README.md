@@ -3,7 +3,7 @@
 Interaktywny Układ Słoneczny w goglach VR, działający w przeglądarce **Meta Quest Browser**.
 Nie trzeba nic instalować w goglach: wystarczy otworzyć stronę i kliknąć **ENTER VR**.
 
-Dwanaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
+Trzynaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
 W trybie przycisk **◀ Menu główne** (na PC: **Esc**) wraca do wyboru; wtedy pamięć karty graficznej zajęta przez
 tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa (jak po **Reset**):
 
@@ -117,7 +117,20 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   przez horyzont nic nie czując. Tablica obok pokazuje odległość, prędkość spadania, ile zostało Twojego czasu,
   o ile mocniej grawitacja ciągnie stopy niż głowę i jak przesunięte są barwy.
 
-Ziemia we wszystkich trybach to model 3D z teksturą (`models/earth.glb`).
+- **Tryb 13 – Start rakiety:** siedzisz w kapsule na szczycie dwustopniowej rakiety na stanowisku na Florydzie
+  i lecisz na orbitę – od odliczania (T−10 s) do wyłączenia silnika drugiego stopnia (SECO, ok. T+8:45) i chwili
+  na orbicie. Lot jest liczony fizycznie (ciąg zależny od ciśnienia, ubywające paliwo, opór powietrza, grawitacja,
+  obrót Ziemi) i trafia na orbitę ok. 200 × 215 km o nachyleniu jak ISS. Po drodze: Max Q (dławienie silników),
+  MECO, rozdzielenie stopni (pierwszy stopień obraca się i odpala silniki, żeby wrócić), zapłon drugiego stopnia,
+  granica kosmosu. **Czas** możesz zatrzymać, przewijać i zmieniać jego tempo od ×¼ do ×30. **Widoki:** *Kabina*
+  (okna w ścianach, w podłodze i we włazie; maskotka na sznurku pokazuje przeciążenie i nieważkość), *Pościg*
+  (z boku, jak z drona), *Z ziemi* (widz 4 km od wyrzutni – dźwięk dochodzi z opóźnieniem) i *Kamera* na drugim
+  stopniu patrząca w tył. **Pora startu:** dzień albo zmierzch (rakieta wylatuje z cienia Ziemi w słońce,
+  w dole świecą miasta). Ekrany pokazują czas, wysokość, prędkość, przeciążenie, profil lotu i paliwo.
+  Tryb jest w osobnym pliku i jest wczytywany dopiero po wybraniu go w menu.
+
+Ziemia w Trybach 1–12 to model 3D z teksturą (`models/earth.glb`). W Trybie 13 Ziemia jest liczona w shaderze
+(kula + atmosfera, zdjęcia NASA) – dzięki temu wygląda dobrze i z wyrzutni, i z orbity.
 
 ---
 
@@ -259,6 +272,19 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 | Masa dziury | **10 M☉**, **10 tys. M☉**, **4 mln M☉** (na PC: **1–3**) |
 | Dysk akrecyjny | przycisk **Dysk** (na PC: **D**) – bez dysku widać samo zakrzywione niebo |
 | Rozglądanie się | obracaj głową: dziura jest przed Tobą w dole, statek po lewej, kolega po prawej; pod horyzontem spójrz na boki i za siebie |
+
+### Tryb 13 – Start rakiety
+
+| Akcja | Jak |
+|---|---|
+| Pauza / dalej | **A** albo przycisk w menu (na PC: **spacja**) |
+| Od początku (T−10 s) | przycisk **⟲ T−10** (na PC: **Home**) |
+| Przewijanie | **prawa gałka** lewo/prawo albo pasek w menu (na PC: **← →** o 5 s); kreski na pasku: start, Mach 1, Max Q, MECO, zapłon 2. stopnia, 100 km, SECO |
+| Tempo | przyciski **×¼ … ×30** albo **prawa gałka** góra/dół (na PC: **, .**) |
+| Widok | **B** (następny) albo przyciski **Kabina / Pościg / Z ziemi / Kamera** (na PC: **V** lub **1–4**) |
+| Pora startu | przycisk **Dzień / Zmierzch** (na PC: **N**) |
+| Dźwięk | przycisk **Dźwięk** (domyślnie wyłączony) |
+| Rozglądanie się | obracaj głową; w kabinie: przód = nos rakiety, w dół = okno w podłodze (po obrocie rakiety widać przez nie Ziemię) |
 
 Na panelu menu widać skalę i **FPS** (cel: 72).
 
@@ -448,21 +474,51 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 - Czas do osobliwości liczony Twoim zegarem: τ = (√2/3)·(r/M)^1,5 · GM/c³; spadanie w pokazie jest bardzo
   zwolnione (przy 10 tys. mas Słońca od horyzontu do osobliwości mija naprawdę ok. 0,07 s).
 
+### Tryb 13 – Start rakiety
+- **Tor lotu** (`modes/rocket-flight.js`) liczony raz przy wejściu (ok. 30 ms), krok 0,02 s, w płaszczyźnie toru
+  (r, θ): ciąg między wartością przy ziemi a w próżni (zależnie od ciśnienia), zużycie paliwa z impulsu właściwego,
+  opór 0,5·ρ·v²·Cd·S, grawitacja GM/r² i siła odśrodkowa. Sterowanie: pionowo do T+9 s, mały obrót (2,4°), potem
+  „zakręt grawitacyjny” (ciąg wzdłuż prędkości). Dławienie do 72% w gęstym powietrzu (Max Q) i ograniczenie
+  przeciążenia do ok. 3,9 g. Drugi stopień: kąt ciągu z prawa „liniowej tangensy” (tg φ = a − b·t), wyłączenie,
+  gdy perygeum osiągnie 200 km. Parametry dobrane przeszukaniem, żeby SECO wypadło ok. T+8:45 przy prędkości
+  7,8 km/s. Pierwszy stopień po rozdzieleniu: obrót o 180° i odpalenie 3 silników „z powrotem” (jak przy powrocie
+  na lądowisko), potem spadanie z oporem powietrza.
+- **Ziemia** (`modes/earth.js`): dla każdego piksela promień od oka przecina kulę o promieniu 6371 km (wzór bez
+  odejmowania wielkich liczb, więc działa i 2 m nad ziemią, i na orbicie). Atmosfera: rozpraszanie Rayleigha
+  (błękit), Mie (mgiełka i jasna poświata wokół Słońca) i ozon; 10 próbek wzdłuż promienia, a przepuszczanie
+  światła słonecznego z funkcji Chapmana (przybliżenie Schülera) – stąd niebo ciemnieje z wysokością,
+  zachody są czerwone, a z orbity widać cienki niebieski brzeg. Dalej: tekstura dnia (Blue Marble), dokładniejszy
+  wycinek Florydy i Atlantyku, warstwa chmur na wysokości 5,5 km (widać ich spód z dołu i wierzch z góry), światła
+  miast po ciemnej stronie, odblask Słońca na wodzie i gwiazdy na czarnym niebie. Ziemia zapisuje głębię, więc
+  przesłania to, co jest za horyzontem.
+- Przy wyrzutni leży dokładniejsza mapa 24 × 24 km rysowana w kodzie (ocean, plaża, laguny, drogi, stanowisko);
+  zanika, gdy wznosisz się powyżej kilku km. Dym to kilkaset billboardów liczonych w shaderze z czasu
+  (przewijanie działa w obie strony); płomień to stożek z miękkimi brzegami, który rozszerza się, gdy maleje
+  ciśnienie powietrza, a z daleka – jasny punkt.
+- Świat jest w metrach, w układzie „wyrzutni” (x = wschód, y = góra, z = południe). Zamiast ruszać kamerą,
+  przesuwamy cały świat tak, żeby wybrany punkt widzenia wypadał w Twoich oczach.
+
 ### Menu główne i pamięć
 - Wszystkie tryby są w jednym pliku i ich obiekty powstają przy starcie strony, ale rysowany i liczony jest
   tylko aktywny tryb – liczba trybów nie zmienia płynności żadnego z nich.
 - Przy powrocie do menu głównego `freeGpu()` zwalnia z karty graficznej siatki i tekstury trybu (lista obiektów
   trybu: `modeRoots()`); three.js wysyła je ponownie przy następnym wejściu. Shadery zostają (są małe, a ich
   ponowna kompilacja zacinałaby wejście). Niebo czarnej dziury jest usuwane całkiem i liczone od nowa.
+- Nowe tryby (od Trybu 13) są w osobnych plikach w folderze `modes/`. `loadExtMode()` wczytuje plik dopiero po
+  kliknięciu kafelka (`import()`), a po powrocie do menu `unloadExtMode()` usuwa tryb w całości – także jego dane
+  w JS. Takich trybów można dodawać dowolnie wiele bez spowalniania aplikacji. Tryb dostaje od `main.js` kilka
+  narzędzi (rysowanie menu, położenie oczu itd.) i oddaje obiekt z funkcjami `update`, `layout`, `dispose`,
+  listą swoich przycisków i obsługą kontrolerów.
 
 ## Struktura plików
 
 ```
 index.html          – strona startowa (przycisk ENTER VR, import three.js)
-main.js             – cała aplikacja; konfiguracja na górze pliku
+main.js             – aplikacja (Tryby 1–12, menu, sterowanie); konfiguracja na górze pliku
+modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-flight.js (tor lotu), earth.js (Ziemia z atmosferą)
 lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils), licencja MIT
 models/             – modele 3D .glb (patrz models/README.md)
-textures/           – tekstury planet (patrz textures/README.md)
+textures/           – tekstury planet (patrz textures/README.md); textures/earth/ – Ziemia z bliska (Tryb 13)
 ```
 
 ## Źródła i licencje
@@ -471,6 +527,9 @@ textures/           – tekstury planet (patrz textures/README.md)
 - **Tekstury:** Solar System Scope (<https://www.solarsystemscope.com/textures/>), licencja **CC BY 4.0**.
   Księżyc, Wenus, Mars, Jowisz i Neptun – tekstury przeliczone z modeli 3D dostarczonych przez autora projektu (pliki w `textures/`).
   Pluton: NASA/JHUAPL/SwRI (New Horizons), domena publiczna.
+  Ziemia z bliska (`textures/earth/`, w repozytorium): NASA Blue Marble Next Generation (topografia i batymetria,
+  grudzień 2004; NASA Earth Observatory, domena publiczna); światła nocne i chmury – Solar System Scope (CC BY 4.0,
+  na podstawie danych NASA); maska wody – z przykładów three.js (MIT).
   Plików tekstur nie ma w repozytorium. Jak je pobrać i nazwać, opisuje [`textures/README.md`](textures/README.md).
   Bez nich aplikacja działa na kolorowych teksturach zastępczych.
 - **Modele 3D:** Ziemia, mała planeta i ludzik (animacje Mixamo) wygenerowane w Meshy AI (pliki od autora projektu), uproszczone

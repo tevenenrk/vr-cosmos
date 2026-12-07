@@ -41,3 +41,10 @@ zapisz jako JPG i nazwij `2k_pluto.jpg`.
 ## Jak wrzucić pliki na GitHub (bez wiersza poleceń)
 Otwórz repozytorium na github.com, wejdź do folderu `textures`, kliknij **Add file → Upload files**,
 przeciągnij pliki i kliknij **Commit changes** (na tej samej gałęzi, z której działa GitHub Pages).
+
+## Ziemia z bliska – folder `earth/` (Tryb 13, już w repozytorium)
+| Plik | Zawartość | Źródło |
+|---|---|---|
+| `earth_day_4k.jpg` | Ziemia w dzień, 4096×2048 | NASA Blue Marble Next Generation (topografia + batymetria, grudzień 2004), domena publiczna |
+| `earth_region_atlantic.jpg` | dokładniejszy wycinek: dł. 98°W–8°W, szer. 5°N–50°N (Floryda, Atlantyk), ok. 2,4 km na piksel | jw. (z wersji 21600 px) |
+| `earth_aux_4k.jpg` | kanały: R = światła miast nocą, G = chmury, B = ląd (255) / woda (0) | Solar System Scope (CC BY 4.0) – noc i chmury; three.js (MIT) – maska wody |
