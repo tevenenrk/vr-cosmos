@@ -3,7 +3,7 @@
 Interaktywny Układ Słoneczny w goglach VR, działający w przeglądarce **Meta Quest Browser**.
 Nie trzeba nic instalować w goglach: wystarczy otworzyć stronę i kliknąć **ENTER VR**.
 
-Piętnaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
+Szesnaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
 W trybie przycisk **◀ Menu główne** (na PC: **Esc**) wraca do wyboru; wtedy pamięć karty graficznej zajęta przez
 tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa (jak po **Reset**):
 
@@ -169,6 +169,23 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   (szybko przez spokojny lot, wolno w najciekawszych chwilach – cały powrót trwa ok. 5,5 min) albo ×1 … ×100;
   przycisk **Skok ⏭** przenosi do plazmy, a potem do lądowania. **Pora lądowania:** dzień (hamowanie nad oceanem
   o świcie) albo noc (plazma na tle czarnej Ziemi, wieża w świetle reflektorów).
+
+- **Tryb 16 – Kwanty:** doświadczenia mechaniki kwantowej na stole przed Tobą (z tablicą z opisem, liczbami
+  i wykresem po lewej). Wynik każdej pojedynczej cząstki jest losowy, ale z dokładnie takim prawdopodobieństwem,
+  jakie daje teoria – po setkach cząstek widać rozkład z podręcznika:
+  - **Paczka falowa** – cząstka jako fala (wysokość = prawdopodobieństwo |ψ|², kolor = faza). Wąska paczka szybko
+    się rozpływa, szeroka powoli (Δx·Δp ≥ ħ/2). Przycisk **Pomiar** „łapie” cząstkę w jednym miejscu.
+  - **Tunelowanie** – paczka uderza w barierę wyższą niż jej energia i częściowo przez nią przenika; przy pomiarze
+    cząstka jest w całości po jednej stronie. Suwak: wysokość bariery.
+  - **Dwie szczeliny** – cząstki lecą pojedynczo, a kropki na ekranie układają się w prążki. Z **detektorem**
+    przy szczelinach prążki znikają. Można zamknąć jedną szczelinę i zmieniać odstęp.
+  - **Interferometr** (Macha–Zehndera) – foton biegnie oboma ramionami naraz; płytka fazowa przesuwa prążek,
+    a zasłona albo sam **znacznik drogi** niszczy interferencję.
+  - **Spin** – magnesy Sterna–Gerlacha (Z, Z → Z, Z → θ, Z → X → Z): tylko dwa wyniki, P(+) = cos²(θ/2),
+    pomiar X „kasuje” wiedzę o Z. Obok sfera Blocha ze spinem ostatniego atomu.
+  - **Splątanie** – para atomów w stanie singletowym leci do Alicji i Boba. Po pomiarze Alicji spin Boba jest od razu
+    przeciwny, ale Bob zawsze widzi 50% / 50%. **Test CHSH** z losowymi ustawieniami daje |S| ≈ 2,83, a przełącznik
+    **Model: klasyczny** (ukryte zmienne) – najwyżej 2.
 
 Ziemia w Trybach 1–12 to model 3D z teksturą (`models/earth.glb`). W Trybach 13–15 Ziemia jest liczona w shaderze
 (kula + atmosfera, zdjęcia NASA) – dzięki temu wygląda dobrze i z wyrzutni, i z orbity.
@@ -358,6 +375,18 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 | Dźwięk | przycisk **Dźwięk** (domyślnie wyłączony) |
 | Rozglądanie się | w kabinie przed Tobą są okna (strona zawietrzna), za plecami osłona termiczna; „podłoga” to ogon statku |
 | Do Trybu 14 | przycisk **◀ Orbita** w nagłówku (na PC: **PageUp**) |
+
+### Tryb 16 – Kwanty
+
+| Akcja | Jak |
+|---|---|
+| Doświadczenie | przyciski **Paczka / Tunel / Szczeliny / Interfer. / Spin / Splątanie** albo **B** (następne) (na PC: **1–6**) |
+| Pauza / dalej | **A** albo przycisk w menu (na PC: **spacja**) |
+| Suwak doświadczenia | pasek u góry menu albo **prawa gałka** lewo/prawo (na PC: **← →**) |
+| Tempo | przyciski **×¼ … ×8** albo **prawa gałka** góra/dół (na PC: **, .**) |
+| Opcje doświadczenia | cztery przyciski w dolnym rzędzie, np. **Detektor**, **×100 naraz**, **Test CHSH** (na PC: **Q W E R**) |
+| Większy stół | przycisk **Większy** (na PC: **B**) |
+| Opis | przycisk **Opis** – tablica po lewej (na PC: **I**) |
 
 Na panelu menu widać skalę i **FPS** (cel: 72).
 
@@ -614,6 +643,20 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   na początku, spoczynek na końcu); kierunek ciągu = przyspieszenie − grawitacja, więc statek pochyla się,
   przesuwając się do wieży. Przeciążenie do ok. 1,5 g.
 
+### Tryb 16 – Kwanty
+- **Fala** (`modes/quantum-wave.js`): równanie Schrödingera iψ̇ = −½∇²ψ + Vψ (ħ = m = 1) na siatce 320 × 200 liczone
+  na karcie graficznej: część rzeczywista i urojona w teksturze zmiennoprzecinkowej, schemat „żabi skok” (Visscher),
+  który zachowuje prawdopodobieństwo; brzegi pochłaniają falę. Ok. 120 kroków na sekundę przy ×1. Potrzebny WebGL 2
+  z teksturami float (Quest ma) – bez tego działają doświadczenia 4–6.
+- **Pomiar**: wynik losowany z rozkładu |ψ|²; potem fala jest „przycinana” do wybranej strony i skalowana tak,
+  żeby prawdopodobieństwo znów wynosiło 1 (redukcja stanu). Szansa przejścia przez barierę jest liczona dokładnie dla
+  tej samej siatki (macierz przejścia) i uśredniona po pędach w paczce.
+- **Szczeliny**: miejsce trafienia jest losowane z całki Huygensa po otworach (fale walcowe e^{ikr}/√r), dla
+  detektora – z sumy natężeń zamiast sumy amplitud. Fala na stole liczona jest niezależnie i daje te same prążki.
+- **Spin**: P(+ wzdłuż n) = (1 + s·n)/2, po pomiarze spin = ±n. **Splątanie**: stan singletowy,
+  E(a, b) = −cos(a − b); ustawienia CHSH 0°, 90° (Alicja) i 45°, 135° (Bob) dają S = 2√2. Model klasyczny:
+  każda para niesie z góry kierunek λ, wyniki sign(cos(λ − a)) – daje E liniowe w kącie i |S| = 2.
+
 ### Menu główne i pamięć
 - Wszystkie tryby są w jednym pliku i ich obiekty powstają przy starcie strony, ale rysowany i liczony jest
   tylko aktywny tryb – liczba trybów nie zmienia płynności żadnego z nich.
@@ -633,7 +676,8 @@ index.html          – strona startowa (przycisk ENTER VR, import three.js)
 main.js             – aplikacja (Tryby 1–12, menu, sterowanie); konfiguracja na górze pliku
 modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-flight.js (tor lotu), orbit.js (Tryb 14),
                       landing.js (Tryb 15), landing-flight.js (tor powrotu), earth.js (Ziemia z atmosferą,
-                      wspólna dla Trybów 13–15), pad-ground.js (teren wokół wyrzutni, Tryby 13 i 15)
+                      wspólna dla Trybów 13–15), pad-ground.js (teren wokół wyrzutni, Tryby 13 i 15),
+                      quantum.js (Tryb 16), quantum-wave.js (równanie Schrödingera na karcie graficznej)
 lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils), licencja MIT
 models/             – modele 3D .glb (patrz models/README.md)
 textures/           – tekstury planet (patrz textures/README.md); textures/earth/ – Ziemia z bliska (Tryby 13–15)

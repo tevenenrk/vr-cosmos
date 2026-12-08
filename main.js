@@ -619,7 +619,7 @@ const state = {
   m5Pinch: null,
 };
 // tryby w osobnych plikach (modes/*.js) – wczytywane dopiero po wybraniu w menu głównym (patrz loadExtMode)
-const EXT_MODES = { 15: { load: () => import('./modes/rocket.js') }, 16: { load: () => import('./modes/orbit.js') }, 17: { load: () => import('./modes/landing.js') } };
+const EXT_MODES = { 15: { load: () => import('./modes/rocket.js') }, 16: { load: () => import('./modes/orbit.js') }, 17: { load: () => import('./modes/landing.js') }, 18: { load: () => import('./modes/quantum.js') } };
 let ext = null, extToken = 0;
 
 // =====================================================================
@@ -10240,11 +10240,11 @@ const menuUsedH = () => (ext && ext.mode === state.mode && ext.api.menuH) || ({ 
 const MENU_HEIGHT_M = MENU_WIDTH_M * MENU_CANVAS_H / MENU_CANVAS_W;
 // kolejność trybów w menu (numer na przycisku = miejsce na tej liście; dawne Tryby 5 „Kosmos” i 7 „Galaktyka”
 // są teraz częścią Podróży – od człowieka do całego kosmosu)
-const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17];
+const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18];
 // krótki opis na kafelku w menu głównym
 const MODE_DESC = { 1: 'Układ Słoneczny w skali', 2: 'Planety w prawdziwych proporcjach', 3: 'Planeta z ludzikami i pogodą', 4: 'Niezwykłe obiekty kosmosu',
   10: 'Od człowieka do całego kosmosu', 6: 'Porównaj rozmiary: od atomu do gwiazd', 8: 'Zakrzywiona czasoprzestrzeń', 9: 'Prędkość bliska światła',
-  11: 'Orbitale i pierwiastki', 12: 'Historia jednego atomu', 13: 'Bryły czterowymiarowe', 14: 'Spadanie do czarnej dziury', 15: 'Lot rakietą na orbitę – z kabiny i z zewnątrz', 16: 'Z orbity: zorza, wulkan, wybuch, planetoida', 17: 'Powrót z orbity: plazma i złapanie przez wieżę' };
+  11: 'Orbitale i pierwiastki', 12: 'Historia jednego atomu', 13: 'Bryły czterowymiarowe', 14: 'Spadanie do czarnej dziury', 15: 'Lot rakietą na orbitę – z kabiny i z zewnątrz', 16: 'Z orbity: zorza, wulkan, wybuch, planetoida', 17: 'Powrót z orbity: plazma i złapanie przez wieżę', 18: 'Splątanie, szczeliny, tunelowanie i spin' };
 // kafelki w menu głównym: 4 w rzędzie; przy więcej niż 12 trybach – niższe (siatka 4 × 4)
 const TILE_STEP = MODE_ORDER.length > 12 ? 132 : 175;
 function drawModeTile(ctx, b) {
@@ -10282,7 +10282,7 @@ function chainButtons() {
     { id: 'modeTitleL', draw: drawModeTitle, x: 536, y: 196, w: 470, h: 120, modes: [last] },
   ];
 }
-const MODE_NAMES = { 1: 'Model', 2: 'Planety', 3: 'Ludziki', 4: 'Obiekty', 5: 'Kosmos', 6: 'Skala', 7: 'Galaktyka', 8: 'Grawitacja', 9: 'Światło', 10: 'Podróż', 11: 'Atom', 12: 'Historia', 13: '4D', 14: 'Czarna dziura', 15: 'Start rakiety', 16: 'Orbita', 17: 'Lądowanie' };
+const MODE_NAMES = { 1: 'Model', 2: 'Planety', 3: 'Ludziki', 4: 'Obiekty', 5: 'Kosmos', 6: 'Skala', 7: 'Galaktyka', 8: 'Grawitacja', 9: 'Światło', 10: 'Podróż', 11: 'Atom', 12: 'Historia', 13: '4D', 14: 'Czarna dziura', 15: 'Start rakiety', 16: 'Orbita', 17: 'Lądowanie', 18: 'Kwanty' };
 const menuButtons = [
   { id: 'hide', label: 'Schowaj ✕', x: 760, y: 18, w: 246, h: 70, small: true },
   // menu główne: kafelki trybów (wejście buduje tryb od nowa)
