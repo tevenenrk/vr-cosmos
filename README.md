@@ -3,7 +3,7 @@
 Interaktywny Układ Słoneczny w goglach VR, działający w przeglądarce **Meta Quest Browser**.
 Nie trzeba nic instalować w goglach: wystarczy otworzyć stronę i kliknąć **ENTER VR**.
 
-Czternaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
+Piętnaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
 W trybie przycisk **◀ Menu główne** (na PC: **Esc**) wraca do wyboru; wtedy pamięć karty graficznej zajęta przez
 tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa (jak po **Reset**):
 
@@ -130,6 +130,9 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   Tryb jest w osobnym pliku i jest wczytywany dopiero po wybraniu go w menu. Przycisk **Na orbitę ▶** przenosi
   do Trybu 14.
 
+  **Tryby 13, 14 i 15 to jedna podróż** (start → orbita → powrót): w nagłówku tych trybów są przyciski
+  **◀ / ▶**, które przenoszą do poprzedniego / następnego z nich bez wracania do menu głównego (na PC: **PageUp / PageDown**).
+
 - **Tryb 14 – Orbita:** patrzysz na Ziemię z wysokości stacji kosmicznej (410 km, orbita nachylona o 51,6° jak ISS)
   i oglądasz zjawiska tak, jak naprawdę wyglądałyby z orbity – z ich prawdziwymi rozmiarami i tempem:
   - **Zorza polarna** nad Kanadą: spokojny łuk, subburza (kurtyny, promienie, różowy dolny brzeg, czerwień
@@ -150,7 +153,24 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   Pora dnia (dzień/noc), opis z liczbami (wysokość chmury, promień fali, odległość od Ciebie) i podgląd fali
   ciśnienia, której gołym okiem nie widać.
 
-Ziemia w Trybach 1–12 to model 3D z teksturą (`models/earth.glb`). W Trybach 13 i 14 Ziemia jest liczona w shaderze
+- **Tryb 15 – Lądowanie:** wracasz z orbity statkiem wielokrotnego użytku (własny projekt: stalowy kadłub 9 × 52 m,
+  czarna osłona termiczna po jednej stronie, 4 klapy) i lądujesz na wieży z ramionami obok wyrzutni z Trybu 13:
+  - **hamowanie** na orbicie 250 km – jeden silnik przez ok. 8 s zmniejsza prędkość tylko o 72 m/s (1%),
+  - **lot swobodny** przez pół okrążenia (ok. 23 min); statek obraca się brzuchem (osłoną) do przodu,
+  - **wejście w atmosferę** (120 km, 27 000 km/h) i **plazma**: powietrze przed osłoną świeci różowo
+    i pomarańczowo, za statkiem ciągnie się świecąca smuga, a osłona rozgrzewa się do ok. 1300 °C;
+    przeciążenie do ok. 3,5 g,
+  - **opadanie brzuchem** jak spadochroniarz (ok. 300–450 km/h), klapy sterują,
+  - **obrót do pionu** na wysokości ok. 1 km, hamowanie trzema silnikami i **złapanie przez ramiona wieży**.
+
+  **Widoki:** *Kabina* (okna po stronie zawietrznej – w czasie plazmy płyną za nimi świecące smugi, przy lądowaniu
+  widać przed sobą wieżę; maskotka na sznurku pokazuje przeciążenie i nieważkość), *Pościg* (z boku, jak z drona),
+  *Kamera* (na kadłubie, patrzy na tylną klapę) i *Z ziemi* (widz 0,7 km od wieży). **Czas:** tempo *Auto*
+  (szybko przez spokojny lot, wolno w najciekawszych chwilach – cały powrót trwa ok. 5,5 min) albo ×1 … ×100;
+  przycisk **Skok ⏭** przenosi do plazmy, a potem do lądowania. **Pora lądowania:** dzień (hamowanie nad oceanem
+  o świcie) albo noc (plazma na tle czarnej Ziemi, wieża w świetle reflektorów).
+
+Ziemia w Trybach 1–12 to model 3D z teksturą (`models/earth.glb`). W Trybach 13–15 Ziemia jest liczona w shaderze
 (kula + atmosfera, zdjęcia NASA) – dzięki temu wygląda dobrze i z wyrzutni, i z orbity.
 
 ---
@@ -306,7 +326,7 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 | Pora startu | przycisk **Dzień / Zmierzch** (na PC: **N**) |
 | Dźwięk | przycisk **Dźwięk** (domyślnie wyłączony) |
 | Rozglądanie się | obracaj głową; w kabinie: przód = nos rakiety, w dół = okno w podłodze (po obrocie rakiety widać przez nie Ziemię) |
-| Do Trybu 14 | przycisk **Na orbitę ▶** (na PC: **O**) |
+| Do Trybu 14 | przycisk **Na orbitę ▶** (na PC: **O**) albo **▶** w nagłówku (na PC: **PageDown**) |
 
 ### Tryb 14 – Orbita
 
@@ -322,6 +342,22 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 | Opis | przycisk **Opis** – tablica z opisem i liczbami (na PC: **I**) |
 | Fala ciśnienia | przycisk **Ciśnienie** – barwny pierścień (na PC: **P**) |
 | Rozglądanie się | cel jest przed Tobą ok. 20° w dół; w kopule okna są pod Tobą i wokół, Ziemia w dole |
+| Do Trybu 13 / 15 | przyciski **◀ Start** / **Lądowanie ▶** w nagłówku (na PC: **PageUp / PageDown**) |
+
+### Tryb 15 – Lądowanie
+
+| Akcja | Jak |
+|---|---|
+| Pauza / dalej | **A** albo przycisk w menu (na PC: **spacja**) |
+| Od początku (na orbicie) | przycisk **⟲ Orbita** (na PC: **Home**) |
+| Przewijanie | **prawa gałka** lewo/prawo albo pasek w menu (na PC: **← →**); pasek jest proporcjonalny do czasu oglądania w tempie *Auto* |
+| Tempo | przyciski **Auto, ×1 … ×100** albo **prawa gałka** góra/dół (na PC: **, .**) |
+| Przeskok | przycisk **Skok ⏭** – do plazmy, potem do lądowania (na PC: **K**) |
+| Widok | **B** (następny) albo przyciski **Kabina / Pościg / Kamera / Z ziemi** (na PC: **V** lub **1–4**) |
+| Pora lądowania | przycisk **Dzień / Noc** (na PC: **N**) |
+| Dźwięk | przycisk **Dźwięk** (domyślnie wyłączony) |
+| Rozglądanie się | w kabinie przed Tobą są okna (strona zawietrzna), za plecami osłona termiczna; „podłoga” to ogon statku |
+| Do Trybu 14 | przycisk **◀ Orbita** w nagłówku (na PC: **PageUp**) |
 
 Na panelu menu widać skalę i **FPS** (cel: 72).
 
@@ -565,6 +601,19 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   własne świecenie) i z krzywizną Ziemi dla chmur o rozmiarach setek km.
 - **Oko**: ekspozycja dopasowuje się do jasności błysku – szybko się przymyka (0,1 s), powoli otwiera (ok. 2 s).
 
+### Tryb 15 – Lądowanie
+- **Tor** (`modes/landing-flight.js`, liczony raz przy wejściu, ok. 50 ms): ten sam płaski model co przy starcie –
+  grawitacja, atmosfera wykładnicza obracająca się z Ziemią. Siła normalna na kadłub jak dla walca w opływie
+  newtonowskim (∝ sin²α), kąt natarcia ok. 62° w locie hipersonicznym, potem coraz większy aż do 90° (spadanie
+  brzuchem). Przechył (składowa siły nośnej w płaszczyźnie toru) jest dobierany tak, żeby statek schodził łagodnie
+  i nie odbił się od atmosfery. Tor jest przesuwany wzdłuż ziemi tak, żeby obrót wypadł ok. 130 m za wieżą.
+- **Ciepło**: strumień w punkcie spiętrzenia ze wzoru Suttona–Gravesa (q ∝ √ρ·v³); temperatura osłony z równowagi
+  promieniowania (σεT⁴ = q). Jasność plazmy rośnie z q, a jej barwa przechodzi od różu (świecący azot w rzadkim
+  powietrzu) do pomarańczu (najgoręcej).
+- **Lądowanie**: od obrotu do złapania tor jest wielomianem 5. stopnia (zgodne położenie, prędkość i przyspieszenie
+  na początku, spoczynek na końcu); kierunek ciągu = przyspieszenie − grawitacja, więc statek pochyla się,
+  przesuwając się do wieży. Przeciążenie do ok. 1,5 g.
+
 ### Menu główne i pamięć
 - Wszystkie tryby są w jednym pliku i ich obiekty powstają przy starcie strony, ale rysowany i liczony jest
   tylko aktywny tryb – liczba trybów nie zmienia płynności żadnego z nich.
@@ -583,10 +632,11 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 index.html          – strona startowa (przycisk ENTER VR, import three.js)
 main.js             – aplikacja (Tryby 1–12, menu, sterowanie); konfiguracja na górze pliku
 modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-flight.js (tor lotu), orbit.js (Tryb 14),
-                      earth.js (Ziemia z atmosferą, wspólna dla Trybów 13 i 14)
+                      landing.js (Tryb 15), landing-flight.js (tor powrotu), earth.js (Ziemia z atmosferą,
+                      wspólna dla Trybów 13–15), pad-ground.js (teren wokół wyrzutni, Tryby 13 i 15)
 lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils), licencja MIT
 models/             – modele 3D .glb (patrz models/README.md)
-textures/           – tekstury planet (patrz textures/README.md); textures/earth/ – Ziemia z bliska (Tryby 13 i 14)
+textures/           – tekstury planet (patrz textures/README.md); textures/earth/ – Ziemia z bliska (Tryby 13–15)
 ```
 
 ## Źródła i licencje
