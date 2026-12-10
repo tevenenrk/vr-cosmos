@@ -194,6 +194,18 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
     przeciwny, ale Bob zawsze widzi 50% / 50%. **Test CHSH** z losowymi ustawieniami daje |S| ≈ 2,83, a przełącznik
     **Model: klasyczny** (ukryte zmienne) – najwyżej 2.
 
+- **Tryb 17 – Księżyc:** lądowanie na Księżycu z orbity 100 km, a potem spacer po powierzchni. Lądownik okrąża
+  Księżyc, robi manewr DOI (obniżenie orbity do 15 km), leci w ciemności nad nocną stroną (wschód Słońca, wschód
+  Ziemi), a od PDI hamuje silnikiem – obraca się oknami do góry, przechodzi przez bramę wysoką i niską i siada
+  pionowo z prędkością ok. 2 m/s. Widoki: *Kabina* (przez okna lądownika, z ekranami: wysokość, prędkość, paliwo,
+  schemat orbity, profil zejścia), *Pościg*, *Spód* (lądownik u góry, powierzchnia rośnie w dole) i *Z gruntu*.
+  Tempo *Auto* (cały lot ok. 6 min) albo ×1 … ×100; **Skok ⏭** do następnego etapu.
+  Po wylądowaniu przycisk **Wyjdź 👣** stawia Cię na powierzchni obok lądownika: chodzisz gałką, skaczesz
+  (przy 1/6 grawitacji ziemskiej skok trwa prawie 2 s), zostawiasz ślady butów, wzbijasz pył, który spada
+  bez chmury (brak powietrza), rzucasz kamieniem (lot ok. 6× dalej niż na Ziemi) i puszczasz **młotek z piórkiem** –
+  spadają razem. Przełącznik grawitacji: **Księżyc / Ziemia / Mars** – to samo doświadczenie przy innym g.
+  Nad horyzontem wisi Ziemia, cienie są czarne i ostre, a na niebie (gdy Słońce nie świeci w oczy) widać gwiazdy.
+
 Ziemia w Trybach 1–12 to model 3D z teksturą (`models/earth.glb`). W Trybach 13–15 Ziemia jest liczona w shaderze
 (kula + atmosfera, zdjęcia NASA) – dzięki temu wygląda dobrze i z wyrzutni, i z orbity.
 
@@ -396,6 +408,30 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 | Opis | przycisk **Opis** – tablica po lewej (na PC: **I**) |
 
 Na panelu menu widać skalę i **FPS** (cel: 72).
+
+### Tryb 17 – Księżyc
+
+| Akcja | Jak |
+|---|---|
+| Pauza / dalej | **A** albo przycisk w menu (na PC: **spacja**) |
+| Od początku | przycisk **⟲ Orbita** (na PC: **Home**) |
+| Przewijanie | **prawa gałka** lewo/prawo albo pasek czasu w menu (na PC: **← →**) |
+| Tempo | przyciski **Auto, ×1 … ×100** albo **prawa gałka** góra/dół (na PC: **, .**) |
+| Widok | **B** albo przyciski **Kabina / Pościg / Spód / Z gruntu** (na PC: **V** albo **1–4**) |
+| Następny etap | przycisk **Skok ⏭** (na PC: **K**) |
+| Wyjście z lądownika | przycisk **Wyjdź 👣** po wylądowaniu (na PC: **X**) |
+
+Na powierzchni:
+
+| Akcja | Jak |
+|---|---|
+| Chodzenie | **lewa gałka** (w stronę, w którą patrzysz) (na PC: **WASD** albo strzałki) |
+| Obrót | **prawa gałka** – skok o 30° (na PC: **Q / E**) |
+| Skok | **A** albo przycisk **Skocz ⤒** (na PC: **spacja**) |
+| Rzut kamieniem | **B** albo przycisk **Rzuć kamień** (na PC: **R**) |
+| Młotek i piórko | **X** albo przycisk **Młotek i pióro** (na PC: **F**) |
+| Grawitacja | przyciski **Księżyc / Ziemia / Mars** (na PC: **G** – następna) |
+| Powrót do lądownika | przycisk **Do lądownika** (na PC: **X**); **⟲ Od nowa** – znów z orbity |
 
 ---
 
@@ -673,6 +709,23 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   E(a, b) = −cos(a − b); ustawienia CHSH 0°, 90° (Alicja) i 45°, 135° (Bob) dają S = 2√2. Model klasyczny:
   każda para niesie z góry kierunek λ, wyniki sign(cos(λ − a)) – daje E liniowe w kącie i |S| = 2.
 
+### Tryb 17 – Księżyc
+- **Lot** (`modes/moon-flight.js`): ruch w płaszczyźnie orbity w polu grawitacyjnym Księżyca (μ = 4,9·10¹² m³/s²,
+  R = 1737,4 km). Orbita kołowa 100 km, manewr DOI (19,5 m/s, ok. 24 s ciągu) daje elipsę 100 × 15 km. Od PDI
+  lądownik (15,1 t, ciąg do 44 kN, Isp 311 s) jest prowadzony algorytmem E-guidance (a = 6·ZEM/t² − 2·ZEV/t)
+  przez trzy etapy z celami jak w misjach Apollo (hamowanie, brama wysoka, brama niska), na końcu pionowo 1 m/s.
+  Kąt PDI jest dobierany bisekcją tak, żeby ciąg w hamowaniu nie przekraczał 97%. Masa maleje zgodnie ze
+  spalaniem paliwa (zostaje ok. 0,9 t). Cały tor jest liczony raz przy wejściu w tryb (co 0,1 s) i interpolowany.
+- **Powierzchnia** (`modes/moon-shaders.js`): kula Księżyca liczona w shaderze (tekstura NASA) z proceduralnymi
+  kraterami w 12 skalach (od 24 km do 1,8 m): każdy kwadrat siatki ma co najwyżej jeden krater o losowym
+  promieniu i głębokości, z wałem i analitycznym cieniem wewnątrz. Ten sam kod w JS liczy wysokość gruntu dla
+  siatki 3D wokół miejsca lądowania (8 km) i dla chodzenia. Jasność: prawo Lommela–Seeligera z „efektem
+  opozycji” (regolit świeci najjaśniej przy Słońcu za plecami). Cienie lądownika i astronauty są liczone
+  w shaderze gruntu (bryły analityczne), kamieni – płaskimi plamami. Ekspozycja dopasowuje się do jasności sceny.
+- **Spacer**: ruch liczony co 10 ms przy g = 1,62 m/s² (albo 9,81 / 3,71), skok z prędkością 1,7 m/s, chodzenie
+  1,5 m/s; ziarna pyłu i kamień lecą po parabolach (bez oporu powietrza), młotek i piórko spadają tak samo.
+  Wynik (czas skoku, zasięg rzutu, czas spadania) widać na panelu w porównaniu z Ziemią.
+
 ### Menu główne i pamięć
 - Wszystkie tryby są w jednym pliku i ich obiekty powstają przy starcie strony, ale rysowany i liczony jest
   tylko aktywny tryb – liczba trybów nie zmienia płynności żadnego z nich.
@@ -693,7 +746,8 @@ main.js             – aplikacja (Tryby 1–12, menu, sterowanie); konfiguracja
 modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-flight.js (tor lotu), orbit.js (Tryb 14),
                       landing.js (Tryb 15), landing-flight.js (tor powrotu), earth.js (Ziemia z atmosferą,
                       wspólna dla Trybów 13–15), pad-ground.js (teren wokół wyrzutni, Tryby 13 i 15),
-                      quantum.js (Tryb 16), quantum-wave.js (równanie Schrödingera na karcie graficznej)
+                      quantum.js (Tryb 16), quantum-wave.js (równanie Schrödingera na karcie graficznej),
+                      moonland.js (Tryb 17), moon-flight.js (tor lądowania), moon-shaders.js (Księżyc, niebo, grunt)
 lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils), licencja MIT
 models/             – modele 3D .glb (patrz models/README.md)
 textures/           – tekstury planet (patrz textures/README.md); textures/earth/ – Ziemia z bliska (Tryby 13–15)

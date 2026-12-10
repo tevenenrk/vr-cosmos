@@ -619,7 +619,7 @@ const state = {
   m5Pinch: null,
 };
 // tryby w osobnych plikach (modes/*.js) – wczytywane dopiero po wybraniu w menu głównym (patrz loadExtMode)
-const EXT_MODES = { 15: { load: () => import('./modes/rocket.js') }, 16: { load: () => import('./modes/orbit.js') }, 17: { load: () => import('./modes/landing.js') }, 18: { load: () => import('./modes/quantum.js') } };
+const EXT_MODES = { 15: { load: () => import('./modes/rocket.js') }, 16: { load: () => import('./modes/orbit.js') }, 17: { load: () => import('./modes/landing.js') }, 18: { load: () => import('./modes/quantum.js') }, 19: { load: () => import('./modes/moonland.js') } };
 let ext = null, extToken = 0;
 
 // =====================================================================
@@ -10240,14 +10240,26 @@ const menuUsedH = () => (ext && ext.mode === state.mode && ext.api.menuH) || ({ 
 const MENU_HEIGHT_M = MENU_WIDTH_M * MENU_CANVAS_H / MENU_CANVAS_W;
 // kolejność trybów w menu (numer na przycisku = miejsce na tej liście; dawne Tryby 5 „Kosmos” i 7 „Galaktyka”
 // są teraz częścią Podróży – od człowieka do całego kosmosu)
-const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18];
+const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 // krótki opis na kafelku w menu głównym
 const MODE_DESC = { 1: 'Układ Słoneczny w skali', 2: 'Planety w prawdziwych proporcjach', 3: 'Planeta z ludzikami i pogodą', 4: 'Niezwykłe obiekty kosmosu',
   10: 'Od człowieka do całego kosmosu', 6: 'Porównaj rozmiary: od atomu do gwiazd', 8: 'Zakrzywiona czasoprzestrzeń', 9: 'Prędkość bliska światła',
-  11: 'Orbitale i pierwiastki', 12: 'Historia jednego atomu', 13: 'Bryły czterowymiarowe', 14: 'Spadanie do czarnej dziury', 15: 'Lot rakietą na orbitę – z kabiny i z zewnątrz', 16: 'Zorza, wulkan, bomba, planetoida, Księżyc', 17: 'Powrót z orbity: plazma i złapanie przez wieżę', 18: 'Splątanie, szczeliny, tunelowanie i spin' };
-// kafelki w menu głównym: 4 w rzędzie; przy więcej niż 12 trybach – niższe (siatka 4 × 4)
-const TILE_STEP = MODE_ORDER.length > 12 ? 132 : 175;
+  11: 'Orbitale i pierwiastki', 12: 'Historia jednego atomu', 13: 'Bryły czterowymiarowe', 14: 'Spadanie do czarnej dziury', 15: 'Lot rakietą na orbitę – z kabiny i z zewnątrz', 16: 'Zorza, wulkan, bomba, planetoida, Księżyc', 17: 'Powrót z orbity: plazma i złapanie przez wieżę', 18: 'Splątanie, szczeliny, tunelowanie i spin', 19: 'Lądowanie z orbity i spacer po powierzchni' };
+// kafelki w menu głównym: 4 w rzędzie; przy więcej niż 12 trybach – niższe (siatka 4 × 4), przy więcej niż 16 – 5 rzędów
+const TILE_STEP = MODE_ORDER.length > 16 ? 104 : MODE_ORDER.length > 12 ? 132 : 175;
 function drawModeTile(ctx, b) {
+  if (b.h < 100) {                                    // niskie kafelki (5 rzędów)
+    ctx.font = 'bold 17px system-ui, sans-serif'; ctx.fillStyle = '#9fb3e0';
+    ctx.fillText('Tryb ' + b.num, b.x + b.w / 2, b.y + 17);
+    ctx.font = 'bold 29px system-ui, sans-serif'; ctx.fillStyle = '#ffffff';
+    for (let size = 29; size > 20 && ctx.measureText(MODE_NAMES[b.mode]).width > b.w - 16; size -= 2) ctx.font = `bold ${size - 2}px system-ui, sans-serif`;
+    ctx.fillText(MODE_NAMES[b.mode], b.x + b.w / 2, b.y + 44);
+    ctx.font = '16px system-ui, sans-serif'; ctx.fillStyle = '#c4d0ec';
+    const words = (MODE_DESC[b.mode] || '').split(' '), lines = [''];
+    for (const w of words) { const t = (lines[lines.length - 1] + ' ' + w).trim(); if (ctx.measureText(t).width > b.w - 18 && lines[lines.length - 1]) lines.push(w); else lines[lines.length - 1] = t; }
+    lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, b.x + b.w / 2, b.y + 68 + i * 18));
+    return;
+  }
   const k = b.h / 167;
   ctx.font = `bold ${Math.round(24 * Math.max(k, 0.85))}px system-ui, sans-serif`; ctx.fillStyle = '#9fb3e0';
   ctx.fillText('Tryb ' + b.num, b.x + b.w / 2, b.y + 34 * k);
@@ -10282,7 +10294,7 @@ function chainButtons() {
     { id: 'modeTitleL', draw: drawModeTitle, x: 536, y: 196, w: 470, h: 120, modes: [last] },
   ];
 }
-const MODE_NAMES = { 1: 'Model', 2: 'Planety', 3: 'Ludziki', 4: 'Obiekty', 5: 'Kosmos', 6: 'Skala', 7: 'Galaktyka', 8: 'Grawitacja', 9: 'Światło', 10: 'Podróż', 11: 'Atom', 12: 'Historia', 13: '4D', 14: 'Czarna dziura', 15: 'Start rakiety', 16: 'Orbita', 17: 'Lądowanie', 18: 'Kwanty' };
+const MODE_NAMES = { 1: 'Model', 2: 'Planety', 3: 'Ludziki', 4: 'Obiekty', 5: 'Kosmos', 6: 'Skala', 7: 'Galaktyka', 8: 'Grawitacja', 9: 'Światło', 10: 'Podróż', 11: 'Atom', 12: 'Historia', 13: '4D', 14: 'Czarna dziura', 15: 'Start rakiety', 16: 'Orbita', 17: 'Lądowanie', 18: 'Kwanty', 19: 'Księżyc' };
 const menuButtons = [
   { id: 'hide', label: 'Schowaj ✕', x: 760, y: 18, w: 246, h: 70, small: true },
   // menu główne: kafelki trybów (wejście buduje tryb od nowa)
@@ -10395,7 +10407,7 @@ const menuTab = (() => {
   return m;
 })();
 
-const menuVisibleButtons = () => menuButtons.filter(b => (!b.modes || b.modes.includes(state.mode)) && !(b.notModes && b.notModes.includes(state.mode)));
+const menuVisibleButtons = () => menuButtons.filter(b => (!b.modes || b.modes.includes(state.mode)) && !(b.notModes && b.notModes.includes(state.mode)) && (!b.show || b.show()));
 
 function drawMenu() {
   const ctx = menuCtx;
