@@ -146,6 +146,12 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
     wejście w atmosferę (6 s), błysk, pióropusz par skalnych uciekający w kosmos, kurtyna wyrzutu, krater
     (100 → 180 km), fala uderzeniowa, tsunami w Zatoce Meksykańskiej i świecące niebo, gdy wyrzucona skała
     wraca do atmosfery na całym świecie.
+  - **Księżyc spada na Ziemię** (eksperyment myślowy, jednorazowy pokaz): Księżyc traci prędkość na orbicie i spada
+    prosto na Ziemię. Ostatnie 4 godziny spadku (z 71 tys. km, coraz szybciej – do 9,9 km/s), pękanie za granicą
+    Roche’a, zderzenie nad Afryką (3,6·10³⁰ J), Księżyc wbijający się i rozpłaszczający w Ziemi, tysiące rozżarzonych
+    okruchów na torach balistycznych i ognista fala stopionej skały, która w ok. 3 godziny pokrywa całą planetę.
+    Ten scenariusz ma własne, dalsze widoki (20, 30 i 75 tys. km oraz z ziemi – Księżyc nad głową zajmuje pół nieba);
+    tempo samo zwalnia tuż przed zderzeniem.
 
   **Widoki:** *Kopuła* (okna modułu obserwacyjnego, prawdziwy przelot stacji obok miejsca zdarzenia),
   *Nad* (zawieszony na wysokości orbity), *Z boku* (zjawisko na tle brzegu Ziemi), *Z bliska* (z samolotu,
@@ -165,7 +171,8 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
 
   **Widoki:** *Kabina* (okna po stronie zawietrznej – w czasie plazmy płyną za nimi świecące smugi, przy lądowaniu
   widać przed sobą wieżę; maskotka na sznurku pokazuje przeciążenie i nieważkość), *Pościg* (z boku, jak z drona),
-  *Kamera* (na kadłubie, patrzy na tylną klapę) i *Z ziemi* (widz 0,7 km od wieży). **Czas:** tempo *Auto*
+  *Spód* (pod statkiem z poziomym horyzontem – nad głową statek, pod stopami coraz bliższa Ziemia; przy lądowaniu
+  kamera odsuwa się od płomieni) i *Z ziemi* (widz 0,7 km od wieży). **Czas:** tempo *Auto*
   (szybko przez spokojny lot, wolno w najciekawszych chwilach – cały powrót trwa ok. 5,5 min) albo ×1 … ×100;
   przycisk **Skok ⏭** przenosi do plazmy, a potem do lądowania. **Pora lądowania:** dzień (hamowanie nad oceanem
   o świcie) albo noc (plazma na tle czarnej Ziemi, wieża w świetle reflektorów).
@@ -349,7 +356,7 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 
 | Akcja | Jak |
 |---|---|
-| Scenariusz | przyciski **Zorza / Wulkan / Bomba 1 Mt / Car-bomba / Planetoida** (na PC: **S** – następny) |
+| Scenariusz | przyciski **Zorza / Wulkan / Bomba 1 Mt / Car-bomba / Planetoida / Księżyc** (na PC: **S** – następny) |
 | Pauza / dalej | **A** albo przycisk w menu (na PC: **spacja**) |
 | Od początku | przycisk **⟲ Początek** (na PC: **Home**) |
 | Przewijanie | **prawa gałka** lewo/prawo albo pasek w menu (na PC: **← →**); pasek jest nieliniowy – pierwsze sekundy wybuchu są szersze |
@@ -370,7 +377,7 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 | Przewijanie | **prawa gałka** lewo/prawo albo pasek w menu (na PC: **← →**); pasek jest proporcjonalny do czasu oglądania w tempie *Auto* |
 | Tempo | przyciski **Auto, ×1 … ×100** albo **prawa gałka** góra/dół (na PC: **, .**) |
 | Przeskok | przycisk **Skok ⏭** – do plazmy, potem do lądowania (na PC: **K**) |
-| Widok | **B** (następny) albo przyciski **Kabina / Pościg / Kamera / Z ziemi** (na PC: **V** lub **1–4**) |
+| Widok | **B** (następny) albo przyciski **Kabina / Pościg / Spód / Z ziemi** (na PC: **V** lub **1–4**) |
 | Pora lądowania | przycisk **Dzień / Noc** (na PC: **N**) |
 | Dźwięk | przycisk **Dźwięk** (domyślnie wyłączony) |
 | Rozglądanie się | w kabinie przed Tobą są okna (strona zawietrzna), za plecami osłona termiczna; „podłoga” to ogon statku |
@@ -621,6 +628,15 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 - **Chicxulub**: 10 km, 20 km/s, 60° z północnego wschodu; krater przejściowy 100 km w ok. 100 s, końcowy 180 km;
   kurtyna wyrzutu z rzutu ukośnego pod 45° (podstawa tam, gdzie właśnie spada skała: g·t²/2, góra – okruchy 2,5 km/s);
   fala w powietrzu Sedow–Taylor z energią 2·10²² J; czoło spadających sferul ok. 5 km/s po powierzchni.
+- **Spadający Księżyc**: spadek radialny w problemie dwóch ciał (μ = G(M_Z + M_K)): r = r₀(1 + cos η)/2,
+  t = √(r₀³/8μ)·(η + sin η) – z 384 400 km trwa 4,8 doby, zetknięcie przy 8108 km z prędkością 9,87 km/s.
+  Księżyc ma stały kierunek w przestrzeni, więc nad obracającą się Ziemią przesuwa się na wschód (15°/h).
+  Granica Roche’a dla ciała płynnego ok. 18 tys. km; przypływ równowagowy h ≈ 1,5·(m/M)·(R/d)³·R. Po zetknięciu model
+  przybliżony, wzorowany na symulacjach wielkich zderzeń: zagłębienie ze stałą czasową ok. 4 min, spłaszczenie
+  w ok. 40 min, czoło ognistej fali 4 km/s (zwalnia), płaszcz pary skalnej 1500–2200 K (barwa z krzywej Plancka).
+  1800 okruchów: prędkości 2,5–12 km/s, tory liczone raz metodą żabiego skoku w polu grawitacyjnym Ziemi
+  (w układzie inercjalnym, z prędkością obrotu Ziemi), co 60 s, potem interpolowane. Pęknięcia Księżyca i skorupa
+  na magmie – komórki Voronoja w shaderze.
 - **Zorza**: 3 kurtyny (po 2400 odcinków) wokół bieguna geomagnetycznego (80,7°N, 72,7°W) na ok. 25–28° od niego;
   fałdy i ich ruch – szum w shaderze. Barwa z wysokości: zieleń tlenu (557,7 nm) z ostrym dolnym brzegiem ok. 100 km,
   czerwień tlenu (630 nm) powyżej 200 km, fiolet azotu na dole w czasie burzy. Kurtyna jest cienka, więc świeci

@@ -12,7 +12,7 @@ import { computeFlight, SITE, SHIP, CATCH_Y, CG_Y, PIN_Y, T0, DV } from './landi
 import { createPadGround } from './pad-ground.js';
 
 const DEG = Math.PI / 180;
-const VIEWS = ['Kabina', 'Pościg', 'Kamera', 'Z ziemi'];
+const VIEWS = ['Kabina', 'Pościg', 'Spód', 'Z ziemi'];
 const SPEEDS = [0, 1, 2, 5, 10, 30, 100];          // 0 = tempo automatyczne
 const SPEED_LABELS = ['Auto', '×1', '×2', '×5', '×10', '×30', '×100'];
 const TOWER = [-1500, 0, -2700];                   // wieża na drugim stanowisku, 3 km na płn.-zach. od wyrzutni
@@ -603,12 +603,14 @@ void main() {
       const x = vnorm(vcross(fw, s.up));
       return { pos, q: quatFromBasis(x, vcross(vmul(fw, -1), x), vmul(fw, -1)) };
     }
-    if (v === 2) {                                                   // kamera na kadłubie: patrzy wzdłuż tylnej klapy
-      const pos = local(s, 4.1, 21, -1.9);
-      const tgt = local(s, 10, 6, 2.5);
-      const fw = vnorm(vsub(tgt, pos));
-      const x = vnorm(vcross(fw, vmul(s.B, -1)));
-      return { pos, q: quatFromBasis(x, vcross(vmul(fw, -1), x), vmul(fw, -1)) };
+    if (v === 2) {                                                   // spód: pod statkiem, poziomy horyzont – nad głową statek, pod stopami Ziemia
+      const k = smooth(EV.flip - 25, EV.flip + 1, S.t);              // przy lądowaniu odsuwamy się od płomieni (w stronę przeciwną do wieży)
+      const side = vnorm(vcross(s.up, s.f));
+      const away = vnorm(vlin(s.f, 1, side, 0.35));
+      const D = clamp(s.h - 14, 0, 45) * (1 - 0.4 * k);
+      const pos = vadd(vsub(s.pos, vmul(s.up, D)), vmul(away, 55 * k));
+      let fw = vlin(s.f, 1 - k, away, -k); fw = vnorm(vsub(fw, vmul(s.up, vdot(fw, s.up))));
+      return { pos, q: quatFromBasis(vcross(fw, s.up), s.up, vmul(fw, -1)) };
     }
     const tgt = vadd(C, vmul(upC, 60));                              // widz 0,7 km od wieży
     const pos = vadd(SPECT, vmul(upC, 1.7));

@@ -10244,7 +10244,7 @@ const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18];
 // krótki opis na kafelku w menu głównym
 const MODE_DESC = { 1: 'Układ Słoneczny w skali', 2: 'Planety w prawdziwych proporcjach', 3: 'Planeta z ludzikami i pogodą', 4: 'Niezwykłe obiekty kosmosu',
   10: 'Od człowieka do całego kosmosu', 6: 'Porównaj rozmiary: od atomu do gwiazd', 8: 'Zakrzywiona czasoprzestrzeń', 9: 'Prędkość bliska światła',
-  11: 'Orbitale i pierwiastki', 12: 'Historia jednego atomu', 13: 'Bryły czterowymiarowe', 14: 'Spadanie do czarnej dziury', 15: 'Lot rakietą na orbitę – z kabiny i z zewnątrz', 16: 'Z orbity: zorza, wulkan, wybuch, planetoida', 17: 'Powrót z orbity: plazma i złapanie przez wieżę', 18: 'Splątanie, szczeliny, tunelowanie i spin' };
+  11: 'Orbitale i pierwiastki', 12: 'Historia jednego atomu', 13: 'Bryły czterowymiarowe', 14: 'Spadanie do czarnej dziury', 15: 'Lot rakietą na orbitę – z kabiny i z zewnątrz', 16: 'Zorza, wulkan, bomba, planetoida, Księżyc', 17: 'Powrót z orbity: plazma i złapanie przez wieżę', 18: 'Splątanie, szczeliny, tunelowanie i spin' };
 // kafelki w menu głównym: 4 w rzędzie; przy więcej niż 12 trybach – niższe (siatka 4 × 4)
 const TILE_STEP = MODE_ORDER.length > 12 ? 132 : 175;
 function drawModeTile(ctx, b) {

@@ -3,7 +3,8 @@
 //   • zorza polarna (subburza nad Kanadą),
 //   • erupcja wulkanu Hunga Tonga (15 I 2022) – kolumna do 57 km, parasol, pioruny, fala ciśnienia,
 //   • wybuch jądrowy 1 Mt i 50 Mt (Car-bomba) w powietrzu nad bezludną tajgą – błysk, kula ognista, grzyb, fala, pożary,
-//   • uderzenie planetoidy Chicxulub (66 mln lat temu) – wejście w atmosferę, pióropusz, kurtyna wyrzutu, krater, tsunami.
+//   • uderzenie planetoidy Chicxulub (66 mln lat temu) – wejście w atmosferę, pióropusz, kurtyna wyrzutu, krater, tsunami,
+//   • eksperyment myślowy: zatrzymany Księżyc spada na Ziemię – swobodny spadek, zderzenie, ognista fala na całej planecie.
 // Rozmiary i czasy zjawisk są liczone z praw skalowania i pomiarów (opisane przy funkcjach modeli).
 //
 // Układy współrzędnych jak w trybie „Start rakiety”:
@@ -123,6 +124,36 @@ const impact = {
   front: t => t < 300 ? 0 : Math.min(Math.PI, (1000e3 + 5000 * (t - 300)) / R_EARTH),   // czoło spadających sferul
 };
 
+// Spadający Księżyc (eksperyment myślowy): Księżyc traci prędkość orbitalną i spada prosto na Ziemię.
+// Spadek radialny w problemie dwóch ciał (parametr η): r = r₀(1 + cos η)/2, t = √(r₀³/8μ)·(η + sin η), μ = G(M + m).
+// Po zetknięciu (r = R_Z + R_K, v ≈ 9,9 km/s) – model przybliżony, wzorowany na symulacjach wielkich zderzeń (SPH):
+// Księżyc wbija się i rozpłaszcza w ok. 10–20 min, a stopiona i odparowana skała rozlewa się po całej Ziemi w ok. 3–4 h.
+const moonFall = (() => {
+  const mu = MU * (1 + 0.0123), RM = 1737.4e3, M = 7.342e22, r0 = 384400e3, rc = R_EARTH + RM;
+  const K = Math.sqrt(r0 ** 3 / (8 * mu)), tOf = e => K * (e + Math.sin(e));
+  const tc = tOf(Math.acos(2 * rc / r0 - 1));
+  let eLast = 2.5;
+  const o = {
+    RM, M, r0, rc, mu,
+    r(t) {                                               // odległość środków [m]; t względem zetknięcia
+      if (t >= 0) return rc;
+      const ta = tc + t; let e = eLast;
+      for (let i = 0; i < 30; i++) { const de = (tOf(e) - ta) / (K * (1 + Math.cos(e))); e = clamp(e - de, 0, Math.PI - 1e-9); if (Math.abs(de) < 1e-12) break; }
+      eLast = e;
+      return r0 * (1 + Math.cos(e)) / 2;
+    },
+    v: r => Math.sqrt(2 * mu * (1 / r - 1 / r0)),
+    // po zderzeniu: zagłębienie spodu Księżyca, spłaszczenie, ognista fala (droga po powierzchni), temperatury
+    pen: t => t <= 0 ? 0 : 9870 * 260 * (1 - Math.exp(-t / 260)),
+    squash: t => smooth(0, 2400, t),
+    front: t => t <= 0 ? 0 : Math.min(Math.PI * R_EARTH, 1.9e6 + 4000 * t / (1 + t / 7200)),
+    tHot: t => 1700 + 2300 * Math.exp(-Math.max(0, t) / 900),      // świecąca skała (Księżyc, krater)
+    tSheet: t => 1500 + 700 * Math.exp(-Math.max(0, t) / 3000),     // para skalna nad ognistą falą
+  };
+  o.vc = o.v(rc); o.E = 0.5 * M * o.vc * o.vc;
+  return o;
+})();
+
 // ===================================================================== scenariusze
 const SCEN = [
   {
@@ -213,6 +244,25 @@ const SCEN = [
       { t: 3600, bar: '1 h', title: 'Godzinę później', text: 'Opad sferul obejmuje już prawie całą Ziemię. Sadza i pył zasłonią potem Słońce na wiele miesięcy („zima impaktowa”). Wyginie ok. 75% gatunków, w tym dinozaury (oprócz ptaków).' },
     ],
   },
+  {
+    id: 'moon', name: 'Księżyc spada na Ziemię', short: 'Księżyc', place: 'eksperyment myślowy, nad Afryką',
+    site: { lat: 12, lon: 20 }, pass: { lat: 32, lon: 27, asc: true }, tPass: -200, defView: 2,
+    t0: -14400, t1: 14400, tau: 500, speed: 100, auto: [[-150, 10], [900, 100]], night: false, clear: 1, sun: { day: [38, 250], night: [-35, 80] },
+    expo: { day: 0.5, night: 3.4 }, look: 0,
+    views: { over: { d: 4000e3, az: 200, h: 20000e3, sub: '20 tys. km' }, side: { d: 8500e3, az: 265, h: 30000e3, sub: '30 tys. km' }, low: { d: 3200e3, az: 200, h: 2, sub: 'z ziemi' }, sat: { d: 6000e3, az: 300, h: 75000e3, sub: '75 tys. km' } },
+    events: [
+      { t: -14400, bar: 'Spadek', title: 'Księżyc spada', text: 'Eksperyment myślowy: Księżyc nagle stracił prędkość na orbicie. Nic już nie „ucieka” w bok, więc spada prosto na Ziemię – cały upadek z 384 tys. km trwałby prawie 5 dni. Oglądamy ostatnie 4 godziny: Księżyc jest 71 tys. km od środka Ziemi i leci 3 km/s.' },
+      { t: -3600, bar: '−1 h', title: 'Coraz szybciej', text: 'Godzinę przed zderzeniem Księżyc jest 12 razy bliżej niż zwykle i ma na niebie 8° (16 razy więcej niż dziś). Leci już prawie 5 km/s i ciągle przyspiesza. Ziemia przez ten czas się obraca, więc Księżyc wolno przesuwa się nad nią.' },
+      { t: -1320, mark: true, title: 'Granica Roche’a', text: 'Ok. 18 tys. km od środka Ziemi różnica przyciągania bliższej i dalszej strony Księżyca przewyższa jego własną grawitację. Płynny księżyc zostałby rozerwany na pierścień; skalisty zaczyna pękać, ale na rozpad nie ma już czasu.' },
+      { t: -600, title: 'Przypływ i trzęsienia', text: 'Przypływ „w teorii” miałby już kilkanaście kilometrów – oceany nie nadążają, ale woda, skorupa i powietrze pod Księżycem wybrzuszają się, a trzęsienia ziemi wstrząsają całą planetą.' },
+      { t: -60, title: 'Minuta do zderzenia', text: 'Księżyc ma na niebie już prawie 100° – zasłania ogromną część nieba nad Afryką. Wpada w atmosferę z prędkością ok. 9,5 km/s – powietrze pod nim jest sprężane i rozgrzewa się do żaru.' },
+      { t: 0, bar: 'Zderzenie', title: 'Zderzenie', text: 'Uderzenie z prędkością 9,9 km/s. Energia ok. 3,6·10³⁰ J – 10 milionów razy więcej niż przy planetoidzie, która zabiła dinozaury, i tyle, ile Słońce wysyła w 2,5 godziny.' },
+      { t: 120, title: 'Księżyc się zapada', text: 'Księżyc wbija się w Ziemię jak kula w glinę i rozpłaszcza się. Skały obu ciał topią się i parują; spód Księżyca świeci jak lawa. Rozżarzone okruchy lecą na tysiące kilometrów.' },
+      { t: 600, mark: true, title: 'Ognista fala', text: 'Z miejsca zderzenia rozlewa się fala stopionej i odparowanej skały – kilka km/s, szybciej niż kula karabinowa. Przed nią spadają wyrzucone okruchy i rozgrzewają niebo do czerwoności.' },
+      { t: 3600, bar: '1 h', title: 'Godzinę później', text: 'Ognista fala pokryła już ok. 60% Ziemi. Oceany wrzą i parują, a atmosferę wypełnia para skalna o temperaturze ok. 1500–2000 °C.' },
+      { t: 10800, bar: '3 h', title: 'Ocean magmy', text: 'Cała powierzchnia to ocean magmy – życie znika całkowicie. Ziemia (cięższa o ok. 1%) będzie stygnąć tysiące lat. Podobne zderzenie z planetą Theią ok. 4,5 mld lat temu prawdopodobnie utworzyło… nasz Księżyc.' },
+    ],
+  },
 ];
 
 // ===================================================================== GLSL – wspólne kawałki
@@ -225,6 +275,18 @@ float vnoise(vec3 p) {
 }
 float fbm(vec3 p) { return vnoise(p) * 0.55 + vnoise(p * 2.03 + 7.1) * 0.3 + vnoise(p * 4.11 + 3.7) * 0.15; }
 `;
+// komórki Voronoja: odległość do najbliższego i drugiego punktu – krawędzie komórek to sieć pęknięć
+const VOR = /* glsl */`
+vec2 vor(vec3 p) {
+  vec3 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
+  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+    vec3 g = vec3(float(x), float(y), float(z));
+    vec3 r = g + vec3(hash13(i + g), hash13(i + g + 17.3), hash13(i + g + 31.7)) - f;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+  }
+  return vec2(sqrt(d1), sqrt(d2));
+}`;
 const TONE = /* glsl */`vec4 tone(vec3 L, float e, float a) { return vec4(pow(1.0 - exp(-L * e), vec3(1.0 / 2.2)), a); }`;
 
 // Chmura jako bryła z siatki: kształt (dwa warianty – przejście uMorph), pofałdowanie szumem, cieniowanie jak w chmurach:
@@ -478,6 +540,221 @@ void main() {
     return { m, U };
   })();
 
+  // --- spadający Księżyc: bryła z mapą, płaszcz pary skalnej nad ognistą falą, pióropusz, rozżarzone okruchy
+  const mo = (() => {
+    const texU = { value: null };
+    const mU = { uTex: texU, uSun: { value: new THREE.Vector3(0, 1, 0) }, uRot: { value: new THREE.Matrix3() }, uExposure: { value: 1 },
+      uCrack: { value: 0 }, uHeat: { value: 0 }, uHotC: { value: new THREE.Vector3() }, uOp: { value: 1 }, uTime: { value: 0 } };
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(1, 96, 48), new THREE.ShaderMaterial({
+      uniforms: mU, transparent: true,
+      vertexShader: `#include <common>
+#include <logdepthbuf_pars_vertex>
+uniform mat3 uRot; varying vec3 vL, vS;
+void main() { vL = position; vS = uRot * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  #include <logdepthbuf_vertex>
+}`,
+      fragmentShader: `#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform sampler2D uTex; uniform vec3 uSun, uHotC; uniform float uExposure, uCrack, uHeat, uOp, uTime; varying vec3 vL, vS;
+${NOISE}
+${VOR}
+${TONE}
+void main() {
+  #include <logdepthbuf_fragment>
+  vec3 n = normalize(vL);                              // +y: strona zwrócona do Ziemi (środek tarczy widocznej z Ziemi)
+  vec2 uv = vec2(atan(n.x, n.y) / (2.0 * PI) + 0.5, asin(clamp(n.z, -1.0, 1.0)) / PI + 0.5);
+  vec2 u2 = vec2(fract(uv.x + 0.5), uv.y);
+  vec2 dx = dFdx(uv), dy = dFdy(uv), dx2 = dFdx(u2), dy2 = dFdy(u2);
+  if (abs(dx2.x) + abs(dy2.x) < abs(dx.x) + abs(dy.x)) { dx = dx2; dy = dy2; }
+  vec3 alb = pow(textureGrad(uTex, uv, dx, dy).rgb, vec3(2.2)) * 0.75;
+  float cr = 0.0;
+  if (uCrack > 0.0) {                                  // pęknięcia: najpierw kilka wielkich, potem coraz gęstsza sieć
+    vec3 w = n + 0.08 * vec3(vnoise(n * 7.0), vnoise(n * 7.0 + 5.2), vnoise(n * 7.0 + 9.4));
+    vec2 a = vor(w * 3.2);
+    cr = (1.0 - smoothstep(0.0, 0.045, a.y - a.x)) * smoothstep(0.0, 0.4, uCrack);
+    if (uCrack > 0.5) { vec2 b = vor(w * 8.5); cr = max(cr, (1.0 - smoothstep(0.0, 0.05, b.y - b.x)) * smoothstep(0.5, 1.0, uCrack)); }
+    cr *= uCrack;
+  }
+  float ns = max(dot(normalize(vS), uSun), 0.0);
+  vec3 L = 22.0 * alb * (ns + 0.004) / PI * (1.0 - 0.85 * cr);
+  float hz = n.y * 0.5 + 0.5 + 0.12 * (vnoise(n * 9.0 + uTime * 0.01) - 0.5);
+  float hk = smoothstep(1.02 - uHeat, 1.1 - uHeat, hz);
+  L += uHotC * (hk * (0.55 + 0.9 * vnoise(n * 30.0 + uTime * 0.03)) + cr * 0.6 * uHeat);
+  gl_FragColor = tone(L, uExposure, uOp);
+}`,
+    }));
+    moon.frustumCulled = false; moon.renderOrder = 9; moon.visible = false; world.add(moon);
+    // płaszcz pary skalnej: kula wokół środka Ziemi, widoczna do czoła fali (kąt od miejsca zderzenia)
+    const sU = { uFront: { value: 0 }, uOp: { value: 1 }, uExposure: { value: 1 }, uTime: { value: 0 }, uHotC: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 1, 0) } };
+    const sheet = new THREE.Mesh(new THREE.SphereGeometry(1, 160, 80), new THREE.ShaderMaterial({
+      uniforms: sU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec3 vL;
+void main() { vL = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  #include <logdepthbuf_vertex>
+}`,
+      fragmentShader: `#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform float uFront, uOp, uExposure, uTime; uniform vec3 uHotC, uSun; varying vec3 vL;
+${NOISE}
+${VOR}
+${TONE}
+void main() {
+  #include <logdepthbuf_fragment>
+  vec3 n = normalize(vL);
+  float an = acos(clamp(n.y, -1.0, 1.0));
+  float nz = fbm(n * 6.0 + vec3(0.0, -uTime * 0.0004, 0.0)), nz2 = vnoise(n * 40.0 + uTime * 0.0015);
+  float edge = uFront * (0.92 + 0.16 * nz);
+  float m = 1.0 - smoothstep(edge - 0.05, edge + 0.015, an);
+  if (m < 0.002) discard;
+  float rim = smoothstep(edge - 0.35, edge - 0.02, an);          // najgorętsze czoło fali
+  // ciemniejsze, stygnące płaty i jasne żyły żaru między nimi (wolno płyną)
+  // stygnąca skorupa w płatach, między nimi szczeliny żaru (płaty wolno dryfują)
+  float seam;
+  if (gl_FrontFacing) {
+    vec3 w = n * 16.0 + 1.5 * vec3(vnoise(n * 5.0 + uTime * 0.0002), vnoise(n * 5.0 + 3.3), vnoise(n * 5.0 - uTime * 0.0002));
+    vec2 c = vor(w);
+    seam = 1.0 - smoothstep(0.0, 0.16, c.y - c.x);
+  } else { seam = 5.0 + 5.0 * fbm(n * 40.0 + uTime * 0.001); nz = 1.0; }   // od spodu (z ziemi): zwarta, świecąca powała
+  float crust = smoothstep(0.35, 0.75, nz);                    // gdzie skorupa jest grubsza (ciemniej)
+  vec3 L = uHotC * (0.18 * (1.0 - crust) + 0.04 + 1.3 * seam * (0.5 + 0.5 * nz2) + 1.0 * rim * nz) + 22.0 * vec3(0.06, 0.05, 0.045) * max(dot(n, uSun), 0.0) / PI;
+  gl_FragColor = tone(L, uExposure, m * uOp * (0.72 + 0.28 * nz));
+}`,
+    }));
+    sheet.frustumCulled = false; sheet.renderOrder = 16; sheet.visible = false; world.add(sheet);
+    const plume = addCloud(lathe(domeProf, null, 96), cloudMat({ disp: 0.25, nf: 3.2, bend: 1, side: THREE.DoubleSide, glowFres: 0.8, depthWrite: false, soft: 1 }), 14);
+    // okruchy wyrzucone przy zderzeniu: tory w układzie inercjalnym liczone raz (przy pierwszym wejściu), co 60 s
+    const N = 1800;
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    pg.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    const pts = new THREE.Points(pg, new THREE.ShaderMaterial({
+      uniforms: { uSize: { value: 3 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute vec3 aCol; uniform float uSize; varying vec3 vC;
+void main() { vC = aCol; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = dot(aCol, vec3(1.0)) > 0.0 ? uSize : 0.0;
+  #include <logdepthbuf_vertex>
+}`,
+      fragmentShader: `#include <common>
+#include <logdepthbuf_pars_fragment>
+varying vec3 vC;
+void main() {
+  #include <logdepthbuf_fragment>
+  float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+  gl_FragColor = vec4(vC * (1.0 - r * r), 1.0);
+}`,
+    }));
+    pts.frustumCulled = false; pts.renderOrder = 17; pts.visible = false; world.add(pts);
+    return { moon, mU, texU, sheet, sU, plume, pts, N, tracks: null };
+  })();
+  function moonTracks(sc) {
+    // start z pierścienia wokół miejsca zderzenia; prędkości 2,5–12 km/s pod kątem 20–55° nad poziomem (+ obrót Ziemi)
+    const B = enu(sc.site.lat, sc.site.lon), south = vmul(B.north, -1), out = [];
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const H = 10, EVERY = 6, tEnd = sc.t1;
+    for (let k = 0; k < mo.N; k++) {
+      const tl = 20 + 1800 * Math.pow(rnd(), 1.6), a0 = 0.16 + 0.22 * rnd(), ph = rnd() * Math.PI * 2;
+      const hor = vlin(B.east, Math.cos(ph), south, Math.sin(ph));
+      const up = vlin(B.up, Math.cos(a0), hor, Math.sin(a0)), out1 = vlin(hor, Math.cos(a0), B.up, -Math.sin(a0));
+      const v = 2500 + 9500 * Math.pow(rnd(), 1.7) * (1 - 0.5 * smooth(0, 1800, tl)), el = (20 + 35 * rnd()) * DEG;
+      let p = vmul(up, R_EARTH + 60e3), vel = vlin(out1, v * Math.cos(el), up, v * Math.sin(el));
+      vel = vadd(vel, vcross([0, 0, OMEGA_E], p));                                 // prędkość obrotu Ziemi
+      p = rotZ(p, OMEGA_E * tl); vel = rotZ(vel, OMEGA_E * tl);                    // układ inercjalny (zgodny z ECEF w chwili 0)
+      const samples = [p[0], p[1], p[2]];
+      let a = vmul(p, -MU / Math.pow(vlen(p), 3)), t = tl, land = Infinity;
+      for (let i = 1; t < tEnd; i++) {
+        vel = vadd(vel, vmul(a, H / 2)); p = vadd(p, vmul(vel, H)); a = vmul(p, -MU / Math.pow(vlen(p), 3)); vel = vadd(vel, vmul(a, H / 2)); t += H;
+        if (i % EVERY === 0) samples.push(p[0], p[1], p[2]);
+        if (vlen(p) < R_EARTH + 70e3 && t > tl + 60) { land = t; samples.push(p[0], p[1], p[2]); break; }
+      }
+      out.push({ tl, land, s: new Float32Array(samples), v });
+    }
+    return out;
+  }
+  let moonTex = null; const _mRot = new THREE.Matrix4();
+  const kLin = T => kelvinRGB(T).map(x => Math.pow(x, 2.2));      // barwa żaru w świetle liniowym (kelvinRGB daje wartości sRGB)
+  function fxMoon(t, eyeS, sunS) {
+    const sc = SCEN[S.sc], MF = moonFall;
+    if (!moonTex) {
+      moonTex = keep(new THREE.TextureLoader().load('textures/2k_moon.jpg', tx => { tx.colorSpace = THREE.NoColorSpace; }));
+      moonTex.anisotropy = 4; mo.texU.value = moonTex;
+    }
+    if (!mo.tracks) mo.tracks = moonTracks(sc);
+    // Księżyc: kierunek stały w układzie inercjalnym, więc nad obracającą się Ziemią przesuwa się na wschód
+    const r = MF.r(t), up0 = F.up, ue = t < 0 ? rotZ(up0, -OMEGA_E * t) : up0;
+    const sq = MF.squash(t), sy = 1 - 0.72 * sq, sxz = 1 + 1.3 * sq;
+    const cE = vmul(ue, r - MF.pen(t) - MF.RM * (1 - sy));
+    let c = F.toS(cE);
+    const u = vnorm(F.dirS(ue));
+    let scale = MF.RM;
+    const dv = vsub(c, eyeS), d = vlen(dv);
+    if (d > 8e7) { const f = 8e7 / d; c = vadd(eyeS, vmul(dv, f)); scale *= f; }     // poza zasięgiem kamery – bliżej, tak samo duży na niebie
+    const m = mo.moon;
+    m.visible = t < 6000;
+    m.position.set(c[0], c[1], c[2]);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-u[0], -u[1], -u[2]));
+    m.scale.set(scale * sxz, scale * sy * (t < 0 ? 1 + 0.04 * smooth(-1320, 0, t) : 1), scale * sxz);
+    mo.mU.uRot.value.setFromMatrix4(_mRot.makeRotationFromQuaternion(m.quaternion));
+    mo.mU.uSun.value.set(...sunS);
+    mo.mU.uCrack.value = smooth(-1320, -60, t);
+    const Th = MF.tHot(t), cH = kLin(Th), heat = smooth(-25, 1500, t);
+    mo.mU.uHeat.value = 0.08 * smooth(-40, 0, t) + 0.92 * heat;
+    const hb = 2.2 * smooth(-40, 5, t) * (0.6 + 0.4 * Math.exp(-Math.max(0, t) / 3000));
+    mo.mU.uHotC.value.set(cH[0] * hb, cH[1] * hb, cH[2] * hb);
+    mo.mU.uOp.value = 1 - smooth(2500, 6000, t);
+    mo.mU.uTime.value = S.real;
+    // ognista fala: płaszcz pary skalnej i rozżarzony teren pod nim
+    const arc = MF.front(t), th = arc / R_EARTH, cS = kLin(MF.tSheet(t));
+    mo.sheet.visible = t > 30;
+    if (mo.sheet.visible) {
+      const Hs = 90e3 + 250e3 * smooth(0, 3600, t);
+      mo.sheet.position.set(0, -R_EARTH, 0); mo.sheet.scale.setScalar(R_EARTH + Hs);
+      const sb = 1.1 * (0.6 + 0.4 * Math.exp(-t / 5000));
+      mo.sU.uFront.value = th; mo.sU.uHotC.value.set(cS[0] * sb, cS[1] * sb, cS[2] * sb);
+      mo.sU.uOp.value = smooth(30, 400, t); mo.sU.uTime.value = t; mo.sU.uSun.value.set(...sunS);
+    }
+    EU.uScar.value.set(th * 1.02, 0.9 * smooth(0, 300, t), th, 6 * smooth(0, 200, t));
+    EU.uScarCol.value.set(0.2, 0.16, 0.14);
+    EU.uCrater.value.set(t > 0 ? ang(MF.RM * 1.2 * (0.6 + 0.4 * sq)) : 0, 2.5 * Math.exp(-Math.max(0, t) / 6000), 0, 0);
+    EU.uClear.value.w = Math.max(ang(1), th * 1.05);
+    EU.uSkyFx.value.set(Math.min(Math.PI, th * 1.45 + 0.15), 2.5 * smooth(60, 600, t) * (1 - 0.5 * smooth(7200, 14400, t)), 0.6, 0);
+    // pióropusz par nad miejscem zderzenia
+    const Rp = 2.6e6 * (1 - Math.exp(-Math.max(0, t) / 700));
+    mo.plume.visible = Rp > 50e3 && t < 9000;
+    if (mo.plume.visible) {
+      place(mo.plume, [0, -MF.RM * 0.5, 0], Rp, Rp * 0.8);
+      const Tp = 1700 + 1800 * Math.exp(-t / 600), cp = kLin(Tp), gp = 0.5 + 2.5 * Math.exp(-t / 400);
+      setCloudLook(mo.plume, { alb: [0.3, 0.26, 0.23], glow: cp.map(x => x * gp), op: 0.7 * (1 - smooth(2400, 7000, t)), flow: [0, -t * 0.0004, 0] });
+    }
+    // oko przyzwyczaja się do żaru (szczególnie w nocy)
+    FX.adapt = (S.night ? 14 : 0.4) * smooth(-30, 600, t) * (0.4 + 0.6 * (1 - Math.cos(th)) / 2 + 0.4 * Math.exp(-Math.max(0, t) / 900));
+    // światło żaru – oświetla chmury i ląd wokół
+    if (t > -40) {
+      const I = 4e4 * smooth(-40, 20, t) * (0.25 + 0.75 * Math.exp(-Math.max(0, t) / 900));
+      FX.light = [0, MF.RM * 0.6, 0]; FX.lightI = cH.map(x => x * I);
+    }
+    // okruchy
+    const P = mo.pts, pos = P.geometry.attributes.position.array, col = P.geometry.attributes.aCol.array;
+    P.visible = t > 20;
+    if (P.visible) {
+      const ca = Math.cos(-OMEGA_E * t), sa = Math.sin(-OMEGA_E * t), B = F.B, E0 = F.E0;
+      for (let k = 0; k < mo.N; k++) {
+        const tr = mo.tracks[k], age = t - tr.tl;
+        if (age < 0 || t > tr.land + 30) { col[3 * k] = col[3 * k + 1] = col[3 * k + 2] = 0; continue; }
+        const n = tr.s.length / 3 - 1, f = Math.min(age / 60, n), i = Math.min(Math.floor(f), n - 1), w = f - i, a = tr.s;
+        const x = a[3 * i] + (a[3 * i + 3] - a[3 * i]) * w, y = a[3 * i + 1] + (a[3 * i + 4] - a[3 * i + 1]) * w, z = a[3 * i + 2] + (a[3 * i + 5] - a[3 * i + 2]) * w;
+        const X = [x * ca - y * sa - E0[0], x * sa + y * ca - E0[1], z - E0[2]];
+        pos[3 * k] = vdot(X, B.east); pos[3 * k + 1] = vdot(X, B.up); pos[3 * k + 2] = -vdot(X, B.north);
+        const Tq = 1300 + 2400 * Math.exp(-age / 500) + (t > tr.land - 90 ? 1500 : 0), cq = kLin(Tq), b = 0.25 + 0.75 * Math.exp(-age / 1500);
+        col[3 * k] = cq[0] * b; col[3 * k + 1] = cq[1] * b; col[3 * k + 2] = cq[2] * b;
+      }
+      P.geometry.attributes.position.needsUpdate = true; P.geometry.attributes.aCol.needsUpdate = true;
+      P.material.uniforms.uSize.value = renderer.xr.isPresenting ? 4 : 2.5;
+    }
+  }
+
   // --- zorza: kurtyny wzdłuż owalu wokół bieguna geomagnetycznego (80,7°N, 72,7°W)
   const aurora = buildAurora();
   function buildAurora() {
@@ -645,6 +922,7 @@ void main() {
     S.tPass = sc.tPass;
     orbit = makeOrbit(sc, S.tPass);
     if (!keepView) S.view = 0;
+    if (sc.defView !== undefined) S.view = sc.defView;
     if (sc.region) earth.setRegion(sc.region);
     const [x, y, z] = F.E0.map(v => v / R_EARTH);
     EU.uFxC.value.set(x, y, z);
@@ -675,11 +953,11 @@ void main() {
     U.uCut.value = o.cut ?? 2;
     if (o.flow) U.uFlow.value.set(...o.flow);
   }
-  function hideClouds() { for (const m of cloudParts) m.visible = false; flashGlow.visible = boltGlow.visible = rockGlow.visible = false; trail.m.visible = false; aurora.m.visible = false; }
+  function hideClouds() { for (const m of cloudParts) m.visible = false; flashGlow.visible = boltGlow.visible = rockGlow.visible = false; trail.m.visible = false; aurora.m.visible = false; mo.moon.visible = mo.sheet.visible = mo.pts.visible = false; }
   function resetFx() {
     EU.uLI.value.set(0, 0, 0); EU.uScar.value.set(0, 0, 0, 0); EU.uRing.value.set(0, 1, 0, 0); EU.uWave.value.set(0, 1, 0, 0);
     EU.uOcc.value.set(0, 0, 0, 0); EU.uSkyFx.value.set(0, 0, 1, 0); EU.uCrater.value.set(0, 0, 0, 0);
-    FX.light = null; FX.lightI = [0, 0, 0];
+    FX.light = null; FX.lightI = [0, 0, 0]; FX.adapt = 0;
   }
   const ang = m => m / R_EARTH;
   const ringW = r => (1500 + 0.02 * r) / R_EARTH;
@@ -894,6 +1172,7 @@ void main() {
     S.dtScene = 0;
     if (S.playing) {
       const nt = Math.min(sc.t1, S.t + dt * S.speed);
+      for (const [ta, sp] of sc.auto || []) if (S.t < ta && nt >= ta) { S.speed = sp; drawMenu(); }   // samo zwalnia w najciekawszej chwili
       S.dtScene = nt - S.t; S.t = nt;
       if (S.t >= sc.t1) { S.playing = false; drawMenu(); }
     }
@@ -937,6 +1216,7 @@ void main() {
     if (sc.id === 'aurora') fxAurora(t);
     else if (sc.id === 'volcano') fxVolcano(t);
     else if (sc.id === 'impact') fxImpact(t);
+    else if (sc.id === 'moon') fxMoon(t, eyeS, sunS);
     else fxNuke(t, sc.M || (sc.M = nukeModel(sc.W, sc.W > 5000)));
     if (S.boltT > 0) S.boltT -= dt; else S.bolt = null;
 
@@ -951,7 +1231,7 @@ void main() {
     }
     // „oko” przystosowuje się do jasności: przy błysku szybko się przymyka, potem powoli otwiera
     const sceneLum = S.night ? 0.25 : SUN_I * 0.6;
-    const target = S.expoBase / (1 + 4 * flashAtEye / sceneLum);
+    const target = S.expoBase / (1 + 4 * flashAtEye / sceneLum + (FX.adapt || 0));
     const k = S.adaptNow ? 1 : target < S.expo ? 1 - Math.exp(-dt / 0.12) : 1 - Math.exp(-dt / 1.6);
     S.adaptNow = false;
     S.expo = Math.max(S.expoBase * 1e-4, S.expo + (target - S.expo) * k);
@@ -974,7 +1254,7 @@ void main() {
       U.uCam.value.set(...camS); U.uExposure.value = expo; U.uTime.value = t;
       if (FX.light) { U.uLP.value.set(...FX.light); U.uLI.value.set(...FX.lightI); } else U.uLI.value.set(0, 0, 0);
     }
-    trail.U.uExposure.value = expo;
+    trail.U.uExposure.value = expo; mo.mU.uExposure.value = expo; mo.sU.uExposure.value = expo;
     if (aurora.m.visible) { aurora.U.uExposure.value = expo; aurora.U.uCam.value.set(...camS); aurora.U.uSunE.value.set(...sunE); }
     // jasne plamy: co najmniej ok. 0,5–1° średnicy, żeby były widoczne z setek km
     for (const [sp, size] of [[flashGlow, FX.glowSize || 0], [boltGlow, FX.boltSize || 0], [rockGlow, FX.rockSize || 0]]) {
@@ -1017,6 +1297,16 @@ void main() {
       out.push(['Wysokość chmury', km(volcano.H(t))], ['Średnica parasola', km(2 * volcano.Ru(t))], ['Fala ciśnienia', km(volcano.lamb(t))], ['Pioruny', fmt(volcano.bolts(t) * 60, 0) + ' /min']);
     } else if (sc.id === 'impact') {
       out.push(['Krater', km(2 * impact.crater(t))], ['Pióropusz', km(impact.plume(t))], ['Fala w powietrzu', km(impact.shock(t))], ['Tsunami', t > 0 ? km(60e3 + 150 * t) : '—']);
+    } else if (sc.id === 'moon') {
+      const MF = moonFall;
+      if (t < 0) {
+        const r = MF.r(t), dS = r - R_EARTH, tide = 1.5 * 0.0123 * Math.pow(R_EARTH / r, 3) * R_EARTH;
+        out.push(['Do zderzenia', km(r - MF.rc)], ['Prędkość', fmt(MF.v(r) / 1000, 2) + ' km/s'], ['Księżyc na niebie', fmt(2 * Math.asin(Math.min(1, MF.RM / dS)) / DEG, 1) + '°'],
+          ['Przypływ (teoria)', r < 15e6 ? 'ponad 8 km' : tide < 1000 ? fmt(tide, 0) + ' m' : km(tide, 1)]);
+      } else {
+        const arc = MF.front(t);
+        out.push(['Ognista fala', km(arc, 0)], ['Pokryta Ziemia', fmt((1 - Math.cos(arc / R_EARTH)) / 2 * 100, 0) + '%'], ['Para skalna', fmt(Math.round(MF.tSheet(t) / 100) * 100, 0) + ' K'], ['Energia', '3,6·10³⁰ J']);
+      }
     } else {
       const M = sc.M || (sc.M = nukeModel(sc.W, sc.W > 5000));
       const top = t <= 0 ? 0 : M.zc(t) + M.hc(t);
@@ -1084,7 +1374,7 @@ void main() {
     { id: 'obPlay', label: () => (S.playing ? '❚❚ Pauza' : S.t >= SCEN[S.sc].t1 ? '⟲ Od nowa' : '▶ Start'), x: 18, y: 440, w: 156, h: 86, small: true, font: F27 },
     { id: 'obRestart', label: '⟲ Początek', x: 180, y: 440, w: 150, h: 86, small: true, font: F24 },
     ...SPEEDS.map((v, i) => ({ id: 'obSpd' + i, label: SPEED_LABELS[i], x: 336 + i * 74.5, y: 440, w: 70, h: 86, small: true, font: F24, active: () => S.speed === v })),
-    ...SCEN.map((s, i) => ({ id: 'obSc' + i, label: s.short, x: 18 + i * 198, y: 534, w: 192, h: 86, small: true, font: F27, active: () => S.sc === i })),
+    ...SCEN.map((s, i) => ({ id: 'obSc' + i, label: s.short, x: 18 + i * 165, y: 534, w: 159, h: 86, small: true, font: F24, active: () => S.sc === i })),
     ...VIEWS.map((v, i) => ({ id: 'obView' + i, label: v, sub: () => viewSub(i), x: 18 + i * 122, y: 628, w: 116, h: 86, small: true, font: F24, subFont: '17px system-ui, sans-serif', active: () => S.view === i })),
     { id: 'obNight', label: () => (S.night ? 'Noc' : 'Dzień'), sub: 'pora', x: 634, y: 628, w: 118, h: 86, small: true, font: F27, subFont: '18px system-ui, sans-serif' },
     { id: 'obInfo', label: 'Opis', sub: () => (S.info ? 'widoczny' : 'ukryty'), x: 758, y: 628, w: 118, h: 86, small: true, font: F27, subFont: '18px system-ui, sans-serif', active: () => S.info },
@@ -1158,7 +1448,7 @@ void main() {
       void sc;
       drawMenu();
     },
-    debug: { S, SCEN, setScenario, seek, earth, world, anchor, nk, vo, im, aurora, cupola, setPass, get orbit() { return orbit; }, nukeModel, volcano, impact },
+    debug: { S, SCEN, setScenario, seek, earth, world, anchor, nk, vo, im, mo, moonFall, aurora, cupola, setPass, get orbit() { return orbit; }, nukeModel, volcano, impact },
     dispose() {
       earth.dispose();
       for (const d of disposables) d.dispose && d.dispose();
