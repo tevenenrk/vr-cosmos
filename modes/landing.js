@@ -6,13 +6,14 @@
 //  • ECEF – związany z Ziemią, liczony w JS (podwójna precyzja),
 //  • „wyrzutnia” – x = wschód, y = góra, z = południe [m]; w nim leżą statek, wieża i teren (grupa `world`),
 //  • statek – oś y = nos, +z = brzuch (czarna osłona termiczna), x = y × z; początek w środku dna.
+import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
 import { createEarth, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
 import { computeFlight, SITE, SHIP, CATCH_Y, CG_Y, PIN_Y, T0, DV } from './landing-flight.js';
 import { createPadGround } from './pad-ground.js';
 
 const DEG = Math.PI / 180;
-const VIEWS = ['Kabina', 'Pościg', 'Spód', 'Z ziemi'];
+const VIEWS = [$t('Kabina'), $t('Pościg'), $t('Spód'), $t('Z ziemi')];
 const SPEEDS = [0, 1, 2, 5, 10, 30, 100];          // 0 = tempo automatyczne
 const SPEED_LABELS = ['Auto', '×1', '×2', '×5', '×10', '×30', '×100'];
 const TOWER = [-1500, 0, -2700];                   // wieża na drugim stanowisku, 3 km na płn.-zach. od wyrzutni
@@ -32,7 +33,7 @@ const vnorm = a => vmul(a, 1 / Math.hypot(a[0], a[1], a[2]));
 const vlin = (a, s, b, t) => [a[0] * s + b[0] * t, a[1] * s + b[1] * t, a[2] * s + b[2] * t];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const fmt = (v, d = 0) => v.toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v, d = 0) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
 function fmtT(t) {
   const s = Math.abs(t), m = Math.floor(s / 60), ss = Math.floor(s % 60);
   return `T${t < 0 ? '−' : '+'}${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
@@ -505,30 +506,30 @@ void main() {
   // ---------------------------------------------------------------- opisy
   const minutes = t => fmt(t / 60, 0);
   const EVENTS = [
-    { t: T0, title: 'Na orbicie', text: `Lecisz 250 km nad Ziemią z prędkością 7,8 km/s – ogonem do przodu, oknami w stronę Ziemi.` },
-    { t: 0, bar: 'Hamowanie', title: 'Odpalenie hamujące', text: `Jeden silnik próżniowy pracuje ${fmt(EV.burn1, 0)} s i zwalnia statek o zaledwie ${DV} m/s (1%). Tyle wystarczy, by orbita zahaczyła o atmosferę.` },
-    { t: EV.burn1, title: 'Lot swobodny', text: `Silnik zgasł. Statek spada po łuku przez pół okrążenia (${minutes(EV.EI)} min), coraz niżej nad Ziemią.` },
-    { t: EV.turn0, mark: 1, title: 'Obrót brzuchem do przodu', text: 'Silniczki manewrowe obracają statek czarną osłoną termiczną w stronę lotu, nosem lekko w górę (ok. 60°).' },
-    { t: EV.EI, bar: '120 km', title: 'Wejście w atmosferę', text: 'Powietrze jest jeszcze bardzo rzadkie, ale przy 27 000 km/h zaczyna już naciskać na osłonę.' },
-    { t: EV.plasma0, bar: 'Plazma', title: 'Plazma', text: 'Powietrze przed osłoną jest ściskane tak mocno, że rozgrzewa się do kilku tysięcy stopni i świeci – najpierw różowo, potem pomarańczowo.' },
-    { t: EV.heat, mark: 1, title: 'Najgoręcej', text: `Płytki osłony mają ok. ${fmt(Math.round((shipAtRaw(EV.heat).tempK - 273) / 50) * 50, 0)} °C. Stal pod spodem musi zostać chłodna – płytki źle przewodzą ciepło.` },
-    { t: EV.maxG, mark: 1, title: 'Największe przeciążenie', text: `Powietrze hamuje statek z siłą ${fmt(EV.gMax, 1)} g – wciska Cię w fotel od strony brzucha statku.` },
-    { t: EV.plasma1, title: 'Koniec plazmy', text: 'Prędkość spadła poniżej 2 km/s – powietrze już nie świeci. Statek leci dalej na brzuchu, coraz bardziej płasko.' },
-    { t: EV.mach1, bar: 'Mach 1', title: 'Poniżej prędkości dźwięku', text: 'Na Florydzie słychać podwójny huk – grom dźwiękowy. Statek spada już prawie pionowo.' },
-    { t: EV.belly, title: 'Opadanie brzuchem', text: `Statek spada płasko jak spadochroniarz, ok. ${fmt(shipAtRaw(EV.belly + 60).vAir * 3.6, 0)} km/h. Cztery klapy sterują nim jak ręce i nogi.` },
-    { t: EV.flip, bar: 'Obrót', title: 'Obrót i zapłon', text: 'Na wysokości ok. 1 km zapalają się 3 silniki, a statek w kilka sekund obraca się do pionu.' },
-    { t: EV.flip + 8, title: 'Hamowanie silnikami', text: `Silniki zwalniają statek i przesuwają go do wieży (przeciążenie do ${fmt(EV.landG, 1)} g).` },
-    { t: EV.catch - 5, title: 'Ramiona się zamykają', text: 'Dwa ramiona wieży zbliżają się do kadłuba z obu stron.' },
-    { t: EV.catch, bar: 'Złapany', title: 'Złapany!', text: 'Statek opiera się trzpieniami o ramiona wieży. Za kilka godzin może zostać zatankowany i znów polecieć.' },
+    { t: T0, title: $t('Na orbicie'), text: $t(`Lecisz 250 km nad Ziemią z prędkością 7,8 km/s – ogonem do przodu, oknami w stronę Ziemi.`) },
+    { t: 0, bar: $t('Hamowanie'), title: $t('Odpalenie hamujące'), text: $t`Jeden silnik próżniowy pracuje ${fmt(EV.burn1, 0)} s i zwalnia statek o zaledwie ${DV} m/s (1%). Tyle wystarczy, by orbita zahaczyła o atmosferę.` },
+    { t: EV.burn1, title: $t('Lot swobodny'), text: $t`Silnik zgasł. Statek spada po łuku przez pół okrążenia (${minutes(EV.EI)} min), coraz niżej nad Ziemią.` },
+    { t: EV.turn0, mark: 1, title: $t('Obrót brzuchem do przodu'), text: $t('Silniczki manewrowe obracają statek czarną osłoną termiczną w stronę lotu, nosem lekko w górę (ok. 60°).') },
+    { t: EV.EI, bar: '120 km', title: $t('Wejście w atmosferę'), text: $t('Powietrze jest jeszcze bardzo rzadkie, ale przy 27 000 km/h zaczyna już naciskać na osłonę.') },
+    { t: EV.plasma0, bar: $t('Plazma'), title: $t('Plazma'), text: $t('Powietrze przed osłoną jest ściskane tak mocno, że rozgrzewa się do kilku tysięcy stopni i świeci – najpierw różowo, potem pomarańczowo.') },
+    { t: EV.heat, mark: 1, title: $t('Najgoręcej'), text: $t`Płytki osłony mają ok. ${fmt(Math.round((shipAtRaw(EV.heat).tempK - 273) / 50) * 50, 0)} °C. Stal pod spodem musi zostać chłodna – płytki źle przewodzą ciepło.` },
+    { t: EV.maxG, mark: 1, title: $t('Największe przeciążenie'), text: $t`Powietrze hamuje statek z siłą ${fmt(EV.gMax, 1)} g – wciska Cię w fotel od strony brzucha statku.` },
+    { t: EV.plasma1, title: $t('Koniec plazmy'), text: $t('Prędkość spadła poniżej 2 km/s – powietrze już nie świeci. Statek leci dalej na brzuchu, coraz bardziej płasko.') },
+    { t: EV.mach1, bar: 'Mach 1', title: $t('Poniżej prędkości dźwięku'), text: $t('Na Florydzie słychać podwójny huk – grom dźwiękowy. Statek spada już prawie pionowo.') },
+    { t: EV.belly, title: $t('Opadanie brzuchem'), text: $t`Statek spada płasko jak spadochroniarz, ok. ${fmt(shipAtRaw(EV.belly + 60).vAir * 3.6, 0)} km/h. Cztery klapy sterują nim jak ręce i nogi.` },
+    { t: EV.flip, bar: $t('Obrót'), title: $t('Obrót i zapłon'), text: $t('Na wysokości ok. 1 km zapalają się 3 silniki, a statek w kilka sekund obraca się do pionu.') },
+    { t: EV.flip + 8, title: $t('Hamowanie silnikami'), text: $t`Silniki zwalniają statek i przesuwają go do wieży (przeciążenie do ${fmt(EV.landG, 1)} g).` },
+    { t: EV.catch - 5, title: $t('Ramiona się zamykają'), text: $t('Dwa ramiona wieży zbliżają się do kadłuba z obu stron.') },
+    { t: EV.catch, bar: $t('Złapany'), title: $t('Złapany!'), text: $t('Statek opiera się trzpieniami o ramiona wieży. Za kilka godzin może zostać zatankowany i znów polecieć.') },
   ];
   function shipAtRaw(t) { return shipAt(t); }
   function phaseText(t, s) {
-    if (t < 0) return 'Orbita: spadasz razem ze statkiem, ale tak szybko w bok, że ciągle mijasz Ziemię.';
-    if (t < EV.EI) return 'Lot swobodny: w kabinie nieważkość, za oknem przesuwa się Ziemia.';
-    if (t < EV.plasma1) return 'Wejście w atmosferę: osłona termiczna przyjmuje na siebie ogromne ciepło.';
-    if (t < EV.flip) return 'Statek opada w gęstym powietrzu – klapy utrzymują go płasko.';
-    if (t < EV.catch) return 'Lądowanie: silniki hamują statek przy wieży.';
-    return 'Statek wisi na ramionach wieży.';
+    if (t < 0) return $t('Orbita: spadasz razem ze statkiem, ale tak szybko w bok, że ciągle mijasz Ziemię.');
+    if (t < EV.EI) return $t('Lot swobodny: w kabinie nieważkość, za oknem przesuwa się Ziemia.');
+    if (t < EV.plasma1) return $t('Wejście w atmosferę: osłona termiczna przyjmuje na siebie ogromne ciepło.');
+    if (t < EV.flip) return $t('Statek opada w gęstym powietrzu – klapy utrzymują go płasko.');
+    if (t < EV.catch) return $t('Lądowanie: silniki hamują statek przy wieży.');
+    return $t('Statek wisi na ramionach wieży.');
   }
   function currentEvent(t) {
     const win = Math.max(12, 3 * curSpeed());
@@ -797,12 +798,12 @@ void main() {
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
       g.fillStyle = '#ffffff'; g.font = 'bold 92px system-ui, sans-serif'; g.fillText(fmtT(t), 36, 104);
       g.font = 'bold 40px system-ui, sans-serif'; g.fillStyle = ev ? '#ffd27a' : '#9fb3e0';
-      g.fillText(fitText(g, ev ? ev.title : 'Powrót z orbity', W - 450), 420, 92);
+      g.fillText(fitText(g, ev ? ev.title : $t('Powrót z orbity'), W - 450), 420, 92);
       const rowsTxt = [
-        ['Wysokość', fmtKm(Math.max(0, t < EV.flip ? s.h : s.h))],
-        ['Prędkość', fmt(s.vAir * 3.6, 0) + ' km/h'],
-        ['Przeciążenie', fmt(s.gLoad, 1) + ' g'],
-        ['Do wieży', fmtKm(distTo(s))],
+        [$t('Wysokość'), fmtKm(Math.max(0, t < EV.flip ? s.h : s.h))],
+        [$t('Prędkość'), fmt(s.vAir * 3.6, 0) + ' km/h'],
+        [$t('Przeciążenie'), fmt(s.gLoad, 1) + ' g'],
+        [$t('Do wieży'), fmtKm(distTo(s))],
       ];
       rowsTxt.forEach(([k, v], i) => {
         const x = 36 + (i % 2) * 500, y = 190 + Math.floor(i / 2) * 92;
@@ -818,7 +819,7 @@ void main() {
       g.clearRect(0, 0, W, H);
       g.fillStyle = 'rgba(6,12,24,0.92)'; roundRect(g, 0, 0, W, H, 34); g.fill();
       // profil: wysokość od odległości do wieży (oś odległości ściśnięta: blisko wieży więcej miejsca)
-      const x0 = 80, x1 = W - 40, y0 = 340, y1 = 70, dMax = -rows[0].g, hMax = 260;
+      const x0 = 100, x1 = W - 40, y0 = 340, y1 = 70, dMax = -rows[0].g, hMax = 260;
       const dx = d => x1 - (x1 - x0) * Math.asinh(Math.max(0, d) / 200000) / Math.asinh(dMax / 200000);
       const hy = h => y0 + (y1 - y0) * Math.sqrt(clamp(h / 1000 / hMax, 0, 1.05));
       g.strokeStyle = '#2b3a5c'; g.lineWidth = 2; g.font = '23px system-ui, sans-serif'; g.fillStyle = '#7f8db0'; g.textAlign = 'right';
@@ -831,7 +832,7 @@ void main() {
       g.strokeStyle = '#ffb040'; g.beginPath();
       for (let i = 0; i < rows.length && rows[i].t <= t; i += 3) g.lineTo(dx(-rows[i].g), hy(rows[i].r - R_EARTH)); g.stroke();
       { const d = t < EV.flip ? -sample(t).g : 0; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(dx(d), hy(Math.max(0, s.h)), 10, 0, 7); g.fill(); }
-      g.fillStyle = '#8fa2c8'; g.fillText('wysokość / odległość do wieży [km]', x0, 44);
+      g.fillStyle = '#8fa2c8'; g.fillText($t('wysokość / odległość do wieży [km]'), x0, 44);
       const bar = (y, label, f, col, txt) => {
         g.fillStyle = '#8fa2c8'; g.font = '28px system-ui, sans-serif'; g.fillText(label, 40, y);
         g.fillStyle = '#1a2340'; roundRect(g, 330, y - 24, 520, 28, 14); g.fill();
@@ -839,10 +840,10 @@ void main() {
         g.fillStyle = '#ffffff'; g.fillText(txt, 870, y);
       };
       const tC = s.tempK > 300 ? s.tempK - 273 : 20;
-      bar(430, 'Osłona termiczna', tC / 1600, tC > 1000 ? '#ff7a40' : '#ffb040', fmt(Math.round(tC / 10) * 10, 0) + ' °C');
+      bar(430, $t('Osłona termiczna'), tC / 1600, tC > 1000 ? '#ff7a40' : '#ffb040', fmt(Math.round(tC / 10) * 10, 0) + ' °C');
       const fuel = clamp((s.m - SHIP.dry - SHIP.crew) / SHIP.prop, 0, 1);
-      bar(480, 'Paliwo', fuel, '#7fb0ff', fmt(fuel * 100, 0) + '%');
-      bar(530, s.vac > 0 ? 'Ciąg (1 silnik próżn.)' : 'Ciąg (3 silniki)', Math.max(s.vac, s.sl), '#ffb040', fmt(Math.max(s.vac, s.sl) * 100, 0) + '%');
+      bar(480, $t('Paliwo'), fuel, '#7fb0ff', fmt(fuel * 100, 0) + '%');
+      bar(530, s.vac > 0 ? $t('Ciąg (1 silnik próżn.)') : $t('Ciąg (3 silniki)'), Math.max(s.vac, s.sl), '#ffb040', fmt(Math.max(s.vac, s.sl) * 100, 0) + '%');
       tex.needsUpdate = true;
     }
   }
@@ -853,7 +854,7 @@ void main() {
     const x0 = b.x + 30, x1 = b.x + b.w - 30, yT = b.y + 70, f = toF(S.t);
     const s = cur || shipAt(S.t);
     g.font = 'bold 29px system-ui, sans-serif';
-    g.fillText(`${fmtT(S.t)}  ·  wysokość ${fmtKm(Math.max(0, s.h))}  ·  ${fmt(s.vAir * 3.6, 0)} km/h`, b.x + b.w / 2, b.y + 28);
+    g.fillText($t`${fmtT(S.t)}  ·  wysokość ${fmtKm(Math.max(0, s.h))}  ·  ${fmt(s.vAir * 3.6, 0)} km/h`, b.x + b.w / 2, b.y + 28);
     g.fillStyle = '#1a2340'; roundRect(g, x0, yT - 7, x1 - x0, 14, 7); g.fill();
     g.fillStyle = '#ffb040'; roundRect(g, x0, yT - 7, Math.max(14, (x1 - x0) * f), 14, 7); g.fill();
     g.font = '17px system-ui, sans-serif';
@@ -868,14 +869,14 @@ void main() {
   }
   const buttons = [
     { id: 'ldBar', draw: drawBar, drag: f => seek(fromF(f)), x: 18, y: 332, w: 988, h: 112 },
-    { id: 'ldPlay', label: () => (S.playing ? '❚❚ Pauza' : S.t >= T_END ? '⟲ Jeszcze raz' : '▶ Start'), x: 18, y: 456, w: 180, h: 116, small: true, font: 'bold 30px system-ui, sans-serif' },
-    { id: 'ldRestart', label: '⟲ Orbita', x: 206, y: 456, w: 118, h: 116, small: true, font: 'bold 25px system-ui, sans-serif' },
+    { id: 'ldPlay', label: () => (S.playing ? $t('❚❚ Pauza') : S.t >= T_END ? $t('⟲ Jeszcze raz') : $t('▶ Start')), x: 18, y: 456, w: 180, h: 116, small: true, font: 'bold 30px system-ui, sans-serif' },
+    { id: 'ldRestart', label: $t('⟲ Orbita'), x: 206, y: 456, w: 118, h: 116, small: true, font: 'bold 25px system-ui, sans-serif' },
     ...SPEEDS.map((v, i) => ({ id: 'ldSpd' + i, label: SPEED_LABELS[i], sub: i === 0 ? () => (S.speed === 0 ? '×' + fmt(autoSpeed(S.t), 0) : '') : undefined,
       x: 332 + i * 97, y: 456, w: 91, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif', active: () => S.speed === v })),
     ...VIEWS.map((v, i) => ({ id: 'ldView' + i, label: v, x: 18 + i * 134, y: 588, w: 128, h: 116, small: true, font: 'bold 26px system-ui, sans-serif', active: () => S.view === i })),
-    { id: 'ldNight', label: () => (S.night ? 'Noc' : 'Dzień'), sub: 'pora lądowania', x: 554, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '19px system-ui, sans-serif' },
-    { id: 'ldSound', label: () => (S.sound ? 'Dźwięk ✓' : 'Dźwięk'), sub: () => (S.sound ? 'włączony' : 'wyłączony'), x: 700, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
-    { id: 'ldSkip', label: 'Skok ⏭', sub: () => (S.t < EV.plasma0 - 30 ? 'do plazmy' : 'do lądowania'), x: 846, y: 588, w: 160, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '19px system-ui, sans-serif' },
+    { id: 'ldNight', label: () => (S.night ? $t('Noc') : $t('Dzień')), sub: $t('pora lądowania'), x: 554, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '19px system-ui, sans-serif' },
+    { id: 'ldSound', label: () => (S.sound ? $t('Dźwięk ✓') : $t('Dźwięk')), sub: () => (S.sound ? $t('włączony') : $t('wyłączony')), x: 700, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
+    { id: 'ldSkip', label: $t('Skok ⏭'), sub: () => (S.t < EV.plasma0 - 30 ? $t('do plazmy') : $t('do lądowania')), x: 846, y: 588, w: 160, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '19px system-ui, sans-serif' },
   ];
   function onButton(id) {
     if (id === 'ldPlay') { if (S.t >= T_END) S.t = T0; S.playing = !S.playing; }
@@ -902,12 +903,12 @@ void main() {
 
   return {
     group, buttons, menuH: 716,
-    hint: 'A: pauza · B: widok · prawa gałka ◀ ▶ przewiń, ▲▼ tempo',
+    hint: $t('A: pauza · B: widok · prawa gałka ◀ ▶ przewiń, ▲▼ tempo'),
     layout, update, onButton,
     focus() { orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.25); },
     status() {
       const s = cur || shipAt(S.t);
-      return `${fmtT(S.t)}  ·  ${fmtKm(Math.max(0, s.h))}  ·  ${VIEWS[S.view]}  ·  ${S.speed ? SPEED_LABELS[SPEEDS.indexOf(S.speed)] : 'Auto ×' + fmt(autoSpeed(S.t), 0)}${S.playing ? '' : '  ·  pauza'}`;
+      return `${fmtT(S.t)}  ·  ${fmtKm(Math.max(0, s.h))}  ·  ${VIEWS[S.view]}  ·  ${S.speed ? SPEED_LABELS[SPEEDS.indexOf(S.speed)] : 'Auto ×' + fmt(autoSpeed(S.t), 0)}${S.playing ? '' : $t('  ·  pauza')}`;
     },
     onControllerButton(hand, index, btn) {
       if (hand !== 'right') return;

@@ -3,7 +3,15 @@
 Interaktywny Układ Słoneczny w goglach VR, działający w przeglądarce **Meta Quest Browser**.
 Nie trzeba nic instalować w goglach: wystarczy otworzyć stronę i kliknąć **ENTER VR**.
 
-Szesnaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
+**Dwa języki / two languages:** polski i angielski. Zmiana: przycisk „English” / „Polski” na stronie albo w menu
+głównym (strona wczytuje się od nowa, w goglach trzeba jeszcze raz nacisnąć **ENTER VR**). Link od razu po angielsku:
+`?lang=en`.
+
+**Pomoc w każdym trybie:** przycisk **„Pomoc ?”** w menu (na PC także klawisz **H**). Pokazuje, co można w danym trybie
+robić i jak. W goglach obok menu pojawia się panel z rysunkiem kontrolerów: naciskany przycisk świeci na zielono,
+a wypróbowana czynność dostaje „✓”.
+
+Siedemnaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
 W trybie przycisk **◀ Menu główne** (na PC: **Esc**) wraca do wyboru; wtedy pamięć karty graficznej zajęta przez
 tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa (jak po **Reset**):
 
@@ -454,7 +462,7 @@ Na powierzchni:
    Tryb 6 – **+ / −** = zoom, **N / P** = następny/poprzedni obiekt, **[ / ]** = prędkość;
    Tryb 3 – **L** = kamera za ludzikiem (potem klik w ludzika), **+ / −** = przybliż, **strzałki** = obrót planety;
    Tryb 7 – **S** = siatka 3D / płachta 2D, **I** = do środka, **B** = sondy, **R** = wyzeruj wiek;
-   Tryb 2 – **V** = stań na planecie pod kursorem / wróć; Tryb 3 – **1–5** = scenariusze, **T** = następna temperatura;
+   Tryb 2 – **V** = stań na planecie pod kursorem / wróć; Tryb 3 – **1–8** = scenariusze, **T** = następna temperatura;
    Tryb 6 – klik w obiekt + **strzałki** = obrót wokół niego; Tryb 8 – **1–5** = prędkość, **R**, **spacja**;
    Tryb 1 – **spacja** = pauza, **, / .** = wolniej/szybciej; Tryb 5 – **+ / −** = zoom.
    > Nie otwieraj `index.html` podwójnym kliknięciem: przeglądarka zablokuje moduły JavaScript, bo plik nie idzie przez serwer.
@@ -743,11 +751,20 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   `loadAsset()` dopiero po wejściu w tryb, który ich używa (Tryby 3, 5 i 6) – start strony się nie wydłuża.
   Zanim się wczytają (albo gdy pliku brakuje), widać prostsze kształty z kodu.
 
+### Języki i pomoc
+- Teksty w kodzie są po polsku i przechodzą przez funkcję `$t` (`lang/lang.js`). Polski tekst jest zarazem kluczem
+  w słowniku angielskim `lang/en.js`, który wczytuje się tylko dla wersji angielskiej. Gdy brakuje tłumaczenia,
+  zostaje tekst polski. Nowy tekst: napisz go w `$t('…')` i dopisz parę „polski: angielski” w `lang/en.js`.
+- Treść samouczka w obu językach jest w `lang/help.js` (co można robić, kontrolery, klawisze), a jego wygląd
+  w `lang/help-view.js`. Oba pliki wczytują się dopiero po pierwszym otwarciu pomocy.
+- Napisy dłuższe niż przycisk lub tabliczka same się zmniejszają (`fitFont`).
+
 ## Struktura plików
 
 ```
 index.html          – strona startowa (przycisk ENTER VR, import three.js)
 main.js             – aplikacja (Tryby 1–12, menu, sterowanie); konfiguracja na górze pliku
+lang/               – języki (lang.js, en.js) i samouczek (help.js, help-view.js)
 modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-flight.js (tor lotu), orbit.js (Tryb 14),
                       landing.js (Tryb 15), landing-flight.js (tor powrotu), earth.js (Ziemia z atmosferą,
                       wspólna dla Trybów 13–15), pad-ground.js (teren wokół wyrzutni, Tryby 13 i 15),

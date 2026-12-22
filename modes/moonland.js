@@ -5,6 +5,7 @@
 //  • „Księżyc” (MF) – środek Księżyca, z = biegun północny, x = południk 0 (środek strony zwróconej do Ziemi),
 //  • „miejsce lądowania” (SL) – x = wschód, y = góra, z = południe [m]; w nim leżą lądownik, teren i kamienie (grupa `world`),
 //  • lądownik – y = oś silnika (dla załogi „w górę”), +z = okna i właz, x = y × z; początek między stopami.
+import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
 import { computeFlight, RM, LM } from './moon-flight.js';
 import { craterHeight, SKY_VERT, SKY_FRAG, GROUND_VERT, GROUND_FRAG, EARTH_VERT, EARTH_FRAG, DUST_VERT, DUST_FRAG } from './moon-shaders.js';
@@ -13,10 +14,10 @@ const DEG = Math.PI / 180;
 const SITE = { lat: 12.0, lon: -69.0 };                // równina ciemnego „morza” na mapie Księżyca
 const EARTH_LL = { lat: 2, lon: -90 };                 // środek strony zwróconej do Ziemi (na tej mapie)
 const SUN = { elev: 12, az: 84 };                      // ranek: Słońce nisko na wschodzie – długie cienie
-const VIEWS = ['Kabina', 'Pościg', 'Spód', 'Z gruntu'];
+const VIEWS = [$t('Kabina'), $t('Pościg'), $t('Spód'), $t('Z gruntu')];
 const SPEEDS = [0, 1, 2, 5, 10, 30, 100];
 const SPEED_LABELS = ['Auto', '×1', '×2', '×5', '×10', '×30', '×100'];
-const GRAV = [{ name: 'Księżyc', g: 1.62 }, { name: 'Ziemia', g: 9.81 }, { name: 'Mars', g: 3.71 }];
+const GRAV = [{ name: $t('Księżyc'), g: 1.62 }, { name: $t('Ziemia'), g: 9.81 }, { name: 'Mars', g: 3.71 }];
 const MESH_R = 8000;                                   // promień dokładnego terenu [m]
 const EYE_LM = [0, 4.75, 0.6];                         // oczy załogi w układzie lądownika
 const EARTH_DIST = 384400e3, EARTH_R = 6371e3, EARTH_SHOW = 5e7;
@@ -33,7 +34,7 @@ const vnorm = a => vmul(a, 1 / vlen(a));
 const vlin = (a, s, b, t) => [a[0] * s + b[0] * t, a[1] * s + b[1] * t, a[2] * s + b[2] * t];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const fmt = (v, d = 0) => v.toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v, d = 0) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
 function fmtT(t) {
   const s = Math.abs(t), m = Math.floor(s / 60), ss = Math.floor(s % 60);
   return `T${t < 0 ? '−' : '+'}${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
@@ -93,18 +94,18 @@ export function create(ctx) {
       ps = s; pe = e;
     } }
   const EVENTS = [
-    { t: T0, title: 'Orbita 100 km', text: 'Lądownik odłączył się od statku macierzystego. Lecimy 1630 m/s nad nocną stroną Księżyca, której nie widać z Ziemi. W dole czarno – tylko gwiazdy.' },
-    { t: EV.doi0, title: 'Hamowanie DOI', bar: 'DOI', text: `Krótkie odpalenie silnika na ok. 15% ciągu zmniejsza prędkość o ${fmt(F.dvDOI, 0)} m/s. Po drugiej stronie Księżyca orbita obniży się ze 100 do 15 km.` },
-    { t: EV.doi1 + 10, title: 'Lot swobodny', text: 'Pół okrążenia bez napędu – prawie godzina. Lądownik leci oknami w dół, silnikiem do przodu, gotowy do hamowania.' },
-    { t: tSun, title: 'Wschód Słońca', bar: 'Słońce', text: 'Bez atmosfery Słońce wyskakuje zza horyzontu nagle, bez zorzy. Cienie są czarne jak smoła – nie ma powietrza, które rozprasza światło.' },
-    { t: tEarth, title: 'Wschód Ziemi', bar: 'Ziemia', text: 'Ziemia wyłania się zza horyzontu. Z powierzchni Księżyca prawie nie zmienia miejsca na niebie, bo Księżyc jest zawsze zwrócony do niej tą samą stroną.' },
-    { t: EV.pdi, title: 'PDI – początek schodzenia', bar: 'PDI', text: 'Silnik zejścia prawie na pełnym ciągu – trzeba wytracić 1690 m/s. Do celu 490 km. Lądownik leci bokiem, oknami w dół: grunt pędzi pod nami.' },
-    { t: EV.yaw, title: 'Obrót oknami do góry', text: 'Lądownik obraca się wokół osi silnika: radar musi widzieć grunt, a załoga widzi teraz czarne niebo i Ziemię.' },
-    { t: EV.hg, title: 'Brama wysoka – ok. 2 km', bar: 'Brama', text: 'Lądownik podnosi się prawie do pionu. Przez okna widać przed nami miejsce lądowania. Silnik dławiony do ok. 50% ciągu.' },
-    { t: EV.lg, title: 'Brama niska – 120 m', text: 'Ostatnie poprawki: omijamy kratery i kamienie. Spójrz w dół – cień lądownika biegnie po gruncie.' },
-    { t: EV.vert, title: 'Pionowo w dół, 1 m/s', text: 'Strumień silnika zdmuchuje pył. W próżni pył leci płasko i bardzo daleko – nie ma powietrza, które by go zatrzymało.' },
-    { t: EV.contact, title: 'Kontakt!', bar: 'Kontakt', text: 'Czujniki pod stopami dotknęły gruntu – silnik wyłączony. Ostatnie 1,7 m lądownik spada sam, powoli, bo ciążenie jest 6 razy słabsze niż na Ziemi.' },
-    { t: 0.6, title: 'Wylądowaliśmy', text: 'Pył opadł natychmiast – w próżni nie ma chmury kurzu. Kliknij „Wyjdź”, żeby stanąć na Księżycu.' },
+    { t: T0, title: $t('Orbita 100 km'), text: $t('Lądownik odłączył się od statku macierzystego. Lecimy 1630 m/s nad nocną stroną Księżyca, której nie widać z Ziemi. W dole czarno – tylko gwiazdy.') },
+    { t: EV.doi0, title: $t('Hamowanie DOI'), bar: 'DOI', text: $t`Krótkie odpalenie silnika na ok. 15% ciągu zmniejsza prędkość o ${fmt(F.dvDOI, 0)} m/s. Po drugiej stronie Księżyca orbita obniży się ze 100 do 15 km.` },
+    { t: EV.doi1 + 10, title: $t('Lot swobodny'), text: $t('Pół okrążenia bez napędu – prawie godzina. Lądownik leci oknami w dół, silnikiem do przodu, gotowy do hamowania.') },
+    { t: tSun, title: $t('Wschód Słońca'), bar: $t('Słońce'), text: $t('Bez atmosfery Słońce wyskakuje zza horyzontu nagle, bez zorzy. Cienie są czarne jak smoła – nie ma powietrza, które rozprasza światło.') },
+    { t: tEarth, title: $t('Wschód Ziemi'), bar: $t('Ziemia'), text: $t('Ziemia wyłania się zza horyzontu. Z powierzchni Księżyca prawie nie zmienia miejsca na niebie, bo Księżyc jest zawsze zwrócony do niej tą samą stroną.') },
+    { t: EV.pdi, title: $t('PDI – początek schodzenia'), bar: 'PDI', text: $t('Silnik zejścia prawie na pełnym ciągu – trzeba wytracić 1690 m/s. Do celu 490 km. Lądownik leci bokiem, oknami w dół: grunt pędzi pod nami.') },
+    { t: EV.yaw, title: $t('Obrót oknami do góry'), text: $t('Lądownik obraca się wokół osi silnika: radar musi widzieć grunt, a załoga widzi teraz czarne niebo i Ziemię.') },
+    { t: EV.hg, title: $t('Brama wysoka – ok. 2 km'), bar: $t('Brama'), text: $t('Lądownik podnosi się prawie do pionu. Przez okna widać przed nami miejsce lądowania. Silnik dławiony do ok. 50% ciągu.') },
+    { t: EV.lg, title: $t('Brama niska – 120 m'), text: $t('Ostatnie poprawki: omijamy kratery i kamienie. Spójrz w dół – cień lądownika biegnie po gruncie.') },
+    { t: EV.vert, title: $t('Pionowo w dół, 1 m/s'), text: $t('Strumień silnika zdmuchuje pył. W próżni pył leci płasko i bardzo daleko – nie ma powietrza, które by go zatrzymało.') },
+    { t: EV.contact, title: $t('Kontakt!'), bar: $t('Kontakt'), text: $t('Czujniki pod stopami dotknęły gruntu – silnik wyłączony. Ostatnie 1,7 m lądownik spada sam, powoli, bo ciążenie jest 6 razy słabsze niż na Ziemi.') },
+    { t: 0.6, title: $t('Wylądowaliśmy'), text: $t('Pył opadł natychmiast – w próżni nie ma chmury kurzu. Kliknij „Wyjdź”, żeby stanąć na Księżycu.') },
   ];
   function currentEvent(t) { let e = null; for (const x of EVENTS) if (t >= x.t) e = x; return e; }
   const AUTO = [[T0, 1], [T0 + 25, 10], [EV.doi0 - 20, 2], [EV.doi1 + 10, 20], [tSun - 45, 5], [tSun + 25, 60], [tEarth - 90, 10], [tEarth + 50, 60],
@@ -759,10 +760,10 @@ export function create(ctx) {
       g.font = 'bold 38px system-ui, sans-serif'; g.fillStyle = '#ffd27a';
       g.fillText(fitText(g, e ? e.title : '', W - 470), 440, 86);
       const rowsTxt = [
-        [s.h < 3000 ? 'Nad gruntem' : 'Wysokość', fmtKm(agl(s))],
-        ['Prędkość', fmt(s.v, s.v < 20 ? 1 : 0) + ' m/s'],
-        ['Opadanie', fmt(Math.max(0, -s.vr), Math.abs(s.vr) < 20 ? 1 : 0) + ' m/s'],
-        ['Paliwo', fmt(s.fuel * 100, 0) + '%  ·  ciąg ' + fmt(s.thrF * 100, 0) + '%'],
+        [s.h < 3000 ? $t('Nad gruntem') : $t('Wysokość'), fmtKm(agl(s))],
+        [$t('Prędkość'), fmt(s.v, s.v < 20 ? 1 : 0) + ' m/s'],
+        [$t('Opadanie'), fmt(Math.max(0, -s.vr), Math.abs(s.vr) < 20 ? 1 : 0) + ' m/s'],
+        [$t('Paliwo'), fmt(s.fuel * 100, 0) + $t('%  ·  ciąg ') + fmt(s.thrF * 100, 0) + '%'],
       ];
       rowsTxt.forEach(([k, v], i) => {
         const x = 36 + (i % 2) * 500, y = 186 + Math.floor(i / 2) * 92;
@@ -791,13 +792,13 @@ export function create(ctx) {
         const a = Math.atan2(s.x2, s.y2), rr = R0 + s.h * k;
         g.fillStyle = '#ffffff'; g.beginPath(); g.arc(cx + Math.sin(a) * rr, cy - Math.cos(a) * rr, 11, 0, 7); g.fill();
         const [px, py] = P(0); g.fillStyle = '#ffb040'; g.beginPath(); g.arc(px, py, 9, 0, 7); g.fill();
-        g.font = '24px system-ui, sans-serif'; g.fillStyle = '#ffb040'; g.fillText('cel', px + 14, py - 6);
+        g.font = '24px system-ui, sans-serif'; g.fillStyle = '#ffb040'; g.fillText($t('cel'), px + 14, py - 6);
         const [pe, qe] = P(Math.atan2(-earthSL[0], earthSL[1] + RM)); const ex = cx + (pe - cx) * 1.55, ey = cy + (qe - cy) * 1.55;
-        g.fillStyle = '#7fb0ff'; g.beginPath(); g.arc(ex, ey, 12, 0, 7); g.fill(); g.fillText('Ziemia', ex + 16, ey + 8);
+        g.fillStyle = '#7fb0ff'; g.beginPath(); g.arc(ex, ey, 12, 0, 7); g.fill(); g.fillText($t('Ziemia'), ex + 16, ey + 8);
         const sx = cx + Math.sin(phSun) * R0 * 1.7, sy = cy - Math.cos(phSun) * R0 * 1.7;
-        g.fillStyle = '#ffe070'; g.beginPath(); g.arc(sx, sy, 14, 0, 7); g.fill(); g.fillText('Słońce', sx + 18, sy + 8);
-        g.fillStyle = '#8fa2c8'; g.fillText('orbita z góry (wysokość ×20)', 36, 46);
-        g.fillText(`do celu ${fmt(Math.max(0, ((-a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) * RM / 1000), 0)} km po łuku`, 36, H - 30);
+        g.fillStyle = '#ffe070'; g.beginPath(); g.arc(sx, sy, 14, 0, 7); g.fill(); g.fillText($t('Słońce'), sx + 18, sy + 8);
+        g.fillStyle = '#8fa2c8'; g.fillText($t('orbita z góry (wysokość ×20)'), 36, 46);
+        g.fillText($t`do celu ${fmt(Math.max(0, ((-a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) * RM / 1000), 0)} km po łuku`, 36, H - 30);
       } else {                                                    // profil zejścia
         const x0 = 90, x1 = W - 40, y0 = 470, y1 = 70, dMax = 500000, hMax = 16000;
         const dx = d => x1 - (x1 - x0) * Math.asinh(Math.max(0, d) / 3000) / Math.asinh(dMax / 3000);
@@ -812,8 +813,8 @@ export function create(ctx) {
         g.strokeStyle = '#ffb040'; g.beginPath();
         for (let i = 0; i < F.desc.length && F.desc[i].t <= t; i += 10) { const r = F.desc[i]; g.lineTo(dx(-Math.atan2(r.x, r.y) * RM), hy(Math.hypot(r.x, r.y) - RM)); } g.stroke();
         g.fillStyle = '#ffffff'; g.beginPath(); g.arc(dx(downrange(s)), hy(Math.max(0, s.h)), 10, 0, 7); g.fill();
-        g.fillStyle = '#8fa2c8'; g.fillText('wysokość / odległość do celu [km]', x0, 44);
-        g.fillText(`do celu: ${fmtKm(Math.max(0, downrange(s)))}`, x0, H - 26);
+        g.fillStyle = '#8fa2c8'; g.fillText($t('wysokość / odległość do celu [km]'), x0, 44);
+        g.fillText($t`do celu: ${fmtKm(Math.max(0, downrange(s)))}`, x0, H - 26);
       }
       tex.needsUpdate = true;
     }
@@ -826,19 +827,19 @@ export function create(ctx) {
     if (S.eva) {
       const d = Math.hypot(ev.x - cur.pos[0], ev.z - cur.pos[2]);
       g.font = 'bold 28px system-ui, sans-serif';
-      g.fillText(`Spacer · ${fmt(d, 0)} m od lądownika · ciążenie: ${GRAV[S.grav].name} ${fmt(g0(), 2)} m/s²`, b.x + b.w / 2, b.y + 30);
+      g.fillText($t`Spacer · ${fmt(d, 0)} m od lądownika · ciążenie: ${GRAV[S.grav].name} ${fmt(g0(), 2)} m/s²`, b.x + b.w / 2, b.y + 30);
       g.font = '23px system-ui, sans-serif'; g.fillStyle = '#d6def0';
-      let line = 'Lewa gałka – chodzenie, prawa – obrót. A – skok, B – rzut kamieniem, X – młotek i pióro.';
-      if (ev.dropRes && ev.drop) line = `Młotek i pióro spadły razem z ${fmt(ev.dropRes.h, 1)} m w ${fmt(ev.dropRes.t, 2)} s. Na Ziemi młotek: ${fmt(ev.dropRes.tE, 2)} s, a pióro opadałoby powoli – przez powietrze.`;
-      else if (ev.throwRes && ev.rock && ev.rock.done) line = `Rzut: ${fmt(ev.throwRes.d, 1)} m, ${fmt(ev.throwRes.t, 1)} s w locie. Taki sam rzut na Ziemi: ${fmt(ev.throwRes.dE, 1)} m.`;
-      else if (ev.jump) line = `Skok: ${fmt(ev.jump.h, 2)} m wysokości, ${fmt(ev.jump.t, 1)} s w powietrzu. Ten sam skok na Ziemi: ${fmt(ev.jump.hE, 2)} m, ${fmt(ev.jump.tE, 2)} s.`;
+      let line = $t('Lewa gałka – chodzenie, prawa – obrót. A – skok, B – rzut kamieniem, X – młotek i pióro.');
+      if (ev.dropRes && ev.drop) line = $t`Młotek i pióro spadły razem z ${fmt(ev.dropRes.h, 1)} m w ${fmt(ev.dropRes.t, 2)} s. Na Ziemi młotek: ${fmt(ev.dropRes.tE, 2)} s, a pióro opadałoby powoli – przez powietrze.`;
+      else if (ev.throwRes && ev.rock && ev.rock.done) line = $t`Rzut: ${fmt(ev.throwRes.d, 1)} m, ${fmt(ev.throwRes.t, 1)} s w locie. Taki sam rzut na Ziemi: ${fmt(ev.throwRes.dE, 1)} m.`;
+      else if (ev.jump) line = $t`Skok: ${fmt(ev.jump.h, 2)} m wysokości, ${fmt(ev.jump.t, 1)} s w powietrzu. Ten sam skok na Ziemi: ${fmt(ev.jump.hE, 2)} m, ${fmt(ev.jump.tE, 2)} s.`;
       for (let size = 23; size > 15 && g.measureText(line).width > b.w - 30; size--) g.font = `${size - 1}px system-ui, sans-serif`;
       g.fillText(line, b.x + b.w / 2, b.y + 78);
       return;
     }
     const f = toF(S.t), s = cur;
     g.font = 'bold 29px system-ui, sans-serif';
-    g.fillText(`${fmtT(S.t)}  ·  ${s.h < 3000 ? 'nad gruntem' : 'wysokość'} ${fmtKm(agl(s))}  ·  ${fmt(s.v, s.v < 20 ? 1 : 0)} m/s`, b.x + b.w / 2, b.y + 28);
+    g.fillText(`${fmtT(S.t)}  ·  ${s.h < 3000 ? $t('nad gruntem') : $t('wysokość')} ${fmtKm(agl(s))}  ·  ${fmt(s.v, s.v < 20 ? 1 : 0)} m/s`, b.x + b.w / 2, b.y + 28);
     g.fillStyle = '#1a2340'; roundRect(g, x0, yT - 7, x1 - x0, 14, 7); g.fill();
     g.fillStyle = '#ffb040'; roundRect(g, x0, yT - 7, Math.max(14, (x1 - x0) * f), 14, 7); g.fill();
     g.font = '17px system-ui, sans-serif';
@@ -856,19 +857,19 @@ export function create(ctx) {
   const F30 = 'bold 30px system-ui, sans-serif', F28 = 'bold 28px system-ui, sans-serif', SUB = '20px system-ui, sans-serif';
   const buttons = [
     { id: 'mlBar', draw: drawBar, drag: f => { if (!S.eva) seek(fromF(f)); }, x: 18, y: 332, w: 988, h: 112 },
-    { id: 'mlPlay', show: fl, label: () => (S.playing ? '❚❚ Pauza' : S.t >= T_END ? '⟲ Jeszcze raz' : '▶ Start'), x: 18, y: 456, w: 180, h: 116, small: true, font: F30 },
-    { id: 'mlRestart', show: fl, label: '⟲ Orbita', x: 206, y: 456, w: 118, h: 116, small: true, font: 'bold 25px system-ui, sans-serif' },
+    { id: 'mlPlay', show: fl, label: () => (S.playing ? $t('❚❚ Pauza') : S.t >= T_END ? $t('⟲ Jeszcze raz') : $t('▶ Start')), x: 18, y: 456, w: 180, h: 116, small: true, font: F30 },
+    { id: 'mlRestart', show: fl, label: $t('⟲ Orbita'), x: 206, y: 456, w: 118, h: 116, small: true, font: 'bold 25px system-ui, sans-serif' },
     ...SPEEDS.map((v, i) => ({ id: 'mlSpd' + i, show: fl, label: SPEED_LABELS[i], sub: i === 0 ? () => (S.speed === 0 ? '×' + fmt(autoSpeed(S.t), 0) : '') : undefined,
       x: 332 + i * 97, y: 456, w: 91, h: 116, small: true, font: F28, subFont: SUB, active: () => S.speed === v })),
     ...VIEWS.map((v, i) => ({ id: 'mlView' + i, show: fl, label: v, x: 18 + i * 134, y: 588, w: 128, h: 116, small: true, font: 'bold 26px system-ui, sans-serif', active: () => S.view === i })),
-    { id: 'mlExit', show: fl, label: () => (canExit() ? 'Wyjdź 👣' : 'Wyjdź'), sub: () => (canExit() ? 'na powierzchnię' : 'po wylądowaniu'), x: 554, y: 588, w: 220, h: 116, small: true, font: F30, subFont: SUB, active: canExit },
-    { id: 'mlSkip', show: fl, label: 'Skok ⏭', sub: () => (S.t < EV.pdi - 70 ? 'do schodzenia' : 'do lądowania'), x: 782, y: 588, w: 224, h: 116, small: true, font: F28, subFont: SUB },
-    { id: 'mlJump', show: eva, label: 'Skocz ⤒', sub: 'A · spacja', x: 18, y: 456, w: 240, h: 116, small: true, font: F30, subFont: SUB },
-    { id: 'mlThrow', show: eva, label: 'Rzuć kamień', sub: 'B · R', x: 266, y: 456, w: 240, h: 116, small: true, font: F30, subFont: SUB },
-    { id: 'mlDrop', show: eva, label: 'Młotek i pióro', sub: 'X · F', x: 514, y: 456, w: 240, h: 116, small: true, font: F28, subFont: SUB },
-    { id: 'mlBack', show: eva, label: 'Do lądownika', sub: 'koniec spaceru', x: 762, y: 456, w: 244, h: 116, small: true, font: F28, subFont: SUB },
+    { id: 'mlExit', show: fl, label: () => (canExit() ? $t('Wyjdź 👣') : $t('Wyjdź')), sub: () => (canExit() ? $t('na powierzchnię') : $t('po wylądowaniu')), x: 554, y: 588, w: 220, h: 116, small: true, font: F30, subFont: SUB, active: canExit },
+    { id: 'mlSkip', show: fl, label: $t('Skok ⏭'), sub: () => (S.t < EV.pdi - 70 ? $t('do schodzenia') : $t('do lądowania')), x: 782, y: 588, w: 224, h: 116, small: true, font: F28, subFont: SUB },
+    { id: 'mlJump', show: eva, label: $t('Skocz ⤒'), sub: $t('A · spacja'), x: 18, y: 456, w: 240, h: 116, small: true, font: F30, subFont: SUB },
+    { id: 'mlThrow', show: eva, label: $t('Rzuć kamień'), sub: 'B · R', x: 266, y: 456, w: 240, h: 116, small: true, font: F30, subFont: SUB },
+    { id: 'mlDrop', show: eva, label: $t('Młotek i pióro'), sub: 'X · F', x: 514, y: 456, w: 240, h: 116, small: true, font: F28, subFont: SUB },
+    { id: 'mlBack', show: eva, label: $t('Do lądownika'), sub: $t('koniec spaceru'), x: 762, y: 456, w: 244, h: 116, small: true, font: F28, subFont: SUB },
     ...GRAV.map((gr, i) => ({ id: 'mlGrav' + i, show: eva, label: gr.name, sub: fmt(gr.g, 2) + ' m/s²', x: 18 + i * 248, y: 588, w: 240, h: 116, small: true, font: F30, subFont: SUB, active: () => S.grav === i })),
-    { id: 'mlRestart2', show: eva, label: '⟲ Od nowa', sub: 'z orbity', x: 762, y: 588, w: 244, h: 116, small: true, font: F28, subFont: SUB },
+    { id: 'mlRestart2', show: eva, label: $t('⟲ Od nowa'), sub: $t('z orbity'), x: 762, y: 588, w: 244, h: 116, small: true, font: F28, subFont: SUB },
   ];
   function restart() { endEva(); S.t = T0; S.playing = true; for (let i = 0; i < NPART; i++) { partL[i] = 0; partPos[i * 3 + 1] = -1e6; } printN = 0; prints.count = 0; }
   function onButton(id) {
@@ -904,13 +905,13 @@ export function create(ctx) {
 
   return {
     group, buttons, menuH: 716,
-    get hint() { return S.eva ? 'Lewa gałka: chodzenie · prawa: obrót · A: skok · B: rzut · X: młotek i pióro' : 'A: pauza · B: widok · prawa gałka ◀ ▶ przewiń, ▲▼ tempo'; },
+    get hint() { return S.eva ? $t('Lewa gałka: chodzenie · prawa: obrót · A: skok · B: rzut · X: młotek i pióro') : $t('A: pauza · B: widok · prawa gałka ◀ ▶ przewiń, ▲▼ tempo'); },
     layout, update, onButton,
     focus() { orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.25); },
     status() {
-      if (S.eva) return `Spacer po Księżycu  ·  ciążenie ${fmt(g0(), 2)} m/s²`;
+      if (S.eva) return $t`Spacer po Księżycu  ·  ciążenie ${fmt(g0(), 2)} m/s²`;
       const s = cur;
-      return `${fmtT(S.t)}  ·  ${fmtKm(agl(s))}  ·  ${VIEWS[S.view]}  ·  ${S.speed ? SPEED_LABELS[SPEEDS.indexOf(S.speed)] : 'Auto ×' + fmt(autoSpeed(S.t), 0)}${S.playing ? '' : '  ·  pauza'}`;
+      return `${fmtT(S.t)}  ·  ${fmtKm(agl(s))}  ·  ${VIEWS[S.view]}  ·  ${S.speed ? SPEED_LABELS[SPEEDS.indexOf(S.speed)] : 'Auto ×' + fmt(autoSpeed(S.t), 0)}${S.playing ? '' : $t('  ·  pauza')}`;
     },
     onControllerButton(hand, index, btn) {
       if (S.eva) {

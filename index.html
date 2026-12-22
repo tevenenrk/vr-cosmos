@@ -4,6 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Układ Słoneczny VR</title>
+  <script>
+    // język strony: ?lang=en, potem zapamiętany wybór, na końcu polski (tak samo jak w lang/lang.js)
+    (function () {
+      var q = new URLSearchParams(location.search).get('lang'), l = null;
+      try { l = localStorage.getItem('vr-cosmos.lang'); } catch (e) { /* pamięć zablokowana */ }
+      if (q === 'pl' || q === 'en') l = q;
+      if (l === 'en') { document.documentElement.lang = 'en'; document.title = 'Solar System VR'; }
+    })();
+  </script>
   <style>
     html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; }
     #info {
@@ -12,7 +21,24 @@
       background: rgba(0, 0, 0, 0.55); padding: 10px 14px; border-radius: 10px;
     }
     #info h1 { font-size: 18px; margin: 0 0 6px; color: #fff; }
-    #info ul { margin: 4px 0 0; padding-left: 18px; }
+    #info button, #help button { font: inherit; color: #fff; background: #2a3d70; border: 1px solid #4a6bc4; border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+    #info button:hover, #help button:hover { background: #3a5bb0; }
+    #info .lang { float: right; margin-left: 10px; }
+    #info .lang button { margin-left: 4px; padding: 2px 9px; font-size: 13px; }
+    #helpBtn { margin-top: 8px; }
+    html[lang="pl"] #info .lang [data-lang="pl"], html[lang="en"] #info .lang [data-lang="en"] { background: #3a6be0; }
+    html[lang="pl"] body [lang="en"], html[lang="en"] body [lang="pl"] { display: none; }
+    #help {
+      position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); box-sizing: border-box; overflow: auto; z-index: 5;
+      color: #dfe7fb; background: rgba(12, 18, 36, 0.96); padding: 18px 22px; font-size: 15px; line-height: 1.45;
+    }
+    #help button { float: right; }
+    #help h2 { margin: 2px 0 8px; color: #ffd27a; font-size: 21px; }
+    #help h3 { margin: 16px 0 6px; color: #fff; font-size: 16px; }
+    #help ol { margin: 0; padding-left: 22px; } #help li { margin: 4px 0; }
+    #help table { border-collapse: collapse; width: 100%; }
+    #help th { text-align: left; white-space: nowrap; padding: 4px 12px 4px 0; color: #9fc0ff; vertical-align: top; }
+    #help td { padding: 4px 0; border-bottom: 1px solid #24304f; }
     #error { color: #ff8080; font-weight: bold; display: none; margin-top: 8px; }
     #loading { color: #ffd27a; font-weight: bold; display: none; margin-top: 8px; }
   </style>
@@ -29,39 +55,20 @@
 </head>
 <body>
   <div id="info">
-    <h1>Układ Słoneczny VR</h1>
-    Kliknij <b>ENTER VR</b> na dole ekranu (w goglach Meta Quest).
-    <ul>
-      <li><b>Spust</b> lub <b>grip</b> – złap (z daleka: obiekt przylatuje do ręki); puść w ruchu = rzut</li>
-      <li><b>Obie ręce</b> – skaluj i obracaj (jak zoom na telefonie)</li>
-      <li>Tryb 1: <b>grip</b> przy wskazaniu planety – przelot, <b>gałka</b> – zoom</li>
-      <li>Tryby 2 i 4: <b>A</b> – nóż, <b>prawy spust</b> – tnij, <b>B</b> – sklej</li>
-      <li>Tryb 1: <b>B</b> – trzymaj/puść planetę, <b>gałka lewo/prawo</b> – obrót wokół niej</li>
-      <li>Tryb 3: <b>B</b> – kamera za ludzikiem (wyceluj i spust), <b>gałka</b> – zoom i obejście</li>
-      <li>Tryb 6: <b>gałka</b> – zoom, <b>A/B</b> – skok do większego/mniejszego obiektu</li>
-      <li>Tryby 5 i 6: <b>suwak</b> w menu – prędkość zoomu</li>
-      <li>Tryb 1: <b>lewa gałka</b> – obrót w dwóch osiach wokół planety</li>
-      <li>Tryb 2: wyciągnij kulkę z galerii – urośnie; <b>X</b> – stań na wskazanej planecie</li>
-      <li>Tryb 3: przyciski temperatury i scenariuszy (płyty, wulkan, tornado, tsunami, meteoryt); wioski i miasteczko z autami i samolotami</li>
-      <li>Tryb 6: <b>spust</b> na obiekcie – obracaj się wokół niego gałką</li>
-      <li>Tryb 7: <b>spust</b> – chwyć obiekt i włóż go w siatkę; sondy-bliźniaki porównują upływ czasu</li>
-      <li>Tryb 8: prędkość światła – skrócenie statku, wolniejszy zegar, widok z pokładu (aberracja, Doppler)</li>
-      <li>Tryb 5: podróż od człowieka do całego kosmosu – <b>gałka</b> lub rozsuwanie dłoni (bez obrotu); na pasku w menu ustawiasz, gdzie i o ile lot zwalnia (<b>Zapisz</b> zachowuje ustawienie)</li>
-      <li>Tryb 9: atom – orbitale (chmury prawdopodobieństwa elektronów) i pierwiastki</li>
-      <li>Tryb 10: historia jednego atomu od Wielkiego Wybuchu do Ciebie – oś czasu, <b>A</b> pauza, <b>B</b> dalej</li>
-      <li>Tryb 11: 4D – weź do ręki tesserakt i inne bryły 4D; <b>prawa gałka</b> – obrót w 4D, <b>lewa</b> – ruch w 4. wymiarze, <b>A</b> bryła, <b>B</b> widok</li>
-      <li>Tryb 12: spadasz do czarnej dziury jako astronauta (obok statek i kolega) – zakrzywione niebo, barwy, spaghettifikacja; <b>A</b> pauza, <b>B</b> od początku, <b>prawa gałka</b> – przewijanie</li>
-      <li>Tryb 13: start rakiety na orbitę – <b>A</b> pauza, <b>B</b> widok (kabina, pościg, z ziemi, kamera), <b>prawa gałka</b> ◀ ▶ przewijanie, ▲▼ tempo (×¼ … ×30)</li>
-      <li>Tryb 14: z orbity – zorza, wulkan, wybuch jądrowy, planetoida, spadający Księżyc; <b>A</b> pauza, <b>B</b> widok (kopuła ISS, nad, z boku, z bliska, satelita), <b>prawa gałka</b> ◀ ▶ przewijanie, ▲▼ tempo (×¼ … ×300)</li>
-      <li>Tryb 15: powrót z orbity i złapanie przez wieżę – <b>A</b> pauza, <b>B</b> widok (kabina, pościg, spód, z ziemi), <b>prawa gałka</b> ◀ ▶ przewijanie, ▲▼ tempo (Auto, ×1 … ×100). W Trybach 13–15 przyciski ◀ ▶ w nagłówku przenoszą do sąsiedniego z nich bez menu głównego</li>
-      <li>Tryb 16: kwanty – paczka falowa, tunelowanie, dwie szczeliny, interferometr, spin, splątanie (test Bella); <b>A</b> pauza, <b>B</b> następne doświadczenie, <b>prawa gałka</b> ◀ ▶ suwak, ▲▼ tempo</li>
-      <li>Tryb 17: lądowanie na Księżycu z orbity – <b>A</b> pauza, <b>B</b> widok (kabina, pościg, spód, z gruntu), <b>prawa gałka</b> ◀ ▶ przewijanie, ▲▼ tempo; po wylądowaniu <b>Wyjdź 👣</b>: <b>lewa gałka</b> chodzenie, <b>prawa</b> obrót, <b>A</b> skok, <b>B</b> rzut kamieniem, <b>X</b> młotek i piórko, grawitacja Księżyc/Ziemia/Mars</li>
-      <li>Na starcie <b>menu główne</b>: wybierz tryb kafelkiem; <b>◀ Menu główne</b> wraca do wyboru (i zwalnia pamięć trybu)</li>
-      <li><b>Y</b> – pokaż/schowaj menu; tło panelu chwytasz, żeby go przesunąć</li>
-    </ul>
-    Na PC: mysz obraca widok, kółko przybliża, klik w panel = przycisk, <b>M</b> = menu, <b>Esc</b> = menu główne.<br>
-    Tryb 1: podwójny klik na planecie = przelot, +/− = zoom. Tryby 2/4: C = przetnij obiekt pod kursorem, G = sklej, T = rzuć. Tryb 6: +/− = zoom, N/P = następny/poprzedni, [ ] = prędkość. Tryb 3: L = kamera za ludzikiem (potem klik w ludzika), +/− = powiększ, 1–7 = scenariusze, T = temperatura. Tryb 2: V = stań na planecie. Tryb 7: S = siatka/płachta, I = do środka, B = sondy. Tryb 8: 1–6 = prędkość, W = widok z pokładu. Tryb 5: +/− = zoom. Tryb 10: spacja = pauza, ← → = rozdziały, , . = tempo. Tryb 11: 1–5 = bryła, V = widok, ← → = obrót 4D, ↑ ↓ = ruch w 4. wymiarze, D = podwójny obrót, P/O/F = pokazy. Tryb 12: spacja = pauza, Home = od początku, ← → = przewiń, 1–3 = masa dziury, D = dysk. Tryb 13: spacja = pauza, Home = od początku, ← → = przewiń, , . = tempo, V lub 1–4 = widok, N = dzień/zmierzch, O = na orbitę. Tryb 14: S = scenariusz, spacja = pauza, ← → = przewiń, , . = tempo, V lub 1–5 = widok, N = dzień/noc, I = opis, P = fala ciśnienia. Tryb 15: spacja = pauza, Home = od początku, ← → = przewiń, , . = tempo, V lub 1–4 = widok, N = dzień/noc, K = skok. Tryby 13–15: PageUp / PageDown = poprzedni / następny z nich. Tryb 16: 1–6 = doświadczenie, spacja = pauza, ← → = suwak, , . = tempo, Q W E R = opcje, B = większy stół, I = opis. Tryb 17: spacja = pauza, Home = od początku, ← → = przewiń, , . = tempo, V lub 1–4 = widok, K = skok, X = wyjdź; na powierzchni WASD/strzałki = chodzenie, Q/E = obrót, spacja = skok, R = rzut, F = młotek i piórko, G = grawitacja, X = do lądownika.
-    <div id="loading">⏳ Ładowanie modeli 3D (kilka sekund)…</div>
+    <div class="lang"><button data-lang="pl">Polski</button><button data-lang="en">English</button></div>
+    <h1><span lang="pl">Układ Słoneczny VR</span><span lang="en">Solar System VR</span></h1>
+    <div lang="pl">
+      <b>W goglach:</b> kliknij <b>ENTER VR</b> na dole ekranu, wyceluj w kafelek i naciśnij spust.<br>
+      <b>Na komputerze:</b> kliknij kafelek w panelu. Mysz obraca widok, kółko przybliża.<br>
+      W każdym trybie przycisk <b>„Pomoc ?”</b> (albo klawisz <b>H</b>) pokazuje, co można robić i jak.
+    </div>
+    <div lang="en">
+      <b>In the headset:</b> click <b>ENTER VR</b> at the bottom, point at a tile and press the trigger.<br>
+      <b>On a computer:</b> click a tile on the panel. Drag to turn the view, use the wheel to zoom.<br>
+      In every mode the <b>“Help ?”</b> button (or the <b>H</b> key) shows what you can do and how.
+    </div>
+    <button id="helpBtn"><span lang="pl">Pomoc / samouczek</span><span lang="en">Help / tutorial</span></button>
+    <div id="loading"><span lang="pl">⏳ Ładowanie modeli 3D (kilka sekund)…</span><span lang="en">⏳ Loading 3D models (a few seconds)…</span></div>
     <div id="error"></div>
   </div>
 
@@ -72,9 +79,10 @@
       if (!window.__solarStarted) {
         var e = document.getElementById('error');
         e.style.display = 'block';
+        var en = document.documentElement.lang === 'en';
         e.textContent = location.protocol === 'file:'
-          ? 'Otwórz stronę przez serwer HTTP (np. "python -m http.server 8000"), a nie bezpośrednio z dysku. Szczegóły w README.'
-          : 'Aplikacja nie wystartowała – otwórz konsolę przeglądarki (F12), aby zobaczyć błąd.';
+          ? en ? 'Open this page through an HTTP server (e.g. "python -m http.server 8000"), not directly from disk. See README.' : 'Otwórz stronę przez serwer HTTP (np. "python -m http.server 8000"), a nie bezpośrednio z dysku. Szczegóły w README.'
+          : en ? 'The app did not start – open the browser console (F12) to see the error.' : 'Aplikacja nie wystartowała – otwórz konsolę przeglądarki (F12), aby zobaczyć błąd.';
       }
     }, 4000);
   </script>

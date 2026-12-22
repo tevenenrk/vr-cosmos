@@ -11,6 +11,7 @@
 //  • ECEF – związany z Ziemią (podwójna precyzja w JS),
 //  • „miejsce” – lokalny układ przy zdarzeniu: x = wschód, y = góra, z = południe [m] (grupa `world`),
 //  • użytkownik – grupa `anchor` w miejscu oczu; świat przesuwamy tak, żeby wybrany punkt widzenia wypadał w oczach.
+import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
 import { createEarth, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
 
@@ -19,7 +20,7 @@ const OMEGA_E = 7.2921159e-5;            // obrót Ziemi [rad/s]
 const MU = 3.986004418e14;               // stała grawitacyjna Ziemi [m³/s²]
 const H_ISS = 410e3, INC = 51.64;        // wysokość i nachylenie orbity
 const G0 = 9.81, KT = 4.184e12;          // przyspieszenie ziemskie, kilotona TNT [J]
-const VIEWS = ['Kopuła', 'Nad', 'Z boku', 'Z bliska', 'Satelita'];
+const VIEWS = [$t('Kopuła'), $t('Nad'), $t('Z boku'), $t('Z bliska'), $t('Satelita')];
 const VIEW_KEYS = [null, 'over', 'side', 'low', 'sat'];
 const SPEEDS = [0.25, 0.5, 1, 2, 5, 10, 30, 100, 300];
 const SPEED_LABELS = ['×¼', '×½', '×1', '×2', '×5', '×10', '×30', '×100', '×300'];
@@ -36,7 +37,7 @@ const vlin = (a, s, b, t) => [a[0] * s + b[0] * t, a[1] * s + b[1] * t, a[2] * s
 const rotZ = (a, e) => { const c = Math.cos(e), s = Math.sin(e); return [a[0] * c - a[1] * s, a[0] * s + a[1] * c, a[2]]; };
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const fmt = (v, d = 0) => v.toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v, d = 0) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
 const km = (m, d) => fmt(m / 1000, d === undefined ? (m < 10000 ? 1 : 0) : d) + ' km';
 function fmtT(t) {
   const s = Math.abs(t), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), ss = Math.floor(s % 60);
@@ -157,110 +158,110 @@ const moonFall = (() => {
 // ===================================================================== scenariusze
 const SCEN = [
   {
-    id: 'aurora', name: 'Zorza polarna', short: 'Zorza', place: 'nad Kanadą, noc',
+    id: 'aurora', name: $t('Zorza polarna'), short: $t('Zorza'), place: $t('nad Kanadą, noc'),
     site: { lat: 55.5, lon: -96 }, pass: { lat: 51.2, lon: -98, asc: true }, tPass: 600,
     t0: 0, t1: 1500, tau: 1e6, speed: 5, night: true, clear: 1, sun: { day: [30, 160], night: [-48, 0] },
     expo: { day: 0.5, night: 3.2 }, look: 160e3,
-    views: { over: { d: 380e3, az: 190, h: H_ISS }, side: { d: 1500e3, az: 180, h: H_ISS }, low: { d: 330e3, az: 180, h: 2, sub: 'z ziemi' }, sat: { d: 1700e3, az: 170, h: 4500e3, site: [63, -95] } },
+    views: { over: { d: 380e3, az: 190, h: H_ISS }, side: { d: 1500e3, az: 180, h: H_ISS }, low: { d: 330e3, az: 180, h: 2, sub: $t('z ziemi') }, sat: { d: 1700e3, az: 170, h: 4500e3, site: [63, -95] } },
     events: [
-      { t: 0, bar: 'Łuk', title: 'Spokojny łuk zorzy', text: 'Na północy świeci zielony łuk. Elektrony z wiatru słonecznego, prowadzone przez pole magnetyczne Ziemi, wpadają w atmosferę i na wysokości ok. 100 km pobudzają tlen – ten świeci na zielono (557,7 nm).' },
-      { t: 200, mark: true, title: 'Poświata nocnego nieba', text: 'Cienka zielonkawa linia nad brzegiem Ziemi to poświata (airglow): atomy tlenu ok. 95 km nad ziemią świecą słabo całą noc, oddając energię pochłoniętą za dnia. Najlepiej widać ją z boku, wzdłuż warstwy.' },
-      { t: 420, bar: 'Subburza', title: 'Początek subburzy', text: 'Pole magnetyczne po nocnej stronie Ziemi nagle się „przełącza” i uwalnia zgromadzoną energię. Najniższy łuk gwałtownie jaśnieje i zaczyna falować.' },
-      { t: 520, title: 'Kurtyny i promienie', text: 'Zorza rozpada się na kurtyny i promienie biegnące wzdłuż linii pola magnetycznego (prawie pionowo). Dolny brzeg bywa różowofioletowy (azot), a góra czerwona – to tlen na wysokości 200–300 km, czyli tam, gdzie leci stacja.' },
-      { t: 750, mark: true, title: 'Rozszerzanie ku biegunowi', text: 'Kurtyny przesuwają się na północ, a wzdłuż owalu zorzy na zachód biegnie jasne zawinięcie z prędkością kilku km/s.' },
-      { t: 950, bar: 'Pulsowanie', title: 'Zorza pulsująca', text: 'Po burzy zostają rozmyte plamy, które gasną i zapalają się co kilka–kilkanaście sekund. Elektrony „wysypują się” z magnetosfery pod wpływem fal w plazmie.' },
-      { t: 1300, title: 'Uspokojenie', text: 'Burza magnetyczna słabnie, kurtyny gasną. Owal zorzy otacza biegun magnetyczny na stałe – z orbity widać go prawie każdej nocy.' },
+      { t: 0, bar: $t('Łuk'), title: $t('Spokojny łuk zorzy'), text: $t('Na północy świeci zielony łuk. Elektrony z wiatru słonecznego, prowadzone przez pole magnetyczne Ziemi, wpadają w atmosferę i na wysokości ok. 100 km pobudzają tlen – ten świeci na zielono (557,7 nm).') },
+      { t: 200, mark: true, title: $t('Poświata nocnego nieba'), text: $t('Cienka zielonkawa linia nad brzegiem Ziemi to poświata (airglow): atomy tlenu ok. 95 km nad ziemią świecą słabo całą noc, oddając energię pochłoniętą za dnia. Najlepiej widać ją z boku, wzdłuż warstwy.') },
+      { t: 420, bar: $t('Subburza'), title: $t('Początek subburzy'), text: $t('Pole magnetyczne po nocnej stronie Ziemi nagle się „przełącza” i uwalnia zgromadzoną energię. Najniższy łuk gwałtownie jaśnieje i zaczyna falować.') },
+      { t: 520, title: $t('Kurtyny i promienie'), text: $t('Zorza rozpada się na kurtyny i promienie biegnące wzdłuż linii pola magnetycznego (prawie pionowo). Dolny brzeg bywa różowofioletowy (azot), a góra czerwona – to tlen na wysokości 200–300 km, czyli tam, gdzie leci stacja.') },
+      { t: 750, mark: true, title: $t('Rozszerzanie ku biegunowi'), text: $t('Kurtyny przesuwają się na północ, a wzdłuż owalu zorzy na zachód biegnie jasne zawinięcie z prędkością kilku km/s.') },
+      { t: 950, bar: $t('Pulsowanie'), title: $t('Zorza pulsująca'), text: $t('Po burzy zostają rozmyte plamy, które gasną i zapalają się co kilka–kilkanaście sekund. Elektrony „wysypują się” z magnetosfery pod wpływem fal w plazmie.') },
+      { t: 1300, title: $t('Uspokojenie'), text: $t('Burza magnetyczna słabnie, kurtyny gasną. Owal zorzy otacza biegun magnetyczny na stałe – z orbity widać go prawie każdej nocy.') },
     ],
   },
   {
-    id: 'volcano', name: 'Wulkan Hunga Tonga', short: 'Wulkan', place: 'Pacyfik, 15 I 2022, popołudnie',
+    id: 'volcano', name: $t('Wulkan Hunga Tonga'), short: $t('Wulkan'), place: $t('Pacyfik, 15 I 2022, popołudnie'),
     site: { lat: -20.55, lon: -175.39 }, pass: { lat: -16.6, lon: -179.2, asc: true }, tPass: 1200,
     region: { file: 'earth_region_tonga.jpg', lon0: -180, lon1: -160, lat0: -32, lat1: -10 },
     t0: -30, t1: 5400, tau: 600, speed: 30, night: false, clear: 60e3, sun: { day: [22, 248], night: [-35, 260] },
     expo: { day: 0.5, night: 3.4 }, look: 25e3,
-    views: { over: { d: 420e3, az: 300, h: H_ISS }, side: { d: 1500e3, az: 330, h: H_ISS }, low: { d: 260e3, az: 290, h: 11000, sub: 'z samolotu' }, sat: { d: 900e3, az: 320, h: 4000e3 } },
+    views: { over: { d: 420e3, az: 300, h: H_ISS }, side: { d: 1500e3, az: 330, h: H_ISS }, low: { d: 260e3, az: 290, h: 11000, sub: $t('z samolotu') }, sat: { d: 900e3, az: 320, h: 4000e3 } },
     events: [
-      { t: -30, title: 'Wulkan pod wodą', text: 'Hunga Tonga–Hunga Haʻapai to wulkan prawie całkiem pod wodą, ok. 65 km od stolicy Tonga. 15 stycznia 2022 o 17:14 czasu miejscowego nastąpił najsilniejszy wybuch od ponad stu lat.' },
-      { t: 0, bar: 'Wybuch', title: 'Wybuch', text: 'Magma zetknęła się z wodą morską. Woda zamienia się w parę w ułamku sekundy i rozrywa magmę na drobny popiół – energia wybuchu to kilkadziesiąt megaton.' },
-      { t: 60, mark: true, title: 'Fala ciśnienia', text: 'Rozchodzi się fala ciśnienia (fala Lamba, ok. 1150 km/h). Kilka razy okrążyła Ziemię, zapisały ją barometry na całym świecie, także w Polsce. Gołym okiem prawie jej nie widać – przycisk „Ciśnienie” pokazuje ją kolorem.' },
-      { t: 300, title: 'Kolumna erupcyjna', text: 'Gorąca mieszanina pary, popiołu i gazów pędzi w górę z prędkością ok. 100–200 m/s, zasysając otaczające powietrze.' },
-      { t: 900, mark: true, title: 'Tsunami', text: 'Fale tsunami zalały wybrzeża Tonga (miejscami 15–20 m). Fala ciśnienia wzbudziła też małe tsunami po drugiej stronie Pacyfiku, a nawet na Morzu Karaibskim.' },
-      { t: 1300, bar: '57 km', title: 'Rekordowa wysokość', text: 'Szczyt chmury sięga ok. 57 km – aż do mezosfery. Nigdy wcześniej nie zmierzono tak wysokiej chmury wulkanicznej.' },
-      { t: 1800, bar: 'Parasol', title: 'Parasol i pioruny', text: 'Na wysokości ok. 30–35 km chmura rozpływa się na boki jak parasol, szybciej niż wieje wiatr. W środku cząstki popiołu i lodu ocierają się i elektryzują – było nawet 2600 piorunów na minutę, najwięcej kiedykolwiek zmierzonych.' },
-      { t: 3600, title: 'Godzinę później', text: 'Parasol ma ok. 600 km średnicy i rzuca ogromny cień. Do stratosfery trafiło ok. 150 mln ton pary wodnej (ok. 10% więcej wody niż zwykle) – dlatego, inaczej niż po innych wybuchach, klimat się prawie nie ochłodził.' },
+      { t: -30, title: $t('Wulkan pod wodą'), text: $t('Hunga Tonga–Hunga Haʻapai to wulkan prawie całkiem pod wodą, ok. 65 km od stolicy Tonga. 15 stycznia 2022 o 17:14 czasu miejscowego nastąpił najsilniejszy wybuch od ponad stu lat.') },
+      { t: 0, bar: $t('Wybuch'), title: $t('Wybuch'), text: $t('Magma zetknęła się z wodą morską. Woda zamienia się w parę w ułamku sekundy i rozrywa magmę na drobny popiół – energia wybuchu to kilkadziesiąt megaton.') },
+      { t: 60, mark: true, title: $t('Fala ciśnienia'), text: $t('Rozchodzi się fala ciśnienia (fala Lamba, ok. 1150 km/h). Kilka razy okrążyła Ziemię, zapisały ją barometry na całym świecie, także w Polsce. Gołym okiem prawie jej nie widać – przycisk „Ciśnienie” pokazuje ją kolorem.') },
+      { t: 300, title: $t('Kolumna erupcyjna'), text: $t('Gorąca mieszanina pary, popiołu i gazów pędzi w górę z prędkością ok. 100–200 m/s, zasysając otaczające powietrze.') },
+      { t: 900, mark: true, title: 'Tsunami', text: $t('Fale tsunami zalały wybrzeża Tonga (miejscami 15–20 m). Fala ciśnienia wzbudziła też małe tsunami po drugiej stronie Pacyfiku, a nawet na Morzu Karaibskim.') },
+      { t: 1300, bar: '57 km', title: $t('Rekordowa wysokość'), text: $t('Szczyt chmury sięga ok. 57 km – aż do mezosfery. Nigdy wcześniej nie zmierzono tak wysokiej chmury wulkanicznej.') },
+      { t: 1800, bar: $t('Parasol'), title: $t('Parasol i pioruny'), text: $t('Na wysokości ok. 30–35 km chmura rozpływa się na boki jak parasol, szybciej niż wieje wiatr. W środku cząstki popiołu i lodu ocierają się i elektryzują – było nawet 2600 piorunów na minutę, najwięcej kiedykolwiek zmierzonych.') },
+      { t: 3600, title: $t('Godzinę później'), text: $t('Parasol ma ok. 600 km średnicy i rzuca ogromny cień. Do stratosfery trafiło ok. 150 mln ton pary wodnej (ok. 10% więcej wody niż zwykle) – dlatego, inaczej niż po innych wybuchach, klimat się prawie nie ochłodził.') },
     ],
   },
   {
-    id: 'nuke1', name: 'Wybuch 1 Mt', short: 'Bomba 1 Mt', place: 'nad zaśnieżoną, bezludną tajgą', W: 1000,
+    id: 'nuke1', name: $t('Wybuch 1 Mt'), short: $t('Bomba 1 Mt'), place: $t('nad zaśnieżoną, bezludną tajgą'), W: 1000,
     site: { lat: 58.5, lon: 98 }, pass: { lat: 51.5, lon: 94.5, asc: true }, tPass: 150,
     region: { file: 'earth_region_siberia.jpg', lon0: 84, lon1: 114, lat0: 50, lat1: 66 },
     t0: -20, t1: 1500, tau: 40, speed: 1, night: false, clear: 110e3, sun: { day: [34, 165], night: [-30, 340] },
     expo: { day: 0.5, night: 3.4 }, look: 10e3,
-    views: { over: { d: 200e3, az: 245, h: H_ISS }, side: { d: 900e3, az: 225, h: H_ISS }, low: { d: 110e3, az: 250, h: 10000, sub: 'z samolotu' }, sat: { d: 400e3, az: 220, h: 2000e3 } },
+    views: { over: { d: 200e3, az: 245, h: H_ISS }, side: { d: 900e3, az: 225, h: H_ISS }, low: { d: 110e3, az: 250, h: 10000, sub: $t('z samolotu') }, sat: { d: 400e3, az: 220, h: 2000e3 } },
     events: [
-      { t: -20, title: 'Przed wybuchem', text: 'Próbny wybuch bomby o mocy 1 megatony (ok. 70 razy silniejszej niż w Hiroszimie) – w powietrzu, 2,4 km nad bezludną tajgą. Takiej mocy było wiele głowic z czasów zimnej wojny.' },
-      { t: 0, bar: 'Błysk', title: 'Błysk', text: 'W ułamku sekundy powstaje kula ognista gorętsza niż powierzchnia Słońca. Z orbity to oślepiający punkt; na chwilę rozjaśnia chmury i ziemię na setki kilometrów.' },
-      { t: 1, title: 'Kula ognista', text: 'Kula rośnie do ok. 1 km promienia. Promieniowanie cieplne trwa kilka sekund i podpala las w promieniu ok. 10 km; oparzenia trzeciego stopnia do ok. 11 km.' },
-      { t: 6, mark: true, title: 'Fala uderzeniowa', text: 'Fala uderzeniowa biegnie szybciej niż dźwięk. Po ok. 20 s ma ok. 7 km promienia – tam kładzie drzewa jak zapałki; szyby pękałyby nawet 20 km dalej. W chmurach widać jej pierścień.' },
-      { t: 25, title: 'Kula się wznosi', text: 'Gorące powietrze wznosi się jak balon (ok. 100 m/s) i zasysa pył z ziemi – rośnie trzon. Rdzawobrązowy kolor nadają tlenki azotu powstałe w żarze.' },
-      { t: 120, bar: 'Grzyb', title: 'Grzyb atomowy', text: 'Kula zamienia się w wirujący pierścień (torus) – kapelusz grzyba. Para wodna się skrapla, więc chmura bieleje.' },
-      { t: 600, bar: '10 min', title: 'Chmura ustabilizowana', text: 'Po ok. 10 min szczyt sięga ok. 20 km (stratosfera), a kapelusz ma ok. 20 km szerokości. Wiatr powoli ją rozwiewa.' },
-      { t: 900, title: 'Pożary', text: 'Pożary łączą się w jeden ogromny pożar. Dym widać z orbity, a w nocy – łunę. Na tym polega też groźba „zimy jądrowej”: sadza z wielu takich pożarów zasłoniłaby Słońce.' },
+      { t: -20, title: $t('Przed wybuchem'), text: $t('Próbny wybuch bomby o mocy 1 megatony (ok. 70 razy silniejszej niż w Hiroszimie) – w powietrzu, 2,4 km nad bezludną tajgą. Takiej mocy było wiele głowic z czasów zimnej wojny.') },
+      { t: 0, bar: $t('Błysk'), title: $t('Błysk'), text: $t('W ułamku sekundy powstaje kula ognista gorętsza niż powierzchnia Słońca. Z orbity to oślepiający punkt; na chwilę rozjaśnia chmury i ziemię na setki kilometrów.') },
+      { t: 1, title: $t('Kula ognista'), text: $t('Kula rośnie do ok. 1 km promienia. Promieniowanie cieplne trwa kilka sekund i podpala las w promieniu ok. 10 km; oparzenia trzeciego stopnia do ok. 11 km.') },
+      { t: 6, mark: true, title: $t('Fala uderzeniowa'), text: $t('Fala uderzeniowa biegnie szybciej niż dźwięk. Po ok. 20 s ma ok. 7 km promienia – tam kładzie drzewa jak zapałki; szyby pękałyby nawet 20 km dalej. W chmurach widać jej pierścień.') },
+      { t: 25, title: $t('Kula się wznosi'), text: $t('Gorące powietrze wznosi się jak balon (ok. 100 m/s) i zasysa pył z ziemi – rośnie trzon. Rdzawobrązowy kolor nadają tlenki azotu powstałe w żarze.') },
+      { t: 120, bar: $t('Grzyb'), title: $t('Grzyb atomowy'), text: $t('Kula zamienia się w wirujący pierścień (torus) – kapelusz grzyba. Para wodna się skrapla, więc chmura bieleje.') },
+      { t: 600, bar: '10 min', title: $t('Chmura ustabilizowana'), text: $t('Po ok. 10 min szczyt sięga ok. 20 km (stratosfera), a kapelusz ma ok. 20 km szerokości. Wiatr powoli ją rozwiewa.') },
+      { t: 900, title: $t('Pożary'), text: $t('Pożary łączą się w jeden ogromny pożar. Dym widać z orbity, a w nocy – łunę. Na tym polega też groźba „zimy jądrowej”: sadza z wielu takich pożarów zasłoniłaby Słońce.') },
     ],
   },
   {
-    id: 'nuke50', name: 'Car-bomba 50 Mt', short: 'Car-bomba', place: 'nad zaśnieżoną, bezludną tajgą', W: 50000,
+    id: 'nuke50', name: $t('Car-bomba 50 Mt'), short: $t('Car-bomba'), place: $t('nad zaśnieżoną, bezludną tajgą'), W: 50000,
     site: { lat: 58.5, lon: 98 }, pass: { lat: 51.5, lon: 94.5, asc: true }, tPass: 240,
     region: { file: 'earth_region_siberia.jpg', lon0: 84, lon1: 114, lat0: 50, lat1: 66 },
     t0: -20, t1: 1500, tau: 60, speed: 1, night: false, clear: 160e3, sun: { day: [34, 165], night: [-30, 340] },
     expo: { day: 0.5, night: 3.4 }, look: 30e3,
-    views: { over: { d: 350e3, az: 245, h: H_ISS }, side: { d: 1300e3, az: 225, h: H_ISS }, low: { d: 330e3, az: 250, h: 12000, sub: 'z samolotu' }, sat: { d: 600e3, az: 220, h: 2500e3 } },
+    views: { over: { d: 350e3, az: 245, h: H_ISS }, side: { d: 1300e3, az: 225, h: H_ISS }, low: { d: 330e3, az: 250, h: 12000, sub: $t('z samolotu') }, sat: { d: 600e3, az: 220, h: 2500e3 } },
     events: [
-      { t: -20, title: 'Przed wybuchem', text: 'Car-bomba (30 X 1961, Nowa Ziemia) – największy wybuch w historii: ok. 50 Mt, ok. 3300 razy więcej niż w Hiroszimie. Tu dla porównania – nad tą samą tajgą, na wysokości 4 km.' },
-      { t: 0, bar: 'Błysk', title: 'Błysk', text: 'Błysk był widoczny z odległości 1000 km. Z orbity przez kilka sekund jest jaśniejszy od Słońca.' },
-      { t: 5, title: 'Kula ognista', text: 'Kula ognista ma ok. 9 km średnicy – prawie dotyka ziemi, choć wybuch nastąpił 4 km nad nią. Żar trwa około minuty; oparzenia trzeciego stopnia nawet 60–100 km dalej.' },
-      { t: 30, mark: true, title: 'Fala uderzeniowa', text: 'Fala uderzeniowa okrążyła Ziemię trzy razy. W promieniu ok. 25 km niszczyłaby wszystko; w 1961 r. szyby wypadały nawet w odległości 900 km.' },
-      { t: 150, bar: 'Grzyb', title: 'Grzyb', text: 'Chmura przebija stratosferę i wznosi się aż do ok. 64 km – siedem razy wyżej niż Mount Everest.' },
-      { t: 600, bar: '10 min', title: 'Kapelusz 95 km', text: 'Kapelusz ma ok. 95 km szerokości – zakryłby całe województwo. Część pyłu krąży w stratosferze miesiącami.' },
-      { t: 900, title: 'Pożary', text: 'Pożary obejmują tysiące kilometrów kwadratowych lasu. Dym i łuna są widoczne z orbity.' },
+      { t: -20, title: $t('Przed wybuchem'), text: $t('Car-bomba (30 X 1961, Nowa Ziemia) – największy wybuch w historii: ok. 50 Mt, ok. 3300 razy więcej niż w Hiroszimie. Tu dla porównania – nad tą samą tajgą, na wysokości 4 km.') },
+      { t: 0, bar: $t('Błysk'), title: $t('Błysk'), text: $t('Błysk był widoczny z odległości 1000 km. Z orbity przez kilka sekund jest jaśniejszy od Słońca.') },
+      { t: 5, title: $t('Kula ognista'), text: $t('Kula ognista ma ok. 9 km średnicy – prawie dotyka ziemi, choć wybuch nastąpił 4 km nad nią. Żar trwa około minuty; oparzenia trzeciego stopnia nawet 60–100 km dalej.') },
+      { t: 30, mark: true, title: $t('Fala uderzeniowa'), text: $t('Fala uderzeniowa okrążyła Ziemię trzy razy. W promieniu ok. 25 km niszczyłaby wszystko; w 1961 r. szyby wypadały nawet w odległości 900 km.') },
+      { t: 150, bar: $t('Grzyb'), title: $t('Grzyb'), text: $t('Chmura przebija stratosferę i wznosi się aż do ok. 64 km – siedem razy wyżej niż Mount Everest.') },
+      { t: 600, bar: '10 min', title: $t('Kapelusz 95 km'), text: $t('Kapelusz ma ok. 95 km szerokości – zakryłby całe województwo. Część pyłu krąży w stratosferze miesiącami.') },
+      { t: 900, title: $t('Pożary'), text: $t('Pożary obejmują tysiące kilometrów kwadratowych lasu. Dym i łuna są widoczne z orbity.') },
     ],
   },
   {
-    id: 'impact', name: 'Planetoida Chicxulub', short: 'Planetoida', place: 'Jukatan, 66 mln lat temu',
+    id: 'impact', name: $t('Planetoida Chicxulub'), short: $t('Planetoida'), place: $t('Jukatan, 66 mln lat temu'),
     site: { lat: 21.4, lon: -89.5 }, pass: { lat: 24.5, lon: -78.5, asc: false }, tPass: 50,
     region: { file: 'earth_region_atlantic.jpg', lon0: -98, lon1: -8, lat0: 5, lat1: 50 },
     t0: -45, t1: 7200, tau: 40, speed: 1, night: false, clear: 150e3, sun: { day: [48, 140], night: [-40, 300] },
     expo: { day: 0.5, night: 3.4 }, look: 60e3,
-    views: { over: { d: 1200e3, az: 120, h: H_ISS }, side: { d: 2600e3, az: 110, h: H_ISS }, low: { d: 800e3, az: 120, h: 11000, sub: 'z samolotu' }, sat: { d: 2500e3, az: 120, h: 9000e3 } },
+    views: { over: { d: 1200e3, az: 120, h: H_ISS }, side: { d: 2600e3, az: 110, h: H_ISS }, low: { d: 800e3, az: 120, h: 11000, sub: $t('z samolotu') }, sat: { d: 2500e3, az: 120, h: 9000e3 } },
     events: [
-      { t: -45, bar: 'Nadlot', title: 'Nadlatuje', text: 'Ok. 66 mln lat temu. Kamień o średnicy ok. 10 km (wyższy niż Mount Everest) leci z prędkością ok. 20 km/s – z orbity widać go na tle Ziemi. Nadlatuje od północnego wschodu pod kątem ok. 60°.' },
-      { t: -8, title: 'Wejście w atmosferę', text: 'Przez całą atmosferę przechodzi w ok. 6 s. Sprężone i rozgrzane przed nim powietrze świeci jaśniej niż Słońce; za nim zostaje kanał rozrzedzonego, rozżarzonego powietrza.' },
-      { t: 0, bar: 'Uderzenie', title: 'Uderzenie', text: 'Energia ok. 100 milionów megaton – miliardy razy więcej niż bomba z Hiroszimy. Kamień i część skorupy ziemskiej w ułamku sekundy parują i topią się.' },
-      { t: 6, title: 'Pióropusz par skalnych', text: 'Obłok rozżarzonej pary skalnej ucieka kanałem w atmosferze w kosmos i rozlewa się nad półkulą. Stacja w tym miejscu zostałaby pochłonięta po kilku minutach.' },
-      { t: 30, bar: 'Wyrzut', title: 'Kurtyna wyrzutu', text: 'Z rosnącego krateru tryska stożek skał pod kątem ok. 45°. Krater przejściowy ma ok. 100 km średnicy i 30 km głębokości; po kilku minutach zapada się i rozszerza do ok. 180 km, z pierścieniem gór w środku.' },
-      { t: 150, mark: true, title: 'Fala uderzeniowa', text: 'Fala uderzeniowa w powietrzu i trzęsienie ziemi o sile ok. 10–11 stopni. Wiatr o prędkości setek km/h przewraca lasy na tysiące kilometrów.' },
-      { t: 400, mark: true, title: 'Tsunami', text: 'Fala tsunami w Zatoce Meksykańskiej ma na początku ok. 1,5 km wysokości. W ciągu godzin obiega oceany świata.' },
-      { t: 900, bar: 'Żar nieba', title: 'Niebo w ogniu', text: 'Drobne kulki szkliwa (sferule) wyrzucone poza atmosferę spadają z powrotem na całym świecie. Rozgrzewają powietrze – niebo świeci na czerwono przez kilkadziesiąt minut i mogą wybuchać pożary.' },
-      { t: 3600, bar: '1 h', title: 'Godzinę później', text: 'Opad sferul obejmuje już prawie całą Ziemię. Sadza i pył zasłonią potem Słońce na wiele miesięcy („zima impaktowa”). Wyginie ok. 75% gatunków, w tym dinozaury (oprócz ptaków).' },
+      { t: -45, bar: $t('Nadlot'), title: $t('Nadlatuje'), text: $t('Ok. 66 mln lat temu. Kamień o średnicy ok. 10 km (wyższy niż Mount Everest) leci z prędkością ok. 20 km/s – z orbity widać go na tle Ziemi. Nadlatuje od północnego wschodu pod kątem ok. 60°.') },
+      { t: -8, title: $t('Wejście w atmosferę'), text: $t('Przez całą atmosferę przechodzi w ok. 6 s. Sprężone i rozgrzane przed nim powietrze świeci jaśniej niż Słońce; za nim zostaje kanał rozrzedzonego, rozżarzonego powietrza.') },
+      { t: 0, bar: $t('Uderzenie'), title: $t('Uderzenie'), text: $t('Energia ok. 100 milionów megaton – miliardy razy więcej niż bomba z Hiroszimy. Kamień i część skorupy ziemskiej w ułamku sekundy parują i topią się.') },
+      { t: 6, title: $t('Pióropusz par skalnych'), text: $t('Obłok rozżarzonej pary skalnej ucieka kanałem w atmosferze w kosmos i rozlewa się nad półkulą. Stacja w tym miejscu zostałaby pochłonięta po kilku minutach.') },
+      { t: 30, bar: $t('Wyrzut'), title: $t('Kurtyna wyrzutu'), text: $t('Z rosnącego krateru tryska stożek skał pod kątem ok. 45°. Krater przejściowy ma ok. 100 km średnicy i 30 km głębokości; po kilku minutach zapada się i rozszerza do ok. 180 km, z pierścieniem gór w środku.') },
+      { t: 150, mark: true, title: $t('Fala uderzeniowa'), text: $t('Fala uderzeniowa w powietrzu i trzęsienie ziemi o sile ok. 10–11 stopni. Wiatr o prędkości setek km/h przewraca lasy na tysiące kilometrów.') },
+      { t: 400, mark: true, title: 'Tsunami', text: $t('Fala tsunami w Zatoce Meksykańskiej ma na początku ok. 1,5 km wysokości. W ciągu godzin obiega oceany świata.') },
+      { t: 900, bar: $t('Żar nieba'), title: $t('Niebo w ogniu'), text: $t('Drobne kulki szkliwa (sferule) wyrzucone poza atmosferę spadają z powrotem na całym świecie. Rozgrzewają powietrze – niebo świeci na czerwono przez kilkadziesiąt minut i mogą wybuchać pożary.') },
+      { t: 3600, bar: '1 h', title: $t('Godzinę później'), text: $t('Opad sferul obejmuje już prawie całą Ziemię. Sadza i pył zasłonią potem Słońce na wiele miesięcy („zima impaktowa”). Wyginie ok. 75% gatunków, w tym dinozaury (oprócz ptaków).') },
     ],
   },
   {
-    id: 'moon', name: 'Księżyc spada na Ziemię', short: 'Księżyc', place: 'eksperyment myślowy, nad Afryką',
+    id: 'moon', name: $t('Księżyc spada na Ziemię'), short: $t('Księżyc'), place: $t('eksperyment myślowy, nad Afryką'),
     site: { lat: 12, lon: 20 }, pass: { lat: 32, lon: 27, asc: true }, tPass: -200, defView: 2,
     t0: -14400, t1: 14400, tau: 500, speed: 100, auto: [[-150, 10], [900, 100]], night: false, clear: 1, sun: { day: [38, 250], night: [-35, 80] },
     expo: { day: 0.5, night: 3.4 }, look: 0,
-    views: { over: { d: 4000e3, az: 200, h: 20000e3, sub: '20 tys. km' }, side: { d: 8500e3, az: 265, h: 30000e3, sub: '30 tys. km' }, low: { d: 3200e3, az: 200, h: 2, sub: 'z ziemi' }, sat: { d: 6000e3, az: 300, h: 75000e3, sub: '75 tys. km' } },
+    views: { over: { d: 4000e3, az: 200, h: 20000e3, sub: $t('20 tys. km') }, side: { d: 8500e3, az: 265, h: 30000e3, sub: $t('30 tys. km') }, low: { d: 3200e3, az: 200, h: 2, sub: $t('z ziemi') }, sat: { d: 6000e3, az: 300, h: 75000e3, sub: $t('75 tys. km') } },
     events: [
-      { t: -14400, bar: 'Spadek', title: 'Księżyc spada', text: 'Eksperyment myślowy: Księżyc nagle stracił prędkość na orbicie. Nic już nie „ucieka” w bok, więc spada prosto na Ziemię – cały upadek z 384 tys. km trwałby prawie 5 dni. Oglądamy ostatnie 4 godziny: Księżyc jest 71 tys. km od środka Ziemi i leci 3 km/s.' },
-      { t: -3600, bar: '−1 h', title: 'Coraz szybciej', text: 'Godzinę przed zderzeniem Księżyc jest 12 razy bliżej niż zwykle i ma na niebie 8° (16 razy więcej niż dziś). Leci już prawie 5 km/s i ciągle przyspiesza. Ziemia przez ten czas się obraca, więc Księżyc wolno przesuwa się nad nią.' },
-      { t: -1320, mark: true, title: 'Granica Roche’a', text: 'Ok. 18 tys. km od środka Ziemi różnica przyciągania bliższej i dalszej strony Księżyca przewyższa jego własną grawitację. Płynny księżyc zostałby rozerwany na pierścień; skalisty zaczyna pękać, ale na rozpad nie ma już czasu.' },
-      { t: -600, title: 'Przypływ i trzęsienia', text: 'Przypływ „w teorii” miałby już kilkanaście kilometrów – oceany nie nadążają, ale woda, skorupa i powietrze pod Księżycem wybrzuszają się, a trzęsienia ziemi wstrząsają całą planetą.' },
-      { t: -60, title: 'Minuta do zderzenia', text: 'Księżyc ma na niebie już prawie 100° – zasłania ogromną część nieba nad Afryką. Wpada w atmosferę z prędkością ok. 9,5 km/s – powietrze pod nim jest sprężane i rozgrzewa się do żaru.' },
-      { t: 0, bar: 'Zderzenie', title: 'Zderzenie', text: 'Uderzenie z prędkością 9,9 km/s. Energia ok. 3,6·10³⁰ J – 10 milionów razy więcej niż przy planetoidzie, która zabiła dinozaury, i tyle, ile Słońce wysyła w 2,5 godziny.' },
-      { t: 120, title: 'Księżyc się zapada', text: 'Księżyc wbija się w Ziemię jak kula w glinę i rozpłaszcza się. Skały obu ciał topią się i parują; spód Księżyca świeci jak lawa. Rozżarzone okruchy lecą na tysiące kilometrów.' },
-      { t: 600, mark: true, title: 'Ognista fala', text: 'Z miejsca zderzenia rozlewa się fala stopionej i odparowanej skały – kilka km/s, szybciej niż kula karabinowa. Przed nią spadają wyrzucone okruchy i rozgrzewają niebo do czerwoności.' },
-      { t: 3600, bar: '1 h', title: 'Godzinę później', text: 'Ognista fala pokryła już ok. 60% Ziemi. Oceany wrzą i parują, a atmosferę wypełnia para skalna o temperaturze ok. 1500–2000 °C.' },
-      { t: 10800, bar: '3 h', title: 'Ocean magmy', text: 'Cała powierzchnia to ocean magmy – życie znika całkowicie. Ziemia (cięższa o ok. 1%) będzie stygnąć tysiące lat. Podobne zderzenie z planetą Theią ok. 4,5 mld lat temu prawdopodobnie utworzyło… nasz Księżyc.' },
+      { t: -14400, bar: $t('Spadek'), title: $t('Księżyc spada'), text: $t('Eksperyment myślowy: Księżyc nagle stracił prędkość na orbicie. Nic już nie „ucieka” w bok, więc spada prosto na Ziemię – cały upadek z 384 tys. km trwałby prawie 5 dni. Oglądamy ostatnie 4 godziny: Księżyc jest 71 tys. km od środka Ziemi i leci 3 km/s.') },
+      { t: -3600, bar: '−1 h', title: $t('Coraz szybciej'), text: $t('Godzinę przed zderzeniem Księżyc jest 12 razy bliżej niż zwykle i ma na niebie 8° (16 razy więcej niż dziś). Leci już prawie 5 km/s i ciągle przyspiesza. Ziemia przez ten czas się obraca, więc Księżyc wolno przesuwa się nad nią.') },
+      { t: -1320, mark: true, title: $t('Granica Roche’a'), text: $t('Ok. 18 tys. km od środka Ziemi różnica przyciągania bliższej i dalszej strony Księżyca przewyższa jego własną grawitację. Płynny księżyc zostałby rozerwany na pierścień; skalisty zaczyna pękać, ale na rozpad nie ma już czasu.') },
+      { t: -600, title: $t('Przypływ i trzęsienia'), text: $t('Przypływ „w teorii” miałby już kilkanaście kilometrów – oceany nie nadążają, ale woda, skorupa i powietrze pod Księżycem wybrzuszają się, a trzęsienia ziemi wstrząsają całą planetą.') },
+      { t: -60, title: $t('Minuta do zderzenia'), text: $t('Księżyc ma na niebie już prawie 100° – zasłania ogromną część nieba nad Afryką. Wpada w atmosferę z prędkością ok. 9,5 km/s – powietrze pod nim jest sprężane i rozgrzewa się do żaru.') },
+      { t: 0, bar: $t('Zderzenie'), title: $t('Zderzenie'), text: $t('Uderzenie z prędkością 9,9 km/s. Energia ok. 3,6·10³⁰ J – 10 milionów razy więcej niż przy planetoidzie, która zabiła dinozaury, i tyle, ile Słońce wysyła w 2,5 godziny.') },
+      { t: 120, title: $t('Księżyc się zapada'), text: $t('Księżyc wbija się w Ziemię jak kula w glinę i rozpłaszcza się. Skały obu ciał topią się i parują; spód Księżyca świeci jak lawa. Rozżarzone okruchy lecą na tysiące kilometrów.') },
+      { t: 600, mark: true, title: $t('Ognista fala'), text: $t('Z miejsca zderzenia rozlewa się fala stopionej i odparowanej skały – kilka km/s, szybciej niż kula karabinowa. Przed nią spadają wyrzucone okruchy i rozgrzewają niebo do czerwoności.') },
+      { t: 3600, bar: '1 h', title: $t('Godzinę później'), text: $t('Ognista fala pokryła już ok. 60% Ziemi. Oceany wrzą i parują, a atmosferę wypełnia para skalna o temperaturze ok. 1500–2000 °C.') },
+      { t: 10800, bar: '3 h', title: $t('Ocean magmy'), text: $t('Cała powierzchnia to ocean magmy – życie znika całkowicie. Ziemia (cięższa o ok. 1%) będzie stygnąć tysiące lat. Podobne zderzenie z planetą Theią ok. 4,5 mld lat temu prawdopodobnie utworzyło… nasz Księżyc.') },
     ],
   },
 ];
@@ -1291,28 +1292,28 @@ void main() {
     const dist = curPose ? vlen(vsub(eyeE, F.E0)) : 0;
     const out = [];
     if (sc.id === 'aurora') {
-      const act = t < 420 ? 'spokojna' : t < 900 ? 'subburza' : t < 1300 ? 'pulsująca' : 'słabnie';
-      out.push(['Aktywność', act], ['Wysokość zorzy', '100–300 km'], ['Prędkość stacji', fmt(orbit.speed * 3.6, 0) + ' km/h']);
+      const act = t < 420 ? $t('spokojna') : t < 900 ? $t('subburza') : t < 1300 ? $t('pulsująca') : $t('słabnie');
+      out.push([$t('Aktywność'), act], [$t('Wysokość zorzy'), '100–300 km'], [$t('Prędkość stacji'), fmt(orbit.speed * 3.6, 0) + ' km/h']);
     } else if (sc.id === 'volcano') {
-      out.push(['Wysokość chmury', km(volcano.H(t))], ['Średnica parasola', km(2 * volcano.Ru(t))], ['Fala ciśnienia', km(volcano.lamb(t))], ['Pioruny', fmt(volcano.bolts(t) * 60, 0) + ' /min']);
+      out.push([$t('Wysokość chmury'), km(volcano.H(t))], [$t('Średnica parasola'), km(2 * volcano.Ru(t))], [$t('Fala ciśnienia'), km(volcano.lamb(t))], [$t('Pioruny'), fmt(volcano.bolts(t) * 60, 0) + ' /min']);
     } else if (sc.id === 'impact') {
-      out.push(['Krater', km(2 * impact.crater(t))], ['Pióropusz', km(impact.plume(t))], ['Fala w powietrzu', km(impact.shock(t))], ['Tsunami', t > 0 ? km(60e3 + 150 * t) : '—']);
+      out.push([$t('Krater'), km(2 * impact.crater(t))], [$t('Pióropusz'), km(impact.plume(t))], [$t('Fala w powietrzu'), km(impact.shock(t))], ['Tsunami', t > 0 ? km(60e3 + 150 * t) : '—']);
     } else if (sc.id === 'moon') {
       const MF = moonFall;
       if (t < 0) {
         const r = MF.r(t), dS = r - R_EARTH, tide = 1.5 * 0.0123 * Math.pow(R_EARTH / r, 3) * R_EARTH;
-        out.push(['Do zderzenia', km(r - MF.rc)], ['Prędkość', fmt(MF.v(r) / 1000, 2) + ' km/s'], ['Księżyc na niebie', fmt(2 * Math.asin(Math.min(1, MF.RM / dS)) / DEG, 1) + '°'],
-          ['Przypływ (teoria)', r < 15e6 ? 'ponad 8 km' : tide < 1000 ? fmt(tide, 0) + ' m' : km(tide, 1)]);
+        out.push([$t('Do zderzenia'), km(r - MF.rc)], [$t('Prędkość'), fmt(MF.v(r) / 1000, 2) + ' km/s'], [$t('Księżyc na niebie'), fmt(2 * Math.asin(Math.min(1, MF.RM / dS)) / DEG, 1) + '°'],
+          [$t('Przypływ (teoria)'), r < 15e6 ? $t('ponad 8 km') : tide < 1000 ? fmt(tide, 0) + ' m' : km(tide, 1)]);
       } else {
         const arc = MF.front(t);
-        out.push(['Ognista fala', km(arc, 0)], ['Pokryta Ziemia', fmt((1 - Math.cos(arc / R_EARTH)) / 2 * 100, 0) + '%'], ['Para skalna', fmt(Math.round(MF.tSheet(t) / 100) * 100, 0) + ' K'], ['Energia', '3,6·10³⁰ J']);
+        out.push([$t('Ognista fala'), km(arc, 0)], [$t('Pokryta Ziemia'), fmt((1 - Math.cos(arc / R_EARTH)) / 2 * 100, 0) + '%'], [$t('Para skalna'), fmt(Math.round(MF.tSheet(t) / 100) * 100, 0) + ' K'], [$t('Energia'), $t('3,6·10³⁰ J')]);
       }
     } else {
       const M = sc.M || (sc.M = nukeModel(sc.W, sc.W > 5000));
       const top = t <= 0 ? 0 : M.zc(t) + M.hc(t);
-      out.push(['Szczyt chmury', t <= 0 ? '—' : km(top)], ['Szerokość kapelusza', t <= 0 ? '—' : km(2 * M.rc(t))], ['Fala uderzeniowa', km(M.shock(t))], ['Temp. kuli', t <= 0 ? '—' : fmt(Math.round(M.temp(t) / 100) * 100, 0) + ' K']);
+      out.push([$t('Szczyt chmury'), t <= 0 ? '—' : km(top)], [$t('Szerokość kapelusza'), t <= 0 ? '—' : km(2 * M.rc(t))], [$t('Fala uderzeniowa'), km(M.shock(t))], [$t('Temp. kuli'), t <= 0 ? '—' : fmt(Math.round(M.temp(t) / 100) * 100, 0) + ' K']);
     }
-    out.push(['Odległość od Ciebie', km(dist, 0)]);
+    out.push([$t('Odległość od Ciebie'), km(dist, 0)]);
     return out;
   }
   function drawScreen() {
@@ -1371,19 +1372,19 @@ void main() {
   const F24 = 'bold 24px system-ui, sans-serif', F27 = 'bold 27px system-ui, sans-serif';
   const buttons = [
     { id: 'obBar', draw: drawBar, drag: f => seek(fromF(f)), x: 18, y: 332, w: 988, h: 100 },
-    { id: 'obPlay', label: () => (S.playing ? '❚❚ Pauza' : S.t >= SCEN[S.sc].t1 ? '⟲ Od nowa' : '▶ Start'), x: 18, y: 440, w: 156, h: 86, small: true, font: F27 },
-    { id: 'obRestart', label: '⟲ Początek', x: 180, y: 440, w: 150, h: 86, small: true, font: F24 },
+    { id: 'obPlay', label: () => (S.playing ? $t('❚❚ Pauza') : S.t >= SCEN[S.sc].t1 ? $t('⟲ Od nowa') : $t('▶ Start')), x: 18, y: 440, w: 156, h: 86, small: true, font: F27 },
+    { id: 'obRestart', label: $t('⟲ Początek'), x: 180, y: 440, w: 150, h: 86, small: true, font: F24 },
     ...SPEEDS.map((v, i) => ({ id: 'obSpd' + i, label: SPEED_LABELS[i], x: 336 + i * 74.5, y: 440, w: 70, h: 86, small: true, font: F24, active: () => S.speed === v })),
     ...SCEN.map((s, i) => ({ id: 'obSc' + i, label: s.short, x: 18 + i * 165, y: 534, w: 159, h: 86, small: true, font: F24, active: () => S.sc === i })),
     ...VIEWS.map((v, i) => ({ id: 'obView' + i, label: v, sub: () => viewSub(i), x: 18 + i * 122, y: 628, w: 116, h: 86, small: true, font: F24, subFont: '17px system-ui, sans-serif', active: () => S.view === i })),
-    { id: 'obNight', label: () => (S.night ? 'Noc' : 'Dzień'), sub: 'pora', x: 634, y: 628, w: 118, h: 86, small: true, font: F27, subFont: '18px system-ui, sans-serif' },
-    { id: 'obInfo', label: 'Opis', sub: () => (S.info ? 'widoczny' : 'ukryty'), x: 758, y: 628, w: 118, h: 86, small: true, font: F27, subFont: '18px system-ui, sans-serif', active: () => S.info },
-    { id: 'obPress', label: 'Ciśnienie', sub: () => (S.press ? 'pokazane' : 'ukryte'), x: 882, y: 628, w: 124, h: 86, small: true, font: F24, subFont: '18px system-ui, sans-serif', active: () => S.press },
+    { id: 'obNight', label: () => (S.night ? $t('Noc') : $t('Dzień')), sub: $t('pora'), x: 634, y: 628, w: 118, h: 86, small: true, font: F27, subFont: '18px system-ui, sans-serif' },
+    { id: 'obInfo', label: $t('Opis'), sub: () => (S.info ? $t('widoczny') : $t('ukryty')), x: 758, y: 628, w: 118, h: 86, small: true, font: F27, subFont: '18px system-ui, sans-serif', active: () => S.info },
+    { id: 'obPress', label: $t('Ciśnienie'), sub: () => (S.press ? $t('pokazane') : $t('ukryte')), x: 882, y: 628, w: 124, h: 86, small: true, font: F24, subFont: '18px system-ui, sans-serif', active: () => S.press },
   ];
   function viewSub(i) {
-    if (i === 0) return 'przelot ISS';
+    if (i === 0) return $t('przelot ISS');
     const v = SCEN[S.sc].views[VIEW_KEYS[i]];
-    return v.sub || (v.h > 1e6 ? 'wys. ' + fmt(v.h / 1000, 0) + ' km' : 'orbita');
+    return v.sub || (v.h > 1e6 ? $t('wys. ') + fmt(v.h / 1000, 0) + ' km' : $t('orbita'));
   }
   function onButton(id) {
     const sc = SCEN[S.sc];
@@ -1411,11 +1412,11 @@ void main() {
 
   return {
     group, buttons, menuH: 726,
-    hint: 'A: pauza · B: widok · prawa gałka ◀ ▶ przewiń, ▲▼ tempo',
+    hint: $t('A: pauza · B: widok · prawa gałka ◀ ▶ przewiń, ▲▼ tempo'),
     layout, update, onButton,
     focus() { orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.25).add(new THREE.Vector3(0, -0.25 * Math.tan(COMFORT), 0)); },
     status() {
-      return `${SCEN[S.sc].short}  ·  ${fmtT(S.t)}  ·  ${VIEWS[S.view]}  ·  ${SPEED_LABELS[SPEEDS.indexOf(S.speed)]}${S.playing ? '' : '  ·  pauza'}`;
+      return `${SCEN[S.sc].short}  ·  ${fmtT(S.t)}  ·  ${VIEWS[S.view]}  ·  ${SPEED_LABELS[SPEEDS.indexOf(S.speed)]}${S.playing ? '' : $t('  ·  pauza')}`;
     },
     onControllerButton(hand, index, btn) {
       if (hand !== 'right') return;

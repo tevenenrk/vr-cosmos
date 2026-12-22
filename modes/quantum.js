@@ -6,6 +6,7 @@
 //  5. Spin: magnesy Sterna–Gerlacha            – P(+) = (1 + s·n)/2
 //  6. Splątanie: test Bella (CHSH)             – stan singletowy, E(a, b) = −cos(a − b); porównanie z „ukrytymi zmiennymi”
 // Plik ładowany dopiero po wybraniu trybu i w całości usuwany po wyjściu z niego.
+import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
 import { createWave, waveSupported, latticeTransmission } from './quantum-wave.js';
 
@@ -14,7 +15,7 @@ const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
 const SPEED_LABELS = ['×¼', '×½', '×1', '×2', '×4', '×8'];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const fmt = (v, d = 0) => v.toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v, d = 0) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
 const gauss = () => { let u = 0, v = 0; while (u === 0) u = Math.random(); v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
 // rozkład dyskretny → losowanie przez dystrybuantę
 function makeSampler(p) {
@@ -159,7 +160,7 @@ void main() {
 }`,
   }));
   waveRoot.add(surface);
-  const noGpu = label('Ta przeglądarka nie liczy fali na karcie graficznej', 0.03, '#ffb0a0');
+  const noGpu = label($t('Ta przeglądarka nie liczy fali na karcie graficznej'), 0.03, '#ffb0a0');
   noGpu.position.set(0, 0.15, 0); noGpu.visible = false; stage.add(noGpu);
   function ensureWave() {
     if (!gpuOk) return false;
@@ -179,7 +180,7 @@ void main() {
   // ================================================================ 1. paczka falowa
   const K1 = 0.8;
   const packet = {
-    name: 'Paczka falowa', short: 'Paczka', wave: true, gain: 2.2,
+    name: $t('Paczka falowa'), short: $t('Paczka'), wave: true, gain: 2.2,
     root: new THREE.Group(), sigma: 8, x0: 40, y0: 100, s0: 8, wait: 0, measured: null,
     build() {
       waveRoot.add(this.root);
@@ -187,7 +188,7 @@ void main() {
       this.barL = box(0.004, 0.17, 0.25, barM, 0, 0.085, 0); this.barR = this.barL.clone();
       this.root.add(this.barL, this.barR);
       this.lab = label('Δx', 0.03, '#ffd060'); this.root.add(this.lab);
-      this.src = label('start paczki', 0.025); this.src.position.copy(cellPos(40, 100, 0.09)); this.root.add(this.src);
+      this.src = label($t('start paczki'), 0.025); this.src.position.copy(cellPos(40, 100, 0.09)); this.root.add(this.src);
     },
     enter() { wave.setPotential(() => 0); this.launch(); },
     launch(x = 40, y = 100, s = this.sigma) {
@@ -215,38 +216,38 @@ void main() {
       this.launch(x, y, 2.5);
     },
     opts: [
-      { label: 'Pomiar ⦿', sub: 'położenia', on() { packet.measure(); } },
-      { label: () => (S.color ? 'Barwa: gęstość' : 'Barwa: faza'), sub: 'kolor fali', on() { S.color = 1 - S.color; } },
-      { label: 'Nowa paczka', sub: 'od startu', on() { packet.launch(); } },
+      { label: $t('Pomiar ⦿'), sub: $t('położenia'), on() { packet.measure(); } },
+      { label: () => (S.color ? $t('Barwa: gęstość') : $t('Barwa: faza')), sub: $t('kolor fali'), on() { S.color = 1 - S.color; } },
+      { label: $t('Nowa paczka'), sub: $t('od startu'), on() { packet.launch(); } },
     ],
-    slider: { label: 'Szerokość paczki Δx₀', get: () => (packet.sigma - 3) / 17, set(f) { const v = Math.round(3 + 17 * f); if (v !== packet.sigma) { packet.sigma = v; packet.launch(); } }, val: () => fmt(packet.sigma, 0) + ' kratek' },
+    slider: { label: $t('Szerokość paczki Δx₀'), get: () => (packet.sigma - 3) / 17, set(f) { const v = Math.round(3 + 17 * f); if (v !== packet.sigma) { packet.sigma = v; packet.launch(); } }, val: () => fmt(packet.sigma, 0) + $t(' kratek') },
     info(g, W, H) {
       const t = wave ? wave.t : 0, sx = this.sx(t), dp = 1 / (2 * this.s0);
-      title(g, 'Paczka falowa i nieoznaczoność');
-      text(g, 'Cząstka to fala: wysokość = prawdopodobieństwo znalezienia jej w danym miejscu (|ψ|²), kolor = faza fali. Wąska paczka ma szeroki rozkład pędów, więc szybko się rozpływa. Szeroka ma pęd dokładnie określony i rozpływa się powoli.', 120, 4);
-      kv(g, [['Δx teraz', fmt(sx, 1)], ['Δp', fmt(dp, 3)], ['Δx·Δp', fmt(sx * dp, 2) + ' ħ'], ['minimum', '0,50 ħ']], 300);
+      title(g, $t('Paczka falowa i nieoznaczoność'));
+      text(g, $t('Cząstka to fala: wysokość = prawdopodobieństwo znalezienia jej w danym miejscu (|ψ|²), kolor = faza fali. Wąska paczka ma szeroki rozkład pędów, więc szybko się rozpływa. Szeroka ma pęd dokładnie określony i rozpływa się powoli.'), 120, 4);
+      kv(g, [[$t('Δx teraz'), fmt(sx, 1)], ['Δp', fmt(dp, 3)], ['Δx·Δp', fmt(sx * dp, 2) + ' ħ'], ['minimum', $t('0,50 ħ')]], 300);
       // wykresy: |ψ(x)|² i |φ(p)|²
-      plot(g, 40, 400, 450, 200, 'położenie x', x => Math.exp(-(((x - 0.5) * 160) ** 2) / (2 * sx * sx)), '#7fd0ff');
-      plot(g, 530, 400, 450, 200, 'pęd p', p => Math.exp(-(((p - 0.5) * 0.6) ** 2) / (2 * dp * dp)), '#ffb060');
-      if (this.measured) text(g, `Ostatni pomiar: paczka miała szerokość ${fmt(this.measured.before, 0)} kratek – po pomiarze ma 2,5 i od razu szybko się rozpływa.`, 620, 1, '#ffe8a0');
+      plot(g, 40, 550, 450, 160, $t('położenie x'), x => Math.exp(-(((x - 0.5) * 160) ** 2) / (2 * sx * sx)), '#7fd0ff');
+      plot(g, 530, 550, 450, 160, $t('pęd p'), p => Math.exp(-(((p - 0.5) * 0.6) ** 2) / (2 * dp * dp)), '#ffb060');
+      if (this.measured) text(g, $t`Ostatni pomiar: paczka miała szerokość ${fmt(this.measured.before, 0)} kratek – po pomiarze ma 2,5 i od razu szybko się rozpływa.`, 625, 1, '#ffe8a0');
     },
   };
 
   // ================================================================ 2. tunelowanie
   const K2 = 0.75, E2 = 1 - Math.cos(K2), BI0 = 170, BI1 = 173, SX2 = 12;
   const tunnel = {
-    name: 'Tunelowanie', short: 'Tunel', wave: true, gain: 2.5,
+    name: $t('Tunelowanie'), short: $t('Tunel'), wave: true, gain: 2.5,
     root: new THREE.Group(), ratio: 1.1, T: 0, n: 0, nT: 0, phase: 0, decided: false,
     build() {
       waveRoot.add(this.root);
       this.barM = new THREE.MeshLambertMaterial({ color: 0xd06cff, transparent: true, opacity: 0.55, emissive: 0x401060 });
       this.bar = box(cellX(BI1) - cellX(BI0) + WAVE_L / NX, 1, WAVE_W, this.barM, (cellX(BI0) + cellX(BI1)) / 2, 0, 0);
       this.root.add(this.bar);
-      this.labB = label('bariera', 0.03, '#e8b0ff'); this.root.add(this.labB);
+      this.labB = label($t('bariera'), 0.03, '#e8b0ff'); this.root.add(this.labB);
       const dM = new THREE.MeshLambertMaterial({ color: 0x334, emissive: 0x112244 });
       this.detL = box(0.02, 0.08, WAVE_W * 0.9, dM, cellX(14), 0.04, 0); this.detR = box(0.02, 0.08, WAVE_W * 0.9, dM, cellX(NX - 15), 0.04, 0);
       this.root.add(this.detL, this.detR);
-      const lL = label('odbita', 0.025); lL.position.set(cellX(14), 0.13, 0); const lR = label('przeszła', 0.025); lR.position.set(cellX(NX - 15), 0.13, 0);
+      const lL = label($t('odbita'), 0.025); lL.position.set(cellX(14), 0.13, 0); const lR = label($t('przeszła'), 0.025); lR.position.set(cellX(NX - 15), 0.13, 0);
       this.root.add(lL, lR);
     },
     setRatio(r) {
@@ -280,18 +281,18 @@ void main() {
     },
     many(n) { for (let i = 0; i < n; i++) { this.n++; if (Math.random() < this.T) this.nT++; } },
     opts: [
-      { label: '×100 naraz', sub: 'cząstek', on() { tunnel.many(100); } },
-      { label: () => (S.color ? 'Barwa: gęstość' : 'Barwa: faza'), sub: 'kolor fali', on() { S.color = 1 - S.color; } },
-      { label: 'Wyzeruj', sub: 'liczniki', on() { tunnel.n = tunnel.nT = 0; } },
+      { label: $t('×100 naraz'), sub: $t('cząstek'), on() { tunnel.many(100); } },
+      { label: () => (S.color ? $t('Barwa: gęstość') : $t('Barwa: faza')), sub: $t('kolor fali'), on() { S.color = 1 - S.color; } },
+      { label: $t('Wyzeruj'), sub: $t('liczniki'), on() { tunnel.n = tunnel.nT = 0; } },
     ],
-    slider: { label: 'Wysokość bariery V₀ / E', get: () => (tunnel.ratio - 0.5) / 1.5, set(f) { const v = Math.round((0.5 + 1.5 * f) * 50) / 50; if (v !== tunnel.ratio) { tunnel.setRatio(v); tunnel.n = tunnel.nT = 0; } }, val: () => fmt(tunnel.ratio, 2) },
+    slider: { label: $t('Wysokość bariery V₀ / E'), get: () => (tunnel.ratio - 0.5) / 1.5, set(f) { const v = Math.round((0.5 + 1.5 * f) * 50) / 50; if (v !== tunnel.ratio) { tunnel.setRatio(v); tunnel.n = tunnel.nT = 0; } }, val: () => fmt(tunnel.ratio, 2) },
     info(g, W, H) {
-      title(g, 'Tunelowanie');
-      text(g, 'Paczka uderza w barierę wyższą niż jej energia. Klasyczna kulka zawsze by się odbiła – fala częściowo przenika przez barierę. Przy pomiarze cząstka jest w całości po jednej stronie: znika druga część fali, a ta, która została, rośnie (prawdopodobieństwo sumuje się do 1).', 120, 5);
-      kv(g, [['V₀ / E', fmt(this.ratio, 2)], ['P(przejścia)', fmt(this.T * 100, 1) + '%'], ['cząstek', fmt(this.n, 0)], ['przeszło', this.n ? fmt(this.nT / this.n * 100, 1) + '%' : '–']], 330);
+      title(g, $t('Tunelowanie'));
+      text(g, $t('Paczka uderza w barierę wyższą niż jej energia. Klasyczna kulka zawsze by się odbiła – fala częściowo przenika przez barierę. Przy pomiarze cząstka jest w całości po jednej stronie: znika druga część fali, a ta, która została, rośnie (prawdopodobieństwo sumuje się do 1).'), 120, 5);
+      kv(g, [['V₀ / E', fmt(this.ratio, 2)], [$t('P(przejścia)'), fmt(this.T * 100, 1) + '%'], [$t('cząstek'), fmt(this.n, 0)], [$t('przeszło'), this.n ? fmt(this.nT / this.n * 100, 1) + '%' : '–']], 330);
       // wykres P(przejścia) od V0/E
       const x0 = 60, y0 = 610, w = 900, h = 190;
-      axes(g, x0, y0, w, h, 'V₀ / E: 0,5 … 2', 'P(przejścia)');
+      axes(g, x0, y0, w, h, $t('V₀ / E: 0,5 … 2'), $t('P(przejścia)'));
       g.strokeStyle = '#d06cff'; g.lineWidth = 4; g.beginPath();
       for (let q = 0; q <= 60; q++) { const r = 0.5 + 1.5 * q / 60; g.lineTo(x0 + w * q / 60, y0 - h * curveT(r)); }
       g.stroke();
@@ -310,7 +311,7 @@ void main() {
   // ================================================================ 3. dwie szczeliny
   const K3 = 1.1, WI0 = 110, WI1 = 113, SCR = 300, SW = 7, SX3 = 10, SY3 = 60;
   const slits = {
-    name: 'Dwie szczeliny', short: 'Szczeliny', wave: true, gain: 1.2, split: (WI1 + 3) / NX, boost: 16,
+    name: $t('Dwie szczeliny'), short: $t('Szczeliny'), wave: true, gain: 1.2, split: (WI1 + 3) / NX, boost: 16,
     root: new THREE.Group(), d: 28, detector: false, one: false, n: 0, hist: new Float32Array(NY), sampler: null, P: null, which: -1, series: true, hit: false,
     build() {
       waveRoot.add(this.root);
@@ -324,8 +325,8 @@ void main() {
       this.dotQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
       this.lamps = [0, 1].map(() => { const sp = new THREE.Sprite(glowMat(0xffe070, 0.0)); sp.scale.setScalar(0.06); this.root.add(sp); return sp; });
       this.lampBoxes = [0, 1].map(() => { const m = box(0.02, 0.02, 0.02, new THREE.MeshLambertMaterial({ color: 0xffe070, emissive: 0x806020 }), 0, 0.09, 0); this.root.add(m); return m; });
-      const l1 = label('ekran', 0.028); l1.position.set(sx, 0.21, -0.3); this.root.add(l1);
-      this.labD = label('detektory', 0.024, '#ffe070'); this.labD.position.set(cellX(WI0), 0.16, 0.35); this.root.add(this.labD);
+      const l1 = label($t('ekran'), 0.028); l1.position.set(sx, 0.21, -0.3); this.root.add(l1);
+      this.labD = label($t('detektory'), 0.024, '#ffe070'); this.labD.position.set(cellX(WI0), 0.16, 0.35); this.root.add(this.labD);
     },
     slitsOpen() { return this.one ? [0] : [0, 1]; },
     slitY(s) { return 100 + (s === 0 ? 1 : -1) * this.d / 2; },
@@ -407,21 +408,21 @@ void main() {
       for (let i = 0; i < n; i++) this.hitScreen(this.sampler());
     },
     opts: [
-      { label: () => (slits.detector ? 'Detektor: wł.' : 'Detektor: wył.'), sub: 'którą szczeliną?', active: () => slits.detector, on() { slits.detector = !slits.detector; slits.recompute(); slits.launch(); } },
-      { label: () => (slits.one ? 'Szczelina: 1' : 'Szczeliny: 2'), sub: 'otwarte', on() { slits.one = !slits.one; slits.recompute(); slits.launch(); } },
-      { label: '×100 naraz', sub: 'cząstek', on() { slits.many(100); } },
-      { label: () => (S.color ? 'Barwa: gęstość' : 'Barwa: faza'), sub: 'kolor fali', on() { S.color = 1 - S.color; } },
+      { label: () => (slits.detector ? $t('Detektor: wł.') : $t('Detektor: wył.')), sub: $t('którą szczeliną?'), active: () => slits.detector, on() { slits.detector = !slits.detector; slits.recompute(); slits.launch(); } },
+      { label: () => (slits.one ? $t('Szczelina: 1') : $t('Szczeliny: 2')), sub: $t('otwarte'), on() { slits.one = !slits.one; slits.recompute(); slits.launch(); } },
+      { label: $t('×100 naraz'), sub: $t('cząstek'), on() { slits.many(100); } },
+      { label: () => (S.color ? $t('Barwa: gęstość') : $t('Barwa: faza')), sub: $t('kolor fali'), on() { S.color = 1 - S.color; } },
     ],
-    slider: { label: 'Odstęp szczelin d', get: () => (slits.d - 16) / 28, set(f) { const v = 2 * Math.round((16 + 28 * f) / 2); if (v !== slits.d) { slits.d = v; slits.recompute(); slits.launch(); } }, val: () => fmt(slits.d, 0) + ' kratek' },
+    slider: { label: $t('Odstęp szczelin d'), get: () => (slits.d - 16) / 28, set(f) { const v = 2 * Math.round((16 + 28 * f) / 2); if (v !== slits.d) { slits.d = v; slits.recompute(); slits.launch(); } }, val: () => fmt(slits.d, 0) + $t(' kratek') },
     info(g, W, H) {
-      title(g, 'Dwie szczeliny – po jednej cząstce');
+      title(g, $t('Dwie szczeliny – po jednej cząstce'));
       text(g, this.detector
-        ? 'Detektory sprawdzają, którą szczeliną przeszła cząstka. Fala „wybiera” wtedy jedną szczelinę i prążki znikają – na ekranie są tylko dwa zwykłe pasy.'
-        : 'Cząstki lecą pojedynczo, a każda trafia w jeden punkt ekranu. Fala przechodzi jednak przez obie szczeliny naraz i sama ze sobą interferuje – kropki układają się w prążki.', 120, 4);
-      kv(g, [['cząstek', fmt(this.n, 0)], ['odstęp d', fmt(this.d, 0)], ['długość fali', fmt(2 * Math.PI / K3, 1)], ['prążki co', fmt(2 * Math.PI / K3 * (SCR - WI1) / this.d, 0)]], 290);
+        ? $t('Detektory sprawdzają, którą szczeliną przeszła cząstka. Fala „wybiera” wtedy jedną szczelinę i prążki znikają – na ekranie są tylko dwa zwykłe pasy.')
+        : $t('Cząstki lecą pojedynczo, a każda trafia w jeden punkt ekranu. Fala przechodzi jednak przez obie szczeliny naraz i sama ze sobą interferuje – kropki układają się w prążki.'), 120, 4);
+      kv(g, [[$t('cząstek'), fmt(this.n, 0)], [$t('odstęp d'), fmt(this.d, 0)], [$t('długość fali'), fmt(2 * Math.PI / K3, 1)], [$t('prążki co'), fmt(2 * Math.PI / K3 * (SCR - WI1) / this.d, 0)]], 290);
       // histogram trafień i przewidywanie
       const x0 = 50, y0 = 615, w = 920, h = 220;
-      axes(g, x0, y0, w, h, 'miejsce na ekranie', 'trafienia');
+      axes(g, x0, y0, w, h, $t('miejsce na ekranie'), $t('trafienia'));
       let mx = 1; for (let j = 0; j < NY; j += 4) { let s = 0; for (let q = 0; q < 4; q++) s += this.hist[j + q]; mx = Math.max(mx, s); }
       let pm = 0; for (let j = 0; j < NY; j++) pm = Math.max(pm, this.P[j]);
       let psum = 0; for (let j = 0; j < NY; j++) psum += this.P[j];
@@ -432,7 +433,7 @@ void main() {
       g.stroke();
       if (this.P1) { let m1 = 0; for (let j = 0; j < NY; j++) m1 = Math.max(m1, this.P1[j]); g.strokeStyle = 'rgba(255,180,90,0.8)'; g.setLineDash([10, 8]); g.beginPath(); for (let j = 0; j < NY; j++) g.lineTo(x0 + w * (1 - j / NY), y0 - h * 0.5 * this.P1[j] / m1 / 1.05); g.stroke(); g.setLineDash([]); }
       g.font = '24px system-ui, sans-serif'; g.fillStyle = '#c8d4f0'; g.textAlign = 'left';
-      g.fillText(this.P1 ? 'biała: przewidywanie fali · przerywana: bez interferencji' : 'biała linia: przewidywanie', x0, y0 - h - 10);
+      g.fillText(this.P1 ? $t('biała: przewidywanie fali · przerywana: bez interferencji') : $t('biała linia: przewidywanie'), x0, y0 - h - 10);
     },
   };
 
@@ -441,23 +442,23 @@ void main() {
   const P4 = { S: [-0.72, 0.28], BS1: [-0.36, 0.28], M1: [0.36, 0.28], M2: [-0.36, -0.32], BS2: [0.36, -0.32], D1: [0.72, -0.32], D2: [0.36, -0.68] };
   const v4 = (p, y = HB) => new THREE.Vector3(p[0], y, p[1]);
   const mz = {
-    name: 'Interferometr', short: 'Interfer.', root: new THREE.Group(), phi: 0, block: false, which: false, ph: [], emitT: 0, n1: 0, n2: 0, nA: 0,
+    name: $t('Interferometr'), short: 'Interfer.', root: new THREE.Group(), phi: 0, block: false, which: false, ph: [], emitT: 0, n1: 0, n2: 0, nA: 0,
     build() {
       stage.add(this.root);
       const R = this.root;
       const glass = new THREE.MeshLambertMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.35, emissive: 0x103040 });
       const mirror = new THREE.MeshLambertMaterial({ color: 0xdde6f0, emissive: 0x202830 });
       R.add(box(0.1, 0.07, 0.07, darkM, P4.S[0], 0.035, P4.S[1]));
-      const lsr = label('źródło fotonów', 0.024); lsr.position.copy(v4(P4.S, 0.15)); R.add(lsr);
+      const lsr = label($t('źródło fotonów'), 0.024); lsr.position.copy(v4(P4.S, 0.15)); R.add(lsr);
       for (const k of ['BS1', 'BS2']) {
         const c = box(0.06, 0.06, 0.06, glass, P4[k][0], HB, P4[k][1]); R.add(c);
         const d = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.06), new THREE.MeshBasicMaterial({ color: 0xbfefff, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
         d.position.copy(v4(P4[k])); d.rotation.y = Math.PI / 4; R.add(d);
-        const l = label(k === 'BS1' ? 'dzielnik 1' : 'dzielnik 2', 0.022); l.position.copy(v4(P4[k], 0.15)); R.add(l);
+        const l = label(k === 'BS1' ? $t('dzielnik 1') : $t('dzielnik 2'), 0.022); l.position.copy(v4(P4[k], 0.15)); R.add(l);
       }
       for (const k of ['M1', 'M2']) {
         const m = box(0.075, 0.07, 0.01, mirror, P4[k][0], HB, P4[k][1]); m.rotation.y = Math.PI / 4; R.add(m);
-        const l = label('lustro', 0.02); l.position.copy(v4(P4[k], 0.14)); R.add(l);
+        const l = label($t('lustro'), 0.02); l.position.copy(v4(P4[k], 0.14)); R.add(l);
       }
       this.det = {};
       for (const k of ['D1', 'D2']) {
@@ -472,7 +473,7 @@ void main() {
       R.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x2f8f50, transparent: true, opacity: 0.6 })));
       // płytka fazowa (dolne ramię), zasłona (górne ramię), znacznik drogi
       this.plate = box(0.012, 0.07, 0.07, glass, 0, HB, P4.M2[1]); R.add(this.plate);
-      const lp = label('płytka fazowa', 0.02); lp.position.set(0, 0.16, P4.M2[1]); R.add(lp);
+      const lp = label($t('płytka fazowa'), 0.02); lp.position.set(0, 0.16, P4.M2[1]); R.add(lp);
       this.blocker = box(0.02, 0.09, 0.07, darkM, 0.05, 0.045, P4.BS1[1]); R.add(this.blocker);
       this.ring = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.006, 8, 24), new THREE.MeshLambertMaterial({ color: 0xffe070, emissive: 0x604010 }));
       this.ring.position.set(-0.15, HB, P4.BS1[1]); this.ring.rotation.y = Math.PI / 2; R.add(this.ring);
@@ -539,21 +540,21 @@ void main() {
       }
     },
     opts: [
-      { label: () => (mz.block ? 'Zasłona: wł.' : 'Zasłona: wył.'), sub: 'górne ramię', active: () => mz.block, on() { mz.block = !mz.block; if (mz.block) mz.which = false; mz.n1 = mz.n2 = mz.nA = 0; } },
-      { label: () => (mz.which ? 'Znacznik: wł.' : 'Znacznik: wył.'), sub: 'którą drogą?', active: () => mz.which, on() { mz.which = !mz.which; if (mz.which) mz.block = false; mz.n1 = mz.n2 = mz.nA = 0; } },
-      { label: '×100 naraz', sub: 'fotonów', on() { mz.many(100); } },
-      { label: 'Wyzeruj', sub: 'liczniki', on() { mz.n1 = mz.n2 = mz.nA = 0; } },
+      { label: () => (mz.block ? $t('Zasłona: wł.') : $t('Zasłona: wył.')), sub: $t('górne ramię'), active: () => mz.block, on() { mz.block = !mz.block; if (mz.block) mz.which = false; mz.n1 = mz.n2 = mz.nA = 0; } },
+      { label: () => (mz.which ? $t('Znacznik: wł.') : $t('Znacznik: wył.')), sub: $t('którą drogą?'), active: () => mz.which, on() { mz.which = !mz.which; if (mz.which) mz.block = false; mz.n1 = mz.n2 = mz.nA = 0; } },
+      { label: $t('×100 naraz'), sub: $t('fotonów'), on() { mz.many(100); } },
+      { label: $t('Wyzeruj'), sub: $t('liczniki'), on() { mz.n1 = mz.n2 = mz.nA = 0; } },
     ],
-    slider: { label: 'Przesunięcie fazy φ', get: () => mz.phi / (2 * Math.PI), set(f) { const v = Math.round(f * 72) * 5 * DEG; if (v !== mz.phi) { mz.phi = v; mz.n1 = mz.n2 = mz.nA = 0; } }, val: () => fmt(mz.phi / DEG, 0) + '°' },
+    slider: { label: $t('Przesunięcie fazy φ'), get: () => mz.phi / (2 * Math.PI), set(f) { const v = Math.round(f * 72) * 5 * DEG; if (v !== mz.phi) { mz.phi = v; mz.n1 = mz.n2 = mz.nA = 0; } }, val: () => fmt(mz.phi / DEG, 0) + '°' },
     info(g) {
-      title(g, 'Interferometr – foton idzie dwiema drogami');
-      text(g, this.block ? 'Zasłona pochłania połowę fotonów. Te, które przeszły, szły na pewno dolną drogą – nie ma z czym interferować, więc D1 i D2 dostają po połowie.'
-        : this.which ? 'Znacznik nie zatrzymuje fotonu, ale zapisuje, którą drogą szedł. Już samo to niszczy interferencję: D1 i D2 po 50%, niezależnie od fazy.'
-          : 'Na pierwszym dzielniku foton nie wybiera drogi – jego amplituda biegnie oboma ramionami. Na drugim dzielniku obie części się nakładają: przy φ = 0 każdy foton trafia do D1. Płytka fazowa przesuwa prążek.', 120, 5);
+      title(g, $t('Interferometr – foton idzie dwiema drogami'));
+      text(g, this.block ? $t('Zasłona pochłania połowę fotonów. Te, które przeszły, szły na pewno dolną drogą – nie ma z czym interferować, więc D1 i D2 dostają po połowie.')
+        : this.which ? $t('Znacznik nie zatrzymuje fotonu, ale zapisuje, którą drogą szedł. Już samo to niszczy interferencję: D1 i D2 po 50%, niezależnie od fazy.')
+          : $t('Na pierwszym dzielniku foton nie wybiera drogi – jego amplituda biegnie oboma ramionami. Na drugim dzielniku obie części się nakładają: przy φ = 0 każdy foton trafia do D1. Płytka fazowa przesuwa prążek.'), 120, 5);
       const n = this.n1 + this.n2 + this.nA, [p1] = this.block || this.which ? [0.5] : this.probs();
-      kv(g, [['D1', fmt(this.n1, 0)], ['D2', fmt(this.n2, 0)], ['pochłonięte', fmt(this.nA, 0)], ['teoria D1', fmt(p1 * 100 * (this.block ? 0.5 : 1), 0) + '%']], 330);
+      kv(g, [['D1', fmt(this.n1, 0)], ['D2', fmt(this.n2, 0)], [$t('pochłonięte'), fmt(this.nA, 0)], [$t('teoria D1'), fmt(p1 * 100 * (this.block ? 0.5 : 1), 0) + '%']], 330);
       const x0 = 60, y0 = 610, w = 900, h = 190;
-      axes(g, x0, y0, w, h, 'faza φ: 0° … 360°', 'P(D1)');
+      axes(g, x0, y0, w, h, $t('faza φ: 0° … 360°'), 'P(D1)');
       g.strokeStyle = '#7dff9a'; g.lineWidth = 4; g.beginPath();
       for (let q = 0; q <= 90; q++) { const f = q / 90, p = this.block ? 0.25 : this.which ? 0.5 : Math.cos(f * Math.PI) ** 2; g.lineTo(x0 + w * f, y0 - h * p); }
       g.stroke();
@@ -621,10 +622,10 @@ void main() {
       const R = this.root;
       R.add(box(0.1, 0.09, 0.09, new THREE.MeshLambertMaterial({ color: 0x5a3a2a, emissive: 0x200800 }), -0.8, 0, 0));
       const hole = new THREE.Sprite(glowMat(0xff9040, 0.8)); hole.position.set(-0.745, 0, 0); hole.scale.setScalar(0.04); R.add(hole);
-      const lo = label('piec: atomy srebra', 0.022); lo.position.set(-0.8, 0.1, 0); R.add(lo);
+      const lo = label($t('piec: atomy srebra'), 0.022); lo.position.set(-0.8, 0.1, 0); R.add(lo);
       R.add(box(0.008, 0.06, 0.06, darkM, -0.66, 0, 0));
       this.screen = box(0.01, 0.24, 0.24, new THREE.MeshLambertMaterial({ color: 0x141820 }), SCREEN_X + 0.008, 0, 0); R.add(this.screen);
-      const ls = label('ekran', 0.024); ls.position.set(SCREEN_X, 0.16, 0); R.add(ls);
+      const ls = label($t('ekran'), 0.024); ls.position.set(SCREEN_X, 0.16, 0); R.add(ls);
       this.dots = makeDots(R, 4000, 0xd0e0ff, 0.0045);
       this.dotQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
       this.mags = []; this.stops = []; this.magLabels = [];
@@ -639,7 +640,7 @@ void main() {
       const axM = new THREE.LineBasicMaterial({ color: 0x8090b0 });
       B.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -0.12, 0), new THREE.Vector3(0, 0.12, 0), new THREE.Vector3(-0.12, 0, 0), new THREE.Vector3(0.12, 0, 0), new THREE.Vector3(0, 0, -0.12), new THREE.Vector3(0, 0, 0.12)]), axM));
       const lz = label('+z', 0.018); lz.position.set(0, 0.14, 0); const lx = label('+x', 0.018); lx.position.set(0.14, 0, 0); B.add(lz, lx);
-      const lb = label('spin ostatniego atomu', 0.02); lb.position.set(0, -0.15, 0); B.add(lb);
+      const lb = label($t('spin ostatniego atomu'), 0.02); lb.position.set(0, -0.15, 0); B.add(lb);
       const am = new THREE.MeshBasicMaterial({ color: 0xffe070 });
       this.bArrow = new THREE.Group();
       this.bArrow.add(new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.085, 8).translate(0, 0.0425, 0), am), new THREE.Mesh(new THREE.ConeGeometry(0.01, 0.02, 12).translate(0, 0.095, 0), am));
@@ -656,7 +657,7 @@ void main() {
         if (!m) continue;
         g.position.x = m.x; const a = (m.ax === 'theta' ? this.theta : m.ax) * DEG; g.rotation.x = a;
         l.material.map.dispose(); l.material.dispose();
-        const nl = label(m.ax === 'theta' ? `θ = ${fmt(this.theta, 0)}°` : m.ax === 0 ? 'magnes Z' : 'magnes X', 0.022, '#ffd0d0'); nl.position.set(m.x, 0.15, 0);
+        const nl = label(m.ax === 'theta' ? `θ = ${fmt(this.theta, 0)}°` : m.ax === 0 ? $t('magnes Z') : $t('magnes X'), 0.022, '#ffd0d0'); nl.position.set(m.x, 0.15, 0);
         this.root.remove(l); this.root.add(nl); this.magLabels[k] = nl;
         if (m.block) {
           // zatyczka na wiązce „−” tuż za magnesem
@@ -735,25 +736,25 @@ void main() {
       }
     },
     opts: [
-      { label: () => 'Układ: ' + SG_CONF[sg.conf].name, sub: 'zmień', on() { sg.conf = (sg.conf + 1) % SG_CONF.length; sg.leave(); sg.reset(); sg.enter(); } },
-      { label: '×100 naraz', sub: 'atomów', on() { sg.many(100); } },
-      { label: 'Wyzeruj', sub: 'liczniki', on() { sg.reset(); } },
+      { label: () => $t('Układ: ') + SG_CONF[sg.conf].name, sub: $t('zmień'), on() { sg.conf = (sg.conf + 1) % SG_CONF.length; sg.leave(); sg.reset(); sg.enter(); } },
+      { label: $t('×100 naraz'), sub: $t('atomów'), on() { sg.many(100); } },
+      { label: $t('Wyzeruj'), sub: $t('liczniki'), on() { sg.reset(); } },
     ],
-    slider: { label: 'Kąt drugiego magnesu θ (układ Z → θ)', get: () => sg.theta / 180, set(f) { const v = Math.round(f * 36) * 5; if (v === sg.theta && sg.conf === 2) return; sg.theta = v; if (sg.conf !== 2) { sg.leave(); sg.conf = 2; sg.enter(); } sg.layout(); sg.reset(); }, val: () => fmt(sg.theta, 0) + '°' },
+    slider: { label: $t('Kąt drugiego magnesu θ (układ Z → θ)'), get: () => sg.theta / 180, set(f) { const v = Math.round(f * 36) * 5; if (v === sg.theta && sg.conf === 2) return; sg.theta = v; if (sg.conf !== 2) { sg.leave(); sg.conf = 2; sg.enter(); } sg.layout(); sg.reset(); }, val: () => fmt(sg.theta, 0) + '°' },
     info(g) {
       const C = SG_CONF[this.conf];
-      title(g, 'Spin – magnesy Sterna–Gerlacha');
+      title(g, $t('Spin – magnesy Sterna–Gerlacha'));
       const T = {
-        0: 'Niejednorodne pole magnesu odchyla atom w górę albo w dół – nigdy „pomiędzy”. Spin ma tylko dwie wartości wzdłuż osi pomiaru: to kwantowanie.',
-        1: 'Atomy z górnej wiązki („+z”) trafiają do drugiego magnesu Z i wszystkie znów idą w górę: pomiar powtórzony daje ten sam wynik.',
-        2: 'Atomy „+z” mierzone wzdłuż osi obróconej o θ: w górę idzie cos²(θ/2) z nich. Przy θ = 90° – połowa, przy 180° – żaden.',
-        3: 'Po pomiarze X informacja o Z ginie: trzeci magnes Z znów dzieli atomy po połowie, choć wszystkie wcześniej były „+z”.',
+        0: $t('Niejednorodne pole magnesu odchyla atom w górę albo w dół – nigdy „pomiędzy”. Spin ma tylko dwie wartości wzdłuż osi pomiaru: to kwantowanie.'),
+        1: $t('Atomy z górnej wiązki („+z”) trafiają do drugiego magnesu Z i wszystkie znów idą w górę: pomiar powtórzony daje ten sam wynik.'),
+        2: $t('Atomy „+z” mierzone wzdłuż osi obróconej o θ: w górę idzie cos²(θ/2) z nich. Przy θ = 90° – połowa, przy 180° – żaden.'),
+        3: $t('Po pomiarze X informacja o Z ginie: trzeci magnes Z znów dzieli atomy po połowie, choć wszystkie wcześniej były „+z”.'),
       };
       text(g, T[this.conf], 120, 4);
       const n = this.nP + this.nM;
-      kv(g, [['układ', C.name], ['w górę (+)', fmt(this.nP, 0)], ['w dół (−)', fmt(this.nM, 0)], ['teoria (+)', fmt(this.theory() * 100, 0) + '%']], 300);
+      kv(g, [[$t('układ'), C.name], [$t('w górę (+)'), fmt(this.nP, 0)], [$t('w dół (−)'), fmt(this.nM, 0)], [$t('teoria (+)'), fmt(this.theory() * 100, 0) + '%']], 300);
       const x0 = 60, y0 = 610, w = 900, h = 190;
-      axes(g, x0, y0, w, h, this.conf === 2 ? 'θ: 0° … 180°' : 'udział wyników', 'P(+)');
+      axes(g, x0, y0, w, h, this.conf === 2 ? 'θ: 0° … 180°' : $t('udział wyników'), 'P(+)');
       if (this.conf === 2) {
         g.strokeStyle = '#ff9090'; g.lineWidth = 4; g.beginPath();
         for (let q = 0; q <= 60; q++) g.lineTo(x0 + w * q / 60, y0 - h * Math.cos(q / 60 * Math.PI / 2) ** 2);
@@ -771,17 +772,17 @@ void main() {
   // ================================================================ 6. splątanie: test Bella
   const AX = -0.42, BX = 0.52, SCA = -0.78, SCB = 0.84;
   const bell = {
-    name: 'Splątanie', short: 'Splątanie', root: new THREE.Group(), a: 0, b: 45, classical: false, chsh: false, pairs: [], emitT: 0,
+    name: $t('Splątanie'), short: $t('Splątanie'), root: new THREE.Group(), a: 0, b: 45, classical: false, chsh: false, pairs: [], emitT: 0,
     rec: [], chshN: null,
     build() {
       this.root.position.set(0, 0.13, 0.0); stage.add(this.root);
       const R = this.root;
       const src = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), new THREE.MeshLambertMaterial({ color: 0xc8a0ff, emissive: 0x402060 }));
       R.add(src); this.src = src;
-      const ls = label('źródło par', 0.024, '#e0c8ff', 'stan splątany'); ls.position.set(0, 0.11, 0); R.add(ls);
+      const ls = label($t('źródło par'), 0.024, '#e0c8ff', $t('stan splątany')); ls.position.set(0, 0.11, 0); R.add(ls);
       this.magA = makeMagnet(R, AX, SG_L); this.magB = makeMagnet(R, BX, SG_L);
       for (const x of [SCA, SCB]) R.add(box(0.01, 0.2, 0.2, new THREE.MeshLambertMaterial({ color: 0x141820 }), x + Math.sign(x) * 0.008, 0, 0));
-      this.labA = label('Alicja', 0.032, '#9fd0ff'); this.labA.position.set(AX - 0.05, 0.2, 0); R.add(this.labA);
+      this.labA = label($t('Alicja'), 0.032, '#9fd0ff'); this.labA.position.set(AX - 0.05, 0.2, 0); R.add(this.labA);
       this.labB = label('Bob', 0.032, '#ffc89f'); this.labB.position.set(BX + 0.05, 0.2, 0); R.add(this.labB);
       this.dotsA = makeDots(R, 3000, 0x9fd0ff, 0.0045); this.dotsB = makeDots(R, 3000, 0xffc89f, 0.0045);
       this.dotQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
@@ -887,22 +888,22 @@ void main() {
       return { bins, S: Sv, nC, bPlus, n: this.rec.length };
     },
     opts: [
-      { label: () => `Alicja: ${fmt(bell.a, 0)}°`, sub: '0° / 90°', on() { bell.chsh = false; bell.setAngles(bell.a === 0 ? 90 : 0, bell.b); } },
-      { label: () => (bell.chsh ? 'Test CHSH: wł.' : 'Test CHSH'), sub: 'losowe ustawienia', active: () => bell.chsh, on() { bell.chsh = !bell.chsh; } },
-      { label: () => (bell.classical ? 'Model: klasyczny' : 'Model: kwantowy'), sub: 'ukryte zmienne?', active: () => bell.classical, on() { bell.classical = !bell.classical; bell.leave(); bell.rec = []; } },
-      { label: '×1000 naraz', sub: 'par', on() { bell.many(1000); } },
+      { label: () => $t`Alicja: ${fmt(bell.a, 0)}°`, sub: '0° / 90°', on() { bell.chsh = false; bell.setAngles(bell.a === 0 ? 90 : 0, bell.b); } },
+      { label: () => (bell.chsh ? $t('Test CHSH: wł.') : $t('Test CHSH')), sub: $t('losowe ustawienia'), active: () => bell.chsh, on() { bell.chsh = !bell.chsh; } },
+      { label: () => (bell.classical ? $t('Model: klasyczny') : $t('Model: kwantowy')), sub: $t('ukryte zmienne?'), active: () => bell.classical, on() { bell.classical = !bell.classical; bell.leave(); bell.rec = []; } },
+      { label: $t('×1000 naraz'), sub: $t('par'), on() { bell.many(1000); } },
     ],
-    slider: { label: 'Kąt magnesu Boba b', get: () => bell.b / 180, set(f) { const v = Math.round(f * 36) * 5; if (v !== bell.b || bell.chsh) { bell.chsh = false; bell.setAngles(bell.a, v); } }, val: () => fmt(bell.b, 0) + '°' },
+    slider: { label: $t('Kąt magnesu Boba b'), get: () => bell.b / 180, set(f) { const v = Math.round(f * 36) * 5; if (v !== bell.b || bell.chsh) { bell.chsh = false; bell.setAngles(bell.a, v); } }, val: () => fmt(bell.b, 0) + '°' },
     info(g) {
       const st = this.stats();
-      title(g, this.classical ? 'Splątanie? Model klasyczny (ukryte zmienne)' : 'Splątanie – test Bella');
+      title(g, this.classical ? $t('Splątanie? Model klasyczny (ukryte zmienne)') : $t('Splątanie – test Bella'));
       text(g, this.classical
-        ? 'Tu każda para od początku niesie ustalony kierunek (strzałki widać od razu), a wyniki są z góry zapisane. Taki model daje korelacje „liniowe” i S ≤ 2 – zawsze. Przyroda tak się nie zachowuje.'
-        : 'Para atomów ma łącznie spin 0, ale żaden z nich osobno nie ma określonego kierunku. Gdy Alicja zmierzy swój, spin Boba od razu jest przeciwny – nawet bardzo daleko. Bob widzi jednak zawsze 50% / 50%, więc nie da się tak przesłać wiadomości.', 120, 5);
+        ? $t('Tu każda para od początku niesie ustalony kierunek (strzałki widać od razu), a wyniki są z góry zapisane. Taki model daje korelacje „liniowe” i S ≤ 2 – zawsze. Przyroda tak się nie zachowuje.')
+        : $t('Para atomów ma łącznie spin 0, ale żaden z nich osobno nie ma określonego kierunku. Gdy Alicja zmierzy swój, spin Boba od razu jest przeciwny – nawet bardzo daleko. Bob widzi jednak zawsze 50% / 50%, więc nie da się tak przesłać wiadomości.'), 120, 5);
       const Sstr = st.nC > 20 ? fmt(Math.abs(st.S), 2) + ` ± ${fmt(2 / Math.sqrt(st.nC), 2)}` : '–';
-      kv(g, [['par', fmt(st.n, 0)], ['Bob: +', st.n ? fmt(st.bPlus / st.n * 100, 0) + '%' : '–'], ['CHSH |S|', Sstr], ['klas. / kwant.', '2,00 / 2,83']], 330);
+      kv(g, [[$t('par'), fmt(st.n, 0)], ['Bob: +', st.n ? fmt(st.bPlus / st.n * 100, 0) + '%' : '–'], ['CHSH |S|', Sstr], [$t('klas. / kwant.'), $t('2,00 / 2,83')]], 330);
       const x0 = 60, y0 = 610, w = 900, h = 190;
-      axes(g, x0, y0, w, h, 'różnica kątów |a − b|: 0° … 180°', 'E (−1 … +1)');
+      axes(g, x0, y0, w, h, $t('różnica kątów |a − b|: 0° … 180°'), 'E (−1 … +1)');
       g.strokeStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.moveTo(x0, y0 - h / 2); g.lineTo(x0 + w, y0 - h / 2); g.stroke();
       g.strokeStyle = '#a0c0ff'; g.lineWidth = 4; g.beginPath();
       for (let q = 0; q <= 60; q++) g.lineTo(x0 + w * q / 60, y0 - h * (1 - Math.cos(q / 60 * Math.PI)) / 2);
@@ -910,7 +911,7 @@ void main() {
       g.strokeStyle = '#ffb060'; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + w, y0 - h); g.stroke(); g.setLineDash([]);
       st.bins.forEach(([s, n], k) => { if (n < 5) return; const E = s / n; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x0 + w * k / 12, y0 - h * (E + 1) / 2, 8, 0, 7); g.fill(); });
       g.font = '22px system-ui, sans-serif'; g.fillStyle = '#c8d4f0'; g.textAlign = 'left';
-      g.fillText('niebieska: kwantowo −cos(a−b) · przerywana: model klasyczny · kropki: pomiary', x0, y0 - h - 10);
+      g.fillText($t('niebieska: kwantowo −cos(a−b) · przerywana: model klasyczny · kropki: pomiary'), x0, y0 - h - 10);
     },
   };
 
@@ -925,7 +926,7 @@ void main() {
     anchor.add(m);
     return { m, g, cv, tex };
   })();
-  function title(g, t) { g.fillStyle = '#ffffff'; g.font = 'bold 48px system-ui, sans-serif'; g.textAlign = 'left'; g.fillText(t, 36, 70); }
+  function title(g, t) { g.fillStyle = '#ffffff'; g.textAlign = 'left'; for (let s = 48; s > 28; s -= 2) { g.font = `bold ${s}px system-ui, sans-serif`; if (g.measureText(t).width < 950) break; } g.fillText(t, 36, 70); }
   function text(g, t, y, max, col = '#d6def0') {
     g.fillStyle = col; g.font = '29px system-ui, sans-serif'; g.textAlign = 'left';
     const words = t.split(' '); let line = '', n = 0;
@@ -955,7 +956,7 @@ void main() {
     g.clearRect(0, 0, cv.width, cv.height);
     g.fillStyle = 'rgba(6,12,24,0.93)'; roundRect(g, 0, 0, cv.width, cv.height, 34); g.fill();
     g.textBaseline = 'alphabetic';
-    if (cur.wave && !gpuOk) { title(g, cur.name); text(g, 'Ta przeglądarka nie potrafi liczyć fali na karcie graficznej (brak tekstur zmiennoprzecinkowych). Pozostałe doświadczenia działają.', 120, 4); }
+    if (cur.wave && !gpuOk) { title(g, cur.name); text(g, $t('Ta przeglądarka nie potrafi liczyć fali na karcie graficznej (brak tekstur zmiennoprzecinkowych). Pozostałe doświadczenia działają.'), 120, 4); }
     else cur.info(g, cv.width, cv.height);
     tex.needsUpdate = true;
   }
@@ -1008,11 +1009,11 @@ void main() {
   const buttons = [
     { id: 'qSlider', draw: drawSlider, drag: f => { if (cur.slider) { cur.slider.set(clamp(f, 0, 1)); } }, x: 18, y: 332, w: 988, h: 96 },
     ...SC.map((s, i) => ({ id: 'qSc' + i, label: s.short, x: 18 + i * 166, y: 438, w: 160, h: 86, small: true, font: F27, active: () => S.sc === i })),
-    { id: 'qPlay', label: () => (S.playing ? '❚❚ Pauza' : '▶ Start'), x: 18, y: 532, w: 156, h: 86, small: true, font: F27 },
-    { id: 'qBig', label: () => (S.big ? 'Mniejszy' : 'Większy'), sub: 'stół', x: 180, y: 532, w: 136, h: 86, small: true, font: F24, subFont: '18px system-ui, sans-serif' },
+    { id: 'qPlay', label: () => (S.playing ? $t('❚❚ Pauza') : $t('▶ Start')), x: 18, y: 532, w: 156, h: 86, small: true, font: F27 },
+    { id: 'qBig', label: () => (S.big ? $t('Mniejszy') : $t('Większy')), sub: $t('stół'), x: 180, y: 532, w: 136, h: 86, small: true, font: F24, subFont: '18px system-ui, sans-serif' },
     ...SPEEDS.map((v, i) => ({ id: 'qSpd' + i, label: SPEED_LABELS[i], x: 322 + i * 114, y: 532, w: 108, h: 86, small: true, font: F27, active: () => S.speed === v })),
     optBtn(0), optBtn(1), optBtn(2), optBtn(3),
-    { id: 'qInfo', label: 'Opis', sub: () => (S.info ? 'widoczny' : 'ukryty'), x: 762, y: 628, w: 244, h: 86, small: true, font: F27, subFont: '18px system-ui, sans-serif', active: () => S.info },
+    { id: 'qInfo', label: $t('Opis'), sub: () => (S.info ? $t('widoczny') : $t('ukryty')), x: 762, y: 628, w: 244, h: 86, small: true, font: F27, subFont: '18px system-ui, sans-serif', active: () => S.info },
   ];
   function onButton(id) {
     if (id.startsWith('qSc')) setScenario(+id.slice(3));
@@ -1038,10 +1039,10 @@ void main() {
 
   return {
     group, buttons, menuH: 726,
-    hint: 'A: pauza · B: następne doświadczenie · prawa gałka ◀ ▶ suwak, ▲▼ tempo',
+    hint: $t('A: pauza · B: następne doświadczenie · prawa gałka ◀ ▶ suwak, ▲▼ tempo'),
     layout, update, onButton,
     focus() { orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.6).add(new THREE.Vector3(0, -0.45, 0)); },
-    status() { return `${cur.name}  ·  ${SPEED_LABELS[SPEEDS.indexOf(S.speed)]}${S.playing ? '' : '  ·  pauza'}`; },
+    status() { return `${cur.name}  ·  ${SPEED_LABELS[SPEEDS.indexOf(S.speed)]}${S.playing ? '' : $t('  ·  pauza')}`; },
     onControllerButton(hand, index, btn) {
       if (hand !== 'right') return;
       if (index === btn.A) { onButton('qPlay'); drawMenu(); }

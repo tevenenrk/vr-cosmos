@@ -14,6 +14,7 @@
 //
 // =====================================================================
 
+import { $t, LOCALE, DEC, LANG, switchLang } from './lang/lang.js';
 import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -128,52 +129,52 @@ const CAP_TEXTURE_SIZE = 1024;       // rozdzielczość przekroju (cienkie skoru
 // misje Juno, Cassini, Galileo, Apollo, New Horizons; modele teoretyczne dla gwiazd).
 // Tam, gdzie nauka nie jest pewna, nazwa warstwy ma dopisek „(?)”.
 const LAYERS = {
-  sun:       [ { name: 'Strefa konwektywna', f: 1.000, color: '#ff7a1a' }, { name: 'Strefa promienista', f: 0.713, color: '#ffb43a' },
-               { name: 'Jądro (synteza wodoru w hel)', f: 0.250, color: '#fff6c0' } ],
-  mercury:   [ { name: 'Skorupa', f: 1.000, color: '#8a8078' }, { name: 'Płaszcz krzemianowy', f: 0.985, color: '#b8643c' },
-               { name: 'Jądro zewnętrzne (ciekłe)', f: 0.828, color: '#f29a2e' }, { name: 'Jądro wewnętrzne (stałe, ?)', f: 0.410, color: '#ffe08a' } ],
-  venus:     [ { name: 'Skorupa', f: 1.000, color: '#a08060' }, { name: 'Płaszcz krzemianowy', f: 0.995, color: '#c85a30' },
-               { name: 'Jądro żelazno-niklowe', f: 0.530, color: '#f2b440' } ],
-  earth:     [ { name: 'Skorupa', f: 1.000, color: '#6b5a48' }, { name: 'Płaszcz górny', f: 0.995, color: '#e0702e' },
-               { name: 'Płaszcz dolny', f: 0.896, color: '#c4492a' }, { name: 'Jądro zewnętrzne (ciekłe)', f: 0.546, color: '#f29a2e' },
-               { name: 'Jądro wewnętrzne (stałe)', f: 0.192, color: '#fff0a0' } ],
-  mars:      [ { name: 'Skorupa', f: 1.000, color: '#9a5a3a' }, { name: 'Płaszcz krzemianowy', f: 0.986, color: '#c8643a' },
-               { name: 'Warstwa stopionych krzemianów', f: 0.540, color: '#e07a40' }, { name: 'Jądro ciekłe (żelazo z siarką)', f: 0.494, color: '#f0b040' } ],
-  jupiter:   [ { name: 'Atmosfera (chmury)', f: 1.000, color: '#d8b98c' }, { name: 'Ciekły wodór cząsteczkowy', f: 0.986, color: '#9fb0d8' },
-               { name: 'Wodór metaliczny', f: 0.830, color: '#6878b8' }, { name: 'Rozmyte jądro (ciężkie pierwiastki)', f: 0.450, color: '#c08a50' } ],
-  saturn:    [ { name: 'Atmosfera (chmury)', f: 1.000, color: '#e6d29a' }, { name: 'Ciekły wodór cząsteczkowy', f: 0.985, color: '#a8b8d8' },
-               { name: 'Wodór metaliczny', f: 0.620, color: '#7080b8' }, { name: 'Rozmyte jądro (lód i skały)', f: 0.500, color: '#c08a50' } ],
-  uranus:    [ { name: 'Atmosfera (wodór, hel, metan)', f: 1.000, color: '#9fdbe6' }, { name: 'Płaszcz „lodowy” (woda, amoniak, metan)', f: 0.750, color: '#3f8fb0' },
-               { name: 'Jądro skalno-żelazne', f: 0.200, color: '#a07850' } ],
-  neptune:   [ { name: 'Atmosfera (wodór, hel, metan)', f: 1.000, color: '#4a6fe0' }, { name: 'Płaszcz „lodowy” (woda, amoniak, metan)', f: 0.800, color: '#2f5aa0' },
-               { name: 'Jądro skalno-żelazne', f: 0.250, color: '#a07850' } ],
-  pluto:     [ { name: 'Skorupa lodowa (azot, metan, woda)', f: 1.000, color: '#e8dccb' }, { name: 'Ocean (prawdopodobny, ?)', f: 0.850, color: '#3a7bd5' },
-               { name: 'Jądro skalne', f: 0.720, color: '#8a6a50' } ],
-  moon:      [ { name: 'Skorupa', f: 1.000, color: '#b0aaa0' }, { name: 'Płaszcz', f: 0.977, color: '#8a7a68' },
-               { name: 'Częściowo stopiona warstwa', f: 0.277, color: '#c8643a' }, { name: 'Jądro zewnętrzne (ciekłe)', f: 0.190, color: '#f29a2e' },
-               { name: 'Jądro wewnętrzne (stałe)', f: 0.148, color: '#fff0a0' } ],
-  io:        [ { name: 'Skorupa', f: 1.000, color: '#d8c860' }, { name: 'Warstwa częściowo stopiona (magma)', f: 0.970, color: '#e05a20' },
-               { name: 'Płaszcz krzemianowy', f: 0.940, color: '#a8643a' }, { name: 'Jądro (żelazo, siarczek żelaza)', f: 0.520, color: '#f0b040' } ],
-  europa:    [ { name: 'Skorupa lodowa', f: 1.000, color: '#eef2f8' }, { name: 'Słony ocean', f: 0.985, color: '#2f6fd0' },
-               { name: 'Płaszcz skalny', f: 0.920, color: '#8a6a50' }, { name: 'Jądro żelazne', f: 0.400, color: '#d8a040' } ],
-  ganymede:  [ { name: 'Skorupa lodowa', f: 1.000, color: '#d8dde4' }, { name: 'Ocean', f: 0.940, color: '#2f6fd0' },
-               { name: 'Lód wysokociśnieniowy', f: 0.900, color: '#a8c8e0' }, { name: 'Płaszcz skalny', f: 0.600, color: '#8a6a50' },
-               { name: 'Jądro żelazne', f: 0.250, color: '#d8a040' } ],
-  callisto:  [ { name: 'Skorupa lodowa', f: 1.000, color: '#b0a898' }, { name: 'Ocean (prawdopodobny, ?)', f: 0.930, color: '#2f6fd0' },
-               { name: 'Mieszanina lodu i skał', f: 0.890, color: '#7a6e60' } ],
-  titan:     [ { name: 'Skorupa lodowa', f: 1.000, color: '#e0c890' }, { name: 'Ocean (woda z amoniakiem)', f: 0.960, color: '#2f6fd0' },
-               { name: 'Lód wysokociśnieniowy', f: 0.890, color: '#a8c8e0' }, { name: 'Jądro z uwodnionych skał', f: 0.780, color: '#8a6a50' } ],
-  enceladus: [ { name: 'Skorupa lodowa', f: 1.000, color: '#f4f8ff' }, { name: 'Globalny ocean', f: 0.910, color: '#2f6fd0' },
-               { name: 'Jądro skalne (porowate)', f: 0.740, color: '#8a6a50' } ],
-  triton:    [ { name: 'Skorupa (lód azotowy i wodny)', f: 1.000, color: '#e8d8d0' }, { name: 'Płaszcz lodowy (możliwy ocean, ?)', f: 0.880, color: '#a8c8e0' },
-               { name: 'Jądro skalno-metaliczne', f: 0.700, color: '#8a6a50' } ],
-  charon:    [ { name: 'Płaszcz lodowy', f: 1.000, color: '#c8c8cc' }, { name: 'Jądro skalne', f: 0.660, color: '#8a6a50' } ],
-  neutronstar: [ { name: 'Skorupa zewnętrzna (jądra atomowe, elektrony)', f: 1.000, color: '#c0d0ff' },
-               { name: 'Skorupa wewnętrzna („jądrowy makaron”)', f: 0.970, color: '#8fa0f0' },
-               { name: 'Jądro zewnętrzne (nadciekłe neutrony)', f: 0.920, color: '#6a5ad8' },
-               { name: 'Jądro wewnętrzne (nieznane: hiperony? kwarki?)', f: 0.500, color: '#e060c0' } ],
-  whitedwarf: [ { name: 'Atmosfera wodorowa', f: 1.000, color: '#e8f0ff' }, { name: 'Warstwa helowa', f: 0.998, color: '#c8d8ff' },
-               { name: 'Jądro węglowo-tlenowe', f: 0.980, color: '#ffd890' }, { name: 'Skrystalizowane centrum (w chłodnych karłach)', f: 0.500, color: '#ffffff' } ],
+  sun:       [ { name: $t('Strefa konwektywna'), f: 1.000, color: '#ff7a1a' }, { name: $t('Strefa promienista'), f: 0.713, color: '#ffb43a' },
+               { name: $t('Jądro (synteza wodoru w hel)'), f: 0.250, color: '#fff6c0' } ],
+  mercury:   [ { name: $t('Skorupa'), f: 1.000, color: '#8a8078' }, { name: $t('Płaszcz krzemianowy'), f: 0.985, color: '#b8643c' },
+               { name: $t('Jądro zewnętrzne (ciekłe)'), f: 0.828, color: '#f29a2e' }, { name: $t('Jądro wewnętrzne (stałe, ?)'), f: 0.410, color: '#ffe08a' } ],
+  venus:     [ { name: $t('Skorupa'), f: 1.000, color: '#a08060' }, { name: $t('Płaszcz krzemianowy'), f: 0.995, color: '#c85a30' },
+               { name: $t('Jądro żelazno-niklowe'), f: 0.530, color: '#f2b440' } ],
+  earth:     [ { name: $t('Skorupa'), f: 1.000, color: '#6b5a48' }, { name: $t('Płaszcz górny'), f: 0.995, color: '#e0702e' },
+               { name: $t('Płaszcz dolny'), f: 0.896, color: '#c4492a' }, { name: $t('Jądro zewnętrzne (ciekłe)'), f: 0.546, color: '#f29a2e' },
+               { name: $t('Jądro wewnętrzne (stałe)'), f: 0.192, color: '#fff0a0' } ],
+  mars:      [ { name: $t('Skorupa'), f: 1.000, color: '#9a5a3a' }, { name: $t('Płaszcz krzemianowy'), f: 0.986, color: '#c8643a' },
+               { name: $t('Warstwa stopionych krzemianów'), f: 0.540, color: '#e07a40' }, { name: $t('Jądro ciekłe (żelazo z siarką)'), f: 0.494, color: '#f0b040' } ],
+  jupiter:   [ { name: $t('Atmosfera (chmury)'), f: 1.000, color: '#d8b98c' }, { name: $t('Ciekły wodór cząsteczkowy'), f: 0.986, color: '#9fb0d8' },
+               { name: $t('Wodór metaliczny'), f: 0.830, color: '#6878b8' }, { name: $t('Rozmyte jądro (ciężkie pierwiastki)'), f: 0.450, color: '#c08a50' } ],
+  saturn:    [ { name: $t('Atmosfera (chmury)'), f: 1.000, color: '#e6d29a' }, { name: $t('Ciekły wodór cząsteczkowy'), f: 0.985, color: '#a8b8d8' },
+               { name: $t('Wodór metaliczny'), f: 0.620, color: '#7080b8' }, { name: $t('Rozmyte jądro (lód i skały)'), f: 0.500, color: '#c08a50' } ],
+  uranus:    [ { name: $t('Atmosfera (wodór, hel, metan)'), f: 1.000, color: '#9fdbe6' }, { name: $t('Płaszcz „lodowy” (woda, amoniak, metan)'), f: 0.750, color: '#3f8fb0' },
+               { name: $t('Jądro skalno-żelazne'), f: 0.200, color: '#a07850' } ],
+  neptune:   [ { name: $t('Atmosfera (wodór, hel, metan)'), f: 1.000, color: '#4a6fe0' }, { name: $t('Płaszcz „lodowy” (woda, amoniak, metan)'), f: 0.800, color: '#2f5aa0' },
+               { name: $t('Jądro skalno-żelazne'), f: 0.250, color: '#a07850' } ],
+  pluto:     [ { name: $t('Skorupa lodowa (azot, metan, woda)'), f: 1.000, color: '#e8dccb' }, { name: $t('Ocean (prawdopodobny, ?)'), f: 0.850, color: '#3a7bd5' },
+               { name: $t('Jądro skalne'), f: 0.720, color: '#8a6a50' } ],
+  moon:      [ { name: $t('Skorupa'), f: 1.000, color: '#b0aaa0' }, { name: $t('Płaszcz'), f: 0.977, color: '#8a7a68' },
+               { name: $t('Częściowo stopiona warstwa'), f: 0.277, color: '#c8643a' }, { name: $t('Jądro zewnętrzne (ciekłe)'), f: 0.190, color: '#f29a2e' },
+               { name: $t('Jądro wewnętrzne (stałe)'), f: 0.148, color: '#fff0a0' } ],
+  io:        [ { name: $t('Skorupa'), f: 1.000, color: '#d8c860' }, { name: $t('Warstwa częściowo stopiona (magma)'), f: 0.970, color: '#e05a20' },
+               { name: $t('Płaszcz krzemianowy'), f: 0.940, color: '#a8643a' }, { name: $t('Jądro (żelazo, siarczek żelaza)'), f: 0.520, color: '#f0b040' } ],
+  europa:    [ { name: $t('Skorupa lodowa'), f: 1.000, color: '#eef2f8' }, { name: $t('Słony ocean'), f: 0.985, color: '#2f6fd0' },
+               { name: $t('Płaszcz skalny'), f: 0.920, color: '#8a6a50' }, { name: $t('Jądro żelazne'), f: 0.400, color: '#d8a040' } ],
+  ganymede:  [ { name: $t('Skorupa lodowa'), f: 1.000, color: '#d8dde4' }, { name: 'Ocean', f: 0.940, color: '#2f6fd0' },
+               { name: $t('Lód wysokociśnieniowy'), f: 0.900, color: '#a8c8e0' }, { name: $t('Płaszcz skalny'), f: 0.600, color: '#8a6a50' },
+               { name: $t('Jądro żelazne'), f: 0.250, color: '#d8a040' } ],
+  callisto:  [ { name: $t('Skorupa lodowa'), f: 1.000, color: '#b0a898' }, { name: $t('Ocean (prawdopodobny, ?)'), f: 0.930, color: '#2f6fd0' },
+               { name: $t('Mieszanina lodu i skał'), f: 0.890, color: '#7a6e60' } ],
+  titan:     [ { name: $t('Skorupa lodowa'), f: 1.000, color: '#e0c890' }, { name: $t('Ocean (woda z amoniakiem)'), f: 0.960, color: '#2f6fd0' },
+               { name: $t('Lód wysokociśnieniowy'), f: 0.890, color: '#a8c8e0' }, { name: $t('Jądro z uwodnionych skał'), f: 0.780, color: '#8a6a50' } ],
+  enceladus: [ { name: $t('Skorupa lodowa'), f: 1.000, color: '#f4f8ff' }, { name: $t('Globalny ocean'), f: 0.910, color: '#2f6fd0' },
+               { name: $t('Jądro skalne (porowate)'), f: 0.740, color: '#8a6a50' } ],
+  triton:    [ { name: $t('Skorupa (lód azotowy i wodny)'), f: 1.000, color: '#e8d8d0' }, { name: $t('Płaszcz lodowy (możliwy ocean, ?)'), f: 0.880, color: '#a8c8e0' },
+               { name: $t('Jądro skalno-metaliczne'), f: 0.700, color: '#8a6a50' } ],
+  charon:    [ { name: $t('Płaszcz lodowy'), f: 1.000, color: '#c8c8cc' }, { name: $t('Jądro skalne'), f: 0.660, color: '#8a6a50' } ],
+  neutronstar: [ { name: $t('Skorupa zewnętrzna (jądra atomowe, elektrony)'), f: 1.000, color: '#c0d0ff' },
+               { name: $t('Skorupa wewnętrzna („jądrowy makaron”)'), f: 0.970, color: '#8fa0f0' },
+               { name: $t('Jądro zewnętrzne (nadciekłe neutrony)'), f: 0.920, color: '#6a5ad8' },
+               { name: $t('Jądro wewnętrzne (nieznane: hiperony? kwarki?)'), f: 0.500, color: '#e060c0' } ],
+  whitedwarf: [ { name: $t('Atmosfera wodorowa'), f: 1.000, color: '#e8f0ff' }, { name: $t('Warstwa helowa'), f: 0.998, color: '#c8d8ff' },
+               { name: $t('Jądro węglowo-tlenowe'), f: 0.980, color: '#ffd890' }, { name: $t('Skrystalizowane centrum (w chłodnych karłach)'), f: 0.500, color: '#ffffff' } ],
 };
 
 // --- Tryb 3: planeta generowana w kodzie (true = zamiast tego model models/small_planet.glb) ---
@@ -295,45 +296,45 @@ const SCALE_TURN_DEG_S = 10;         // obiekty powoli obracają się, by pokaza
 // sizeM = rozmiar w metrach (wymiar opisany w sizeText); kolejność od najmniejszego.
 // Kolejne obiekty różnią się najwyżej ~30×, więc zawsze widać trzy porównywalne obok siebie.
 const SCALE_OBJECTS = [
-  { id: 'atom', name: 'Atom wodoru', sizeM: 1e-10, sizeText: 'średnica ok. 0,1 nm', fact: 'Gdyby atom był wielkości stadionu, jego jądro byłoby ziarnkiem grochu.' },
-  { id: 'glucose', name: 'Cząsteczka glukozy', sizeM: 9e-10, sizeText: 'ok. 1 nm', fact: 'Cukier, z którego komórki czerpią energię: 24 atomy.' },
-  { id: 'dna', name: 'Podwójna helisa DNA', sizeM: 3.4e-9, sizeText: 'jeden skręt 3,4 nm', fact: 'DNA z jednej komórki rozciągnięte miałoby ok. 2 metrów.' },
-  { id: 'ribosome', name: 'Rybosom', sizeM: 2.5e-8, sizeText: 'ok. 25 nm', fact: 'Komórkowa „fabryka” białek – w każdej komórce są ich miliony.' },
-  { id: 'virus', name: 'Koronawirus', sizeM: 1.2e-7, sizeText: 'ok. 120 nm z kolcami', fact: 'Jest ok. 15 razy mniejszy od bakterii. Kolcami przyczepia się do komórek.' },
-  { id: 'bacterium', name: 'Bakteria E. coli', sizeM: 2e-6, sizeText: 'długość 2 µm', fact: 'Na główce szpilki zmieściłoby się ich ok. pół miliona.' },
-  { id: 'rbc', name: 'Czerwona krwinka', sizeM: 7.5e-6, sizeText: 'średnica 7,5 µm', fact: 'W jednej kropli krwi jest ich ok. 250 milionów.' },
-  { id: 'pollen', name: 'Ziarno pyłku', sizeM: 3e-5, sizeText: 'ok. 30 µm', fact: 'Kolce pomagają mu przyczepić się do owadów.' },
-  { id: 'hair', name: 'Włos ludzki', sizeM: 4.2e-4, sizeText: 'grubość 0,07 mm', fact: 'Rośnie ok. 1 cm na miesiąc. Pokrywają go łuski jak dachówki.' },
-  { id: 'ant', name: 'Mrówka', sizeM: 5e-3, sizeText: 'długość 5 mm', fact: 'Potrafi unieść ciężar 10–50 razy większy od siebie.' },
-  { id: 'coin', name: 'Moneta 1 zł', sizeM: 0.023, sizeText: 'średnica 23 mm', fact: 'Na jej średnicy zmieszczą się ok. 4 mrówki.' },
-  { id: 'mouse', name: 'Mysz', sizeM: 0.12, sizeText: 'ciało ok. 8 cm + ogon', fact: 'Przeciśnie się przez otwór szerokości ołówka.' },
-  { id: 'human', name: 'Człowiek', sizeM: 1.75, sizeText: 'wzrost 1,75 m', fact: 'Składa się z ok. 30 bilionów komórek.' },
-  { id: 'bus', name: 'Autobus', sizeM: 12, sizeText: 'długość 12 m', fact: 'Mieści ok. 100 pasażerów.' },
-  { id: 'whale', name: 'Płetwal błękitny', sizeM: 30, sizeText: 'długość 30 m', fact: 'Największe zwierzę w historii Ziemi – większe od dinozaurów.' },
-  { id: 'eiffel', name: 'Wieża Eiffla', sizeM: 330, sizeText: 'wysokość 330 m', fact: 'Latem jest o ok. 15 cm wyższa – stal rozszerza się od ciepła.' },
-  { id: 'burj', name: 'Burj Khalifa', sizeM: 828, sizeText: 'wysokość 828 m', fact: 'Najwyższy budynek świata (Dubaj), 163 piętra.' },
-  { id: 'everest', name: 'Mount Everest', sizeM: 8849, sizeText: 'wysokość 8849 m n.p.m.', fact: 'Najwyższy szczyt Ziemi; rośnie ok. 4 mm na rok.' },
-  { id: 'phobos', name: 'Fobos (księżyc Marsa)', sizeM: 2.25e4, sizeText: 'ok. 22 km', fact: 'Krąży tak nisko, że za kilkadziesiąt mln lat rozpadnie się lub spadnie na Marsa.' },
-  { id: 'amalthea', name: 'Amaltea (księżyc Jowisza)', sizeM: 1.67e5, sizeText: 'ok. 167 km', fact: 'Jedno z najbardziej czerwonych ciał w Układzie Słonecznym.' },
-  { id: 'enceladus', name: 'Enceladus', sizeM: 5.04e5, sizeText: 'średnica 504 km', fact: 'Z gejzerów tryska woda z podziemnego oceanu.' },
-  { id: 'moon', name: 'Księżyc', sizeM: 3.474e6, sizeText: 'średnica 3474 km', fact: 'Oddala się od Ziemi o ok. 3,8 cm rocznie.' },
-  { id: 'earth', name: 'Ziemia', sizeM: 12742e3, sizeText: 'średnica 12 742 km', fact: 'Gdyby była wielkości jabłka, Everest byłby cieńszy niż jego skórka.' },
-  { id: 'jupiter', name: 'Jowisz', sizeM: 1.398e8, sizeText: 'średnica 139 820 km', fact: 'Zmieściłoby się w nim ok. 1300 Ziem.' },
-  { id: 'sun', name: 'Słońce', sizeM: 1.3927e9, sizeText: 'średnica 1,39 mln km', fact: 'Jego światło leci do Ziemi ok. 8 minut.' },
-  { id: 'arcturus', name: 'Arktur (czerwony olbrzym)', sizeM: 3.54e10, sizeText: 'średnica ok. 35 mln km (25× Słońce)', fact: 'Jedna z najjaśniejszych gwiazd na niebie (gwiazdozbiór Wolarza).' },
-  { id: 'betelgeuse', name: 'Betelgeza (nadolbrzym)', sizeM: 1.06e12, sizeText: 'średnica ok. 1 mld km (760× Słońce)', fact: 'Postawiona w miejscu Słońca sięgałaby za orbitę Marsa.' },
-  { id: 'solarsystem', name: 'Układ Słoneczny', sizeM: 9e12, sizeText: 'orbita Neptuna: ok. 9 mld km', fact: 'Światło przelatuje go w ok. 8 godzin.' },
-  { id: 'heliosphere', name: 'Heliosfera', sizeM: 3.6e13, sizeText: 'ok. 240 j.a. (bańka wiatru słonecznego)', fact: 'Sondy Voyager 1 i 2 wyleciały poza nią w 2012 i 2018 roku.' },
-  { id: 'sedna', name: 'Orbita Sedny', sizeM: 1.5e14, sizeText: 'ok. 1000 j.a.', fact: 'Sedna okrąża Słońce raz na ok. 11 400 lat.' },
-  { id: 'hills', name: 'Wewnętrzny obłok Oorta (hipotetyczny)', sizeM: 6e15, sizeText: 'ok. 40 000 j.a.', fact: 'Przypuszczalny rezerwuar komet – nikt go jeszcze nie zaobserwował.' },
-  { id: 'oort', name: 'Obłok Oorta', sizeM: 3e16, sizeText: 'ok. 3 lata świetlne', fact: 'Sięga prawie do połowy drogi do najbliższej gwiazdy.' },
-  { id: 'neareststars', name: 'Najbliższe gwiazdy', sizeM: 2.27e17, sizeText: 'kula o promieniu 12 lat św.', fact: 'Najbliższa – Proxima Centauri – jest 4,2 roku świetlnego od nas.' },
-  { id: 'pleiades', name: 'Gromada Plejad', sizeM: 7.6e17, sizeText: 'ok. 80 lat świetlnych', fact: 'Młode gwiazdy (ok. 100 mln lat), widoczne gołym okiem zimą.' },
-  { id: 'localbubble', name: 'Bąbel Lokalny', sizeM: 9.5e18, sizeText: 'ok. 1000 lat świetlnych', fact: 'Rozrzedzona „bańka” wydmuchana przez wybuchy supernowych – Słońce jest w środku.' },
-  { id: 'orionarm', name: 'Ramię Oriona (fragment Galaktyki)', sizeM: 9.5e19, sizeText: 'ok. 10 000 lat świetlnych', fact: 'W tym ramieniu spiralnym Drogi Mlecznej leży Słońce.' },
-  { id: 'milkyway', name: 'Droga Mleczna', sizeM: 9.5e20, sizeText: 'średnica ok. 100 000 lat św.', fact: '100–400 mld gwiazd; Słońce okrąża jej środek w ok. 230 mln lat.' },
-  { id: 'mwmc', name: 'Droga Mleczna i Obłoki Magellana', sizeM: 3.8e21, sizeText: 'ok. 400 000 lat świetlnych', fact: 'Obłoki Magellana to galaktyki karłowate krążące wokół naszej Galaktyki.' },
-  { id: 'localgroup', name: 'Grupa Lokalna galaktyk', sizeM: 9.5e22, sizeText: 'ok. 10 mln lat świetlnych', fact: 'Ponad 80 galaktyk; Droga Mleczna i Andromeda zderzą się za ok. 4,5 mld lat.' },
+  { id: 'atom', name: $t('Atom wodoru'), sizeM: 1e-10, sizeText: $t('średnica ok. 0,1 nm'), fact: $t('Gdyby atom był wielkości stadionu, jego jądro byłoby ziarnkiem grochu.') },
+  { id: 'glucose', name: $t('Cząsteczka glukozy'), sizeM: 9e-10, sizeText: $t('ok. 1 nm'), fact: $t('Cukier, z którego komórki czerpią energię: 24 atomy.') },
+  { id: 'dna', name: $t('Podwójna helisa DNA'), sizeM: 3.4e-9, sizeText: $t('jeden skręt 3,4 nm'), fact: $t('DNA z jednej komórki rozciągnięte miałoby ok. 2 metrów.') },
+  { id: 'ribosome', name: $t('Rybosom'), sizeM: 2.5e-8, sizeText: $t('ok. 25 nm'), fact: $t('Komórkowa „fabryka” białek – w każdej komórce są ich miliony.') },
+  { id: 'virus', name: $t('Koronawirus'), sizeM: 1.2e-7, sizeText: $t('ok. 120 nm z kolcami'), fact: $t('Jest ok. 15 razy mniejszy od bakterii. Kolcami przyczepia się do komórek.') },
+  { id: 'bacterium', name: $t('Bakteria E. coli'), sizeM: 2e-6, sizeText: $t('długość 2 µm'), fact: $t('Na główce szpilki zmieściłoby się ich ok. pół miliona.') },
+  { id: 'rbc', name: $t('Czerwona krwinka'), sizeM: 7.5e-6, sizeText: $t('średnica 7,5 µm'), fact: $t('W jednej kropli krwi jest ich ok. 250 milionów.') },
+  { id: 'pollen', name: $t('Ziarno pyłku'), sizeM: 3e-5, sizeText: $t('ok. 30 µm'), fact: $t('Kolce pomagają mu przyczepić się do owadów.') },
+  { id: 'hair', name: $t('Włos ludzki'), sizeM: 4.2e-4, sizeText: $t('grubość 0,07 mm'), fact: $t('Rośnie ok. 1 cm na miesiąc. Pokrywają go łuski jak dachówki.') },
+  { id: 'ant', name: $t('Mrówka'), sizeM: 5e-3, sizeText: $t('długość 5 mm'), fact: $t('Potrafi unieść ciężar 10–50 razy większy od siebie.') },
+  { id: 'coin', name: $t('Moneta 1 zł'), sizeM: 0.023, sizeText: $t('średnica 23 mm'), fact: $t('Na jej średnicy zmieszczą się ok. 4 mrówki.') },
+  { id: 'mouse', name: $t('Mysz'), sizeM: 0.12, sizeText: $t('ciało ok. 8 cm + ogon'), fact: $t('Przeciśnie się przez otwór szerokości ołówka.') },
+  { id: 'human', name: $t('Człowiek'), sizeM: 1.75, sizeText: $t('wzrost 1,75 m'), fact: $t('Składa się z ok. 30 bilionów komórek.') },
+  { id: 'bus', name: $t('Autobus'), sizeM: 12, sizeText: $t('długość 12 m'), fact: $t('Mieści ok. 100 pasażerów.') },
+  { id: 'whale', name: $t('Płetwal błękitny'), sizeM: 30, sizeText: $t('długość 30 m'), fact: $t('Największe zwierzę w historii Ziemi – większe od dinozaurów.') },
+  { id: 'eiffel', name: $t('Wieża Eiffla'), sizeM: 330, sizeText: $t('wysokość 330 m'), fact: $t('Latem jest o ok. 15 cm wyższa – stal rozszerza się od ciepła.') },
+  { id: 'burj', name: 'Burj Khalifa', sizeM: 828, sizeText: $t('wysokość 828 m'), fact: $t('Najwyższy budynek świata (Dubaj), 163 piętra.') },
+  { id: 'everest', name: 'Mount Everest', sizeM: 8849, sizeText: $t('wysokość 8849 m n.p.m.'), fact: $t('Najwyższy szczyt Ziemi; rośnie ok. 4 mm na rok.') },
+  { id: 'phobos', name: $t('Fobos (księżyc Marsa)'), sizeM: 2.25e4, sizeText: $t('ok. 22 km'), fact: $t('Krąży tak nisko, że za kilkadziesiąt mln lat rozpadnie się lub spadnie na Marsa.') },
+  { id: 'amalthea', name: $t('Amaltea (księżyc Jowisza)'), sizeM: 1.67e5, sizeText: $t('ok. 167 km'), fact: $t('Jedno z najbardziej czerwonych ciał w Układzie Słonecznym.') },
+  { id: 'enceladus', name: 'Enceladus', sizeM: 5.04e5, sizeText: $t('średnica 504 km'), fact: $t('Z gejzerów tryska woda z podziemnego oceanu.') },
+  { id: 'moon', name: $t('Księżyc'), sizeM: 3.474e6, sizeText: $t('średnica 3474 km'), fact: $t('Oddala się od Ziemi o ok. 3,8 cm rocznie.') },
+  { id: 'earth', name: $t('Ziemia'), sizeM: 12742e3, sizeText: $t('średnica 12 742 km'), fact: $t('Gdyby była wielkości jabłka, Everest byłby cieńszy niż jego skórka.') },
+  { id: 'jupiter', name: $t('Jowisz'), sizeM: 1.398e8, sizeText: $t('średnica 139 820 km'), fact: $t('Zmieściłoby się w nim ok. 1300 Ziem.') },
+  { id: 'sun', name: $t('Słońce'), sizeM: 1.3927e9, sizeText: $t('średnica 1,39 mln km'), fact: $t('Jego światło leci do Ziemi ok. 8 minut.') },
+  { id: 'arcturus', name: $t('Arktur (czerwony olbrzym)'), sizeM: 3.54e10, sizeText: $t('średnica ok. 35 mln km (25× Słońce)'), fact: $t('Jedna z najjaśniejszych gwiazd na niebie (gwiazdozbiór Wolarza).') },
+  { id: 'betelgeuse', name: $t('Betelgeza (nadolbrzym)'), sizeM: 1.06e12, sizeText: $t('średnica ok. 1 mld km (760× Słońce)'), fact: $t('Postawiona w miejscu Słońca sięgałaby za orbitę Marsa.') },
+  { id: 'solarsystem', name: $t('Układ Słoneczny'), sizeM: 9e12, sizeText: $t('orbita Neptuna: ok. 9 mld km'), fact: $t('Światło przelatuje go w ok. 8 godzin.') },
+  { id: 'heliosphere', name: $t('Heliosfera'), sizeM: 3.6e13, sizeText: $t('ok. 240 j.a. (bańka wiatru słonecznego)'), fact: $t('Sondy Voyager 1 i 2 wyleciały poza nią w 2012 i 2018 roku.') },
+  { id: 'sedna', name: $t('Orbita Sedny'), sizeM: 1.5e14, sizeText: $t('ok. 1000 j.a.'), fact: $t('Sedna okrąża Słońce raz na ok. 11 400 lat.') },
+  { id: 'hills', name: $t('Wewnętrzny obłok Oorta (hipotetyczny)'), sizeM: 6e15, sizeText: $t('ok. 40 000 j.a.'), fact: $t('Przypuszczalny rezerwuar komet – nikt go jeszcze nie zaobserwował.') },
+  { id: 'oort', name: $t('Obłok Oorta'), sizeM: 3e16, sizeText: $t('ok. 3 lata świetlne'), fact: $t('Sięga prawie do połowy drogi do najbliższej gwiazdy.') },
+  { id: 'neareststars', name: $t('Najbliższe gwiazdy'), sizeM: 2.27e17, sizeText: $t('kula o promieniu 12 lat św.'), fact: $t('Najbliższa – Proxima Centauri – jest 4,2 roku świetlnego od nas.') },
+  { id: 'pleiades', name: $t('Gromada Plejad'), sizeM: 7.6e17, sizeText: $t('ok. 80 lat świetlnych'), fact: $t('Młode gwiazdy (ok. 100 mln lat), widoczne gołym okiem zimą.') },
+  { id: 'localbubble', name: $t('Bąbel Lokalny'), sizeM: 9.5e18, sizeText: $t('ok. 1000 lat świetlnych'), fact: $t('Rozrzedzona „bańka” wydmuchana przez wybuchy supernowych – Słońce jest w środku.') },
+  { id: 'orionarm', name: $t('Ramię Oriona (fragment Galaktyki)'), sizeM: 9.5e19, sizeText: $t('ok. 10 000 lat świetlnych'), fact: $t('W tym ramieniu spiralnym Drogi Mlecznej leży Słońce.') },
+  { id: 'milkyway', name: $t('Droga Mleczna'), sizeM: 9.5e20, sizeText: $t('średnica ok. 100 000 lat św.'), fact: $t('100–400 mld gwiazd; Słońce okrąża jej środek w ok. 230 mln lat.') },
+  { id: 'mwmc', name: $t('Droga Mleczna i Obłoki Magellana'), sizeM: 3.8e21, sizeText: $t('ok. 400 000 lat świetlnych'), fact: $t('Obłoki Magellana to galaktyki karłowate krążące wokół naszej Galaktyki.') },
+  { id: 'localgroup', name: $t('Grupa Lokalna galaktyk'), sizeM: 9.5e22, sizeText: $t('ok. 10 mln lat świetlnych'), fact: $t('Ponad 80 galaktyk; Droga Mleczna i Andromeda zderzą się za ok. 4,5 mld lat.') },
 ];
 
 // --- Tryb 7: Droga Mleczna – od całej Galaktyki do Słońca ---------------------
@@ -472,30 +473,30 @@ const TEXTURE_PATH = 'textures/';   // folder z teksturami (patrz textures/READM
 //  rings     – pierścienie: promień wewn./zewn. [km], styl rysowania
 //  info      – tabliczka (Tryb 2): wiersze danych i ciekawostka
 const BODIES = [
-  { id: 'sun', name: 'Słońce', radiusKm: 696340, au: 0, periodDays: 0, L0: 0, tilt: 7.25, color: 0xffcc44, type: 'star', texture: '2k_sun.jpg',
-    info: { rows: [['Średnica', '1 392 700 km'], ['Obieg Galaktyki', '~230 mln lat'], ['Temperatura jądra', '~15 mln °C']], fact: 'Zmieściłoby się w nim ok. 1,3 mln Ziem.' } },
-  { id: 'mercury', name: 'Merkury', radiusKm: 2439.7, au: 0.387, periodDays: 87.969, L0: 252.25, tilt: 0.03, color: 0xa8a29a, type: 'rocky', texture: '2k_mercury.jpg',
-    info: { rows: [['Średnica', '4 879 km'], ['Okres obiegu', '88 dni'], ['Od Słońca', '57,9 mln km']], fact: 'Jedna doba słoneczna trwa tu 176 ziemskich dni.' } },
-  { id: 'venus', name: 'Wenus', radiusKm: 6051.8, au: 0.723, periodDays: 224.70, L0: 181.98, tilt: 177.4, color: 0xe8c47c, type: 'rocky', texture: '2k_venus_surface.jpg',
-    info: { rows: [['Średnica', '12 104 km'], ['Okres obiegu', '225 dni'], ['Od Słońca', '108,2 mln km']], fact: 'Najgorętsza planeta: ok. 465 °C przy powierzchni.' } },
-  { id: 'earth', name: 'Ziemia', radiusKm: 6371.0, au: 1.000, periodDays: 365.26, L0: 100.46, tilt: 23.44, color: 0x3d7fe0, type: 'rocky', texture: '2k_earth_daymap.jpg',
-    info: { rows: [['Średnica', '12 742 km'], ['Okres obiegu', '365,25 dnia'], ['Od Słońca', '149,6 mln km']], fact: 'Jedyne znane miejsce we Wszechświecie z życiem.' } },
+  { id: 'sun', name: $t('Słońce'), radiusKm: 696340, au: 0, periodDays: 0, L0: 0, tilt: 7.25, color: 0xffcc44, type: 'star', texture: '2k_sun.jpg',
+    info: { rows: [[$t('Średnica'), $t('1 392 700 km')], [$t('Obieg Galaktyki'), $t('~230 mln lat')], [$t('Temperatura jądra'), $t('~15 mln °C')]], fact: $t('Zmieściłoby się w nim ok. 1,3 mln Ziem.') } },
+  { id: 'mercury', name: $t('Merkury'), radiusKm: 2439.7, au: 0.387, periodDays: 87.969, L0: 252.25, tilt: 0.03, color: 0xa8a29a, type: 'rocky', texture: '2k_mercury.jpg',
+    info: { rows: [[$t('Średnica'), $t('4 879 km')], [$t('Okres obiegu'), $t('88 dni')], [$t('Od Słońca'), $t('57,9 mln km')]], fact: $t('Jedna doba słoneczna trwa tu 176 ziemskich dni.') } },
+  { id: 'venus', name: $t('Wenus'), radiusKm: 6051.8, au: 0.723, periodDays: 224.70, L0: 181.98, tilt: 177.4, color: 0xe8c47c, type: 'rocky', texture: '2k_venus_surface.jpg',
+    info: { rows: [[$t('Średnica'), $t('12 104 km')], [$t('Okres obiegu'), $t('225 dni')], [$t('Od Słońca'), $t('108,2 mln km')]], fact: $t('Najgorętsza planeta: ok. 465 °C przy powierzchni.') } },
+  { id: 'earth', name: $t('Ziemia'), radiusKm: 6371.0, au: 1.000, periodDays: 365.26, L0: 100.46, tilt: 23.44, color: 0x3d7fe0, type: 'rocky', texture: '2k_earth_daymap.jpg',
+    info: { rows: [[$t('Średnica'), $t('12 742 km')], [$t('Okres obiegu'), $t('365,25 dnia')], [$t('Od Słońca'), $t('149,6 mln km')]], fact: $t('Jedyne znane miejsce we Wszechświecie z życiem.') } },
   { id: 'mars', name: 'Mars', radiusKm: 3389.5, au: 1.524, periodDays: 686.98, L0: 355.45, tilt: 25.19, color: 0xd0562a, type: 'rocky', texture: '2k_mars.jpg',
-    info: { rows: [['Średnica', '6 779 km'], ['Okres obiegu', '687 dni'], ['Od Słońca', '227,9 mln km']], fact: 'Ma najwyższy wulkan w Układzie: Olympus Mons (~22 km).' } },
-  { id: 'jupiter', name: 'Jowisz', radiusKm: 69911, au: 5.203, periodDays: 4332.6, L0: 34.40, tilt: 3.13, color: 0xd9b98c, type: 'gas', texture: '2k_jupiter.jpg',
+    info: { rows: [[$t('Średnica'), $t('6 779 km')], [$t('Okres obiegu'), $t('687 dni')], [$t('Od Słońca'), $t('227,9 mln km')]], fact: $t('Ma najwyższy wulkan w Układzie: Olympus Mons (~22 km).') } },
+  { id: 'jupiter', name: $t('Jowisz'), radiusKm: 69911, au: 5.203, periodDays: 4332.6, L0: 34.40, tilt: 3.13, color: 0xd9b98c, type: 'gas', texture: '2k_jupiter.jpg',
     rings: [ { innerKm: 100000, outerKm: 129000, style: 'faint', color: 0x9a8a78, alpha: 0.22 } ],
-    info: { rows: [['Średnica', '139 820 km'], ['Okres obiegu', '11,9 roku'], ['Od Słońca', '778,5 mln km']], fact: 'Wielka Czerwona Plama to burza większa od Ziemi.' } },
+    info: { rows: [[$t('Średnica'), $t('139 820 km')], [$t('Okres obiegu'), $t('11,9 roku')], [$t('Od Słońca'), $t('778,5 mln km')]], fact: $t('Wielka Czerwona Plama to burza większa od Ziemi.') } },
   { id: 'saturn', name: 'Saturn', radiusKm: 58232, au: 9.537, periodDays: 10759, L0: 49.94, tilt: 26.73, color: 0xe6d29a, type: 'gas', texture: '2k_saturn.jpg',
     rings: [ { innerKm: 74500, outerKm: 140220, style: 'saturn', color: 0xe0cfa0, texture: '2k_saturn_ring_alpha.png' } ],
-    info: { rows: [['Średnica', '116 460 km'], ['Okres obiegu', '29,5 roku'], ['Od Słońca', '1,43 mld km']], fact: 'Jego średnia gęstość jest mniejsza niż gęstość wody.' } },
-  { id: 'uranus', name: 'Uran', radiusKm: 25362, au: 19.19, periodDays: 30688, L0: 313.23, tilt: 97.77, color: 0x9fdbe6, type: 'ice', texture: '2k_uranus.jpg',
+    info: { rows: [[$t('Średnica'), $t('116 460 km')], [$t('Okres obiegu'), $t('29,5 roku')], [$t('Od Słońca'), $t('1,43 mld km')]], fact: $t('Jego średnia gęstość jest mniejsza niż gęstość wody.') } },
+  { id: 'uranus', name: $t('Uran'), radiusKm: 25362, au: 19.19, periodDays: 30688, L0: 313.23, tilt: 97.77, color: 0x9fdbe6, type: 'ice', texture: '2k_uranus.jpg',
     rings: [ { innerKm: 41000, outerKm: 52000, style: 'lines', color: 0xc8d8e0, alpha: 0.8, lines: [41837, 42234, 42571, 44718, 45661, 47176, 47627, 48300, 51149] } ],
-    info: { rows: [['Średnica', '50 724 km'], ['Okres obiegu', '84 lata'], ['Od Słońca', '2,87 mld km']], fact: 'Obraca się „na boku” – oś nachylona o 98°.' } },
-  { id: 'neptune', name: 'Neptun', radiusKm: 24622, au: 30.07, periodDays: 60182, L0: 304.88, tilt: 28.32, color: 0x4a6fe0, type: 'ice', texture: '2k_neptune.jpg',
+    info: { rows: [[$t('Średnica'), $t('50 724 km')], [$t('Okres obiegu'), $t('84 lata')], [$t('Od Słońca'), $t('2,87 mld km')]], fact: $t('Obraca się „na boku” – oś nachylona o 98°.') } },
+  { id: 'neptune', name: $t('Neptun'), radiusKm: 24622, au: 30.07, periodDays: 60182, L0: 304.88, tilt: 28.32, color: 0x4a6fe0, type: 'ice', texture: '2k_neptune.jpg',
     rings: [ { innerKm: 40000, outerKm: 64000, style: 'lines', color: 0xb8c0d0, alpha: 0.6, lines: [41900, 53200, 57200, 62932] } ],
-    info: { rows: [['Średnica', '49 244 km'], ['Okres obiegu', '164,8 roku'], ['Od Słońca', '4,5 mld km']], fact: 'Wieją tu najszybsze wiatry: ponad 2000 km/h.' } },
-  { id: 'pluto', name: 'Pluton', radiusKm: 1188.3, au: 39.48, periodDays: 90560, L0: 238.93, tilt: 122.5, color: 0xd2bfa4, type: 'rocky', texture: '2k_pluto.jpg',
-    info: { rows: [['Średnica', '2 377 km'], ['Okres obiegu', '248 lat'], ['Od Słońca', '5,9 mld km']], fact: 'Planeta karłowata z lodowymi górami i równiną w kształcie serca.' } },
+    info: { rows: [[$t('Średnica'), $t('49 244 km')], [$t('Okres obiegu'), $t('164,8 roku')], [$t('Od Słońca'), $t('4,5 mld km')]], fact: $t('Wieją tu najszybsze wiatry: ponad 2000 km/h.') } },
+  { id: 'pluto', name: $t('Pluton'), radiusKm: 1188.3, au: 39.48, periodDays: 90560, L0: 238.93, tilt: 122.5, color: 0xd2bfa4, type: 'rocky', texture: '2k_pluto.jpg',
+    info: { rows: [[$t('Średnica'), $t('2 377 km')], [$t('Okres obiegu'), $t('248 lat')], [$t('Od Słońca'), $t('5,9 mld km')]], fact: $t('Planeta karłowata z lodowymi górami i równiną w kształcie serca.') } },
 ];
 
 // Orbity eliptyczne i obrót wokół osi: e = mimośród, peri = długość peryhelium [°], rot = doba gwiazdowa [dni]
@@ -513,65 +514,65 @@ const ORBIT_ELEMENTS = {
   pluto: { e: 0.2488, peri: 224.07, rot: -6.387 },
 };
 // Okresy obiegu księżyców [dni] (ujemny = obieg wsteczny)
-const MOON_PERIODS = {
+const MOON_PERIODS = Object.fromEntries(Object.entries({
   'Księżyc': 27.32, Fobos: 0.319, Deimos: 1.263, Io: 1.769, Europa: 3.551, Ganimedes: 7.155, Kallisto: 16.69,
   Mimas: 0.942, Enceladus: 1.370, Tetyda: 1.888, Dione: 2.737, Rea: 4.518, Tytan: 15.95, Japet: 79.32,
   Miranda: 1.413, Ariel: 2.520, Umbriel: 4.144, Tytania: 8.706, Oberon: 13.46, Proteus: 1.122, Tryton: -5.877, Charon: 6.387,
-};
+}).map(([k, v]) => [$t(k), v]));
 
 // Księżyce: promień [km], promień orbity [km], kolor, incl = nachylenie orbity względem równika planety [stopnie].
 // Te z polem "id" pojawiają się też w Trybie 2 (obok swojej planety, w prawdziwej skali) i można je przeciąć.
 const MOONS = {
-  earth:   [ { id: 'moon', name: 'Księżyc', radiusKm: 1737.4, aKm: 384400, color: 0xbdbdbd, incl: -18.3, type: 'rocky', texture: '2k_moon.jpg',
-               info: { rows: [['Średnica', '3 474 km'], ['Obiega Ziemię w', '27,3 dnia'], ['Od Ziemi', '384 400 km']], fact: 'Zawsze zwrócony do Ziemi tą samą stroną.' } } ],
-  mars:    [ { name: 'Fobos', radiusKm: 11.3, aKm: 9376, color: 0x8f7f70 },
+  earth:   [ { id: 'moon', name: $t('Księżyc'), radiusKm: 1737.4, aKm: 384400, color: 0xbdbdbd, incl: -18.3, type: 'rocky', texture: '2k_moon.jpg',
+               info: { rows: [[$t('Średnica'), $t('3 474 km')], [$t('Obiega Ziemię w'), $t('27,3 dnia')], [$t('Od Ziemi'), $t('384 400 km')]], fact: $t('Zawsze zwrócony do Ziemi tą samą stroną.') } } ],
+  mars:    [ { name: $t('Fobos'), radiusKm: 11.3, aKm: 9376, color: 0x8f7f70 },
              { name: 'Deimos', radiusKm: 6.2, aKm: 23463, color: 0xa39282 } ],
   jupiter: [ { id: 'io', name: 'Io', radiusKm: 1821.6, aKm: 421700, color: 0xe8d44d, type: 'volcanic',
-               info: { rows: [['Średnica', '3 643 km'], ['Obiega Jowisza w', '1,77 dnia'], ['Od Jowisza', '421 700 km']], fact: 'Najbardziej wulkaniczne ciało Układu: ponad 400 czynnych wulkanów.' } },
+               info: { rows: [[$t('Średnica'), $t('3 643 km')], [$t('Obiega Jowisza w'), $t('1,77 dnia')], [$t('Od Jowisza'), $t('421 700 km')]], fact: $t('Najbardziej wulkaniczne ciało Układu: ponad 400 czynnych wulkanów.') } },
              { id: 'europa', name: 'Europa', radiusKm: 1560.8, aKm: 671034, color: 0xd8c8a8, type: 'icy',
-               info: { rows: [['Średnica', '3 122 km'], ['Obiega Jowisza w', '3,55 dnia'], ['Od Jowisza', '671 000 km']], fact: 'Pod lodem kryje słony ocean z ok. 2× większą ilością wody niż na Ziemi.' } },
-             { id: 'ganymede', name: 'Ganimedes', radiusKm: 2634.1, aKm: 1070412, color: 0x9e9284, type: 'rocky',
-               info: { rows: [['Średnica', '5 268 km'], ['Obiega Jowisza w', '7,15 dnia'], ['Od Jowisza', '1,07 mln km']], fact: 'Największy księżyc – większy od Merkurego; ma własne pole magnetyczne.' } },
-             { id: 'callisto', name: 'Kallisto', radiusKm: 2410.3, aKm: 1882709, color: 0x6e6255, type: 'rocky',
-               info: { rows: [['Średnica', '4 821 km'], ['Obiega Jowisza w', '16,7 dnia'], ['Od Jowisza', '1,88 mln km']], fact: 'Najbardziej pokryte kraterami ciało w Układzie Słonecznym.' } } ],
+               info: { rows: [[$t('Średnica'), $t('3 122 km')], [$t('Obiega Jowisza w'), $t('3,55 dnia')], [$t('Od Jowisza'), $t('671 000 km')]], fact: $t('Pod lodem kryje słony ocean z ok. 2× większą ilością wody niż na Ziemi.') } },
+             { id: 'ganymede', name: $t('Ganimedes'), radiusKm: 2634.1, aKm: 1070412, color: 0x9e9284, type: 'rocky',
+               info: { rows: [[$t('Średnica'), $t('5 268 km')], [$t('Obiega Jowisza w'), $t('7,15 dnia')], [$t('Od Jowisza'), $t('1,07 mln km')]], fact: $t('Największy księżyc – większy od Merkurego; ma własne pole magnetyczne.') } },
+             { id: 'callisto', name: $t('Kallisto'), radiusKm: 2410.3, aKm: 1882709, color: 0x6e6255, type: 'rocky',
+               info: { rows: [[$t('Średnica'), $t('4 821 km')], [$t('Obiega Jowisza w'), $t('16,7 dnia')], [$t('Od Jowisza'), $t('1,88 mln km')]], fact: $t('Najbardziej pokryte kraterami ciało w Układzie Słonecznym.') } } ],
   saturn:  [ { name: 'Mimas', radiusKm: 198.2, aKm: 185539, color: 0xc9c9c9 },
              { id: 'enceladus', name: 'Enceladus', radiusKm: 252.1, aKm: 237948, color: 0xf2f6ff, type: 'icy',
-               info: { rows: [['Średnica', '504 km'], ['Obiega Saturna w', '1,37 dnia'], ['Od Saturna', '238 000 km']], fact: 'Z gejzerów na biegunie południowym tryska woda z podziemnego oceanu.' } },
-             { name: 'Tetyda', radiusKm: 531.1, aKm: 294619, color: 0xdadada },
+               info: { rows: [[$t('Średnica'), '504 km'], [$t('Obiega Saturna w'), $t('1,37 dnia')], [$t('Od Saturna'), $t('238 000 km')]], fact: $t('Z gejzerów na biegunie południowym tryska woda z podziemnego oceanu.') } },
+             { name: $t('Tetyda'), radiusKm: 531.1, aKm: 294619, color: 0xdadada },
              { name: 'Dione', radiusKm: 561.4, aKm: 377396, color: 0xcfcfcf },
-             { name: 'Rea', radiusKm: 763.8, aKm: 527108, color: 0xc4c4c4 },
-             { id: 'titan', name: 'Tytan', radiusKm: 2574.7, aKm: 1221870, color: 0xe3a857, type: 'ice',
-               info: { rows: [['Średnica', '5 150 km'], ['Obiega Saturna w', '15,9 dnia'], ['Od Saturna', '1,22 mln km']], fact: 'Ma gęstą atmosferę oraz jeziora i rzeki ciekłego metanu.' } },
-             { name: 'Japet', radiusKm: 734.5, aKm: 3560820, color: 0x9a8b78, incl: 15.5 } ],
+             { name: $t('Rea'), radiusKm: 763.8, aKm: 527108, color: 0xc4c4c4 },
+             { id: 'titan', name: $t('Tytan'), radiusKm: 2574.7, aKm: 1221870, color: 0xe3a857, type: 'ice',
+               info: { rows: [[$t('Średnica'), $t('5 150 km')], [$t('Obiega Saturna w'), $t('15,9 dnia')], [$t('Od Saturna'), $t('1,22 mln km')]], fact: $t('Ma gęstą atmosferę oraz jeziora i rzeki ciekłego metanu.') } },
+             { name: $t('Japet'), radiusKm: 734.5, aKm: 3560820, color: 0x9a8b78, incl: 15.5 } ],
   uranus:  [ { name: 'Miranda', radiusKm: 235.8, aKm: 129390, color: 0xb5b5b5 },
              { name: 'Ariel', radiusKm: 578.9, aKm: 191020, color: 0xc8c8c8 },
              { name: 'Umbriel', radiusKm: 584.7, aKm: 266000, color: 0x7d7d7d },
-             { name: 'Tytania', radiusKm: 788.4, aKm: 435910, color: 0xb8aea4 },
+             { name: $t('Tytania'), radiusKm: 788.4, aKm: 435910, color: 0xb8aea4 },
              { name: 'Oberon', radiusKm: 761.4, aKm: 583520, color: 0xa69c92 } ],
   neptune: [ { name: 'Proteus', radiusKm: 210, aKm: 117647, color: 0x7a7a7a },
-             { id: 'triton', name: 'Tryton', radiusKm: 1353.4, aKm: 354759, color: 0xd9cbc2, incl: 157, type: 'icy',
-               info: { rows: [['Średnica', '2 707 km'], ['Obiega Neptuna w', '5,88 dnia (wstecz!)'], ['Od Neptuna', '354 800 km']], fact: 'Krąży „pod prąd” – to pewnie przechwycony obiekt z Pasa Kuipera.' } } ],
+             { id: 'triton', name: $t('Tryton'), radiusKm: 1353.4, aKm: 354759, color: 0xd9cbc2, incl: 157, type: 'icy',
+               info: { rows: [[$t('Średnica'), $t('2 707 km')], [$t('Obiega Neptuna w'), $t('5,88 dnia (wstecz!)')], [$t('Od Neptuna'), $t('354 800 km')]], fact: $t('Krąży „pod prąd” – to pewnie przechwycony obiekt z Pasa Kuipera.') } } ],
   pluto:   [ { id: 'charon', name: 'Charon', radiusKm: 606, aKm: 19591, color: 0xa8a39a, type: 'rocky',
-               info: { rows: [['Średnica', '1 212 km'], ['Obiega Plutona w', '6,39 dnia'], ['Od Plutona', '19 600 km']], fact: 'Tak duży, że Pluton i Charon krążą wokół punktu między nimi.' } } ],
+               info: { rows: [[$t('Średnica'), $t('1 212 km')], [$t('Obiega Plutona w'), $t('6,39 dnia')], [$t('Od Plutona'), $t('19 600 km')]], fact: $t('Tak duży, że Pluton i Charon krążą wokół punktu między nimi.') } } ],
 };
 
 // Tryb 4: niezwykłe obiekty. displayRadiusM = rozmiar w goglach (NIE w skali), radiusKm = prawdziwy promień (do warstw).
 const OBJECTS = [
-  { id: 'blackhole', name: 'Czarna dziura', visual: 'blackhole', displayRadiusM: 0.11, cuttable: false, pickFactor: 3, extentFactor: 5, color: 0xffa040,
-    info: { rows: [['Przykład', 'Sagittarius A* (centrum Galaktyki)'], ['Masa', '4,3 mln mas Słońca'], ['Horyzont zdarzeń', '⌀ ok. 24 mln km (17 Słońc)'], ['Odległość', '26 700 lat świetlnych']],
-      fact: 'Spod horyzontu zdarzeń nic nie ucieka – nawet światło. Dlatego tej kuli nie da się przeciąć!' } },
-  { id: 'neutronstar', name: 'Gwiazda neutronowa (pulsar)', visual: 'pulsar', radiusKm: 12, displayRadiusM: 0.12, pickFactor: 1.4, extentFactor: 2, color: 0xc8dcff,
-    info: { rows: [['Średnica', 'ok. 24 km (jak duże miasto)'], ['Masa', '1,4–2 masy Słońca'], ['Obrót', 'do 716 razy na sekundę']],
-      fact: 'Łyżeczka jej materii ważyłaby ok. miliarda ton.' } },
-  { id: 'whitedwarf', name: 'Biały karzeł (Syriusz B)', visual: 'whitedwarf', radiusKm: 5800, displayRadiusM: 0.13, pickFactor: 1.2, extentFactor: 1.6, color: 0xeef4ff,
-    info: { rows: [['Średnica', 'ok. 11 600 km (jak Ziemia)'], ['Masa', '~1 masa Słońca'], ['Temperatura', 'ok. 25 000 °C']],
-      fact: 'Tak skończy nasze Słońce – za ok. 6 mld lat.' } },
-  { id: 'earth', name: 'Ziemia (dla porównania)', visual: 'earth', radiusKm: 6371, displayRadiusM: 0.12, pickFactor: 1.1, extentFactor: 1.2, color: 0x3d7fe0, tilt: 23.44,
-    info: { rows: [['Średnica', '12 742 km'], ['Masa', '1/333 000 masy Słońca'], ['Porównaj', 'biały karzeł ma podobną średnicę!']],
-      fact: 'Gwiazda neutronowa jest 500 razy mniejsza od Ziemi, a cięższa od Słońca.' } },
-  { id: 'comet', name: 'Kometa 67P', visual: 'comet', displayRadiusM: 0.1, cuttable: false, pickFactor: 1.6, extentFactor: 2.5, color: 0x5a5652,
-    info: { rows: [['Jądro', '4,1 × 3,3 km'], ['Okres obiegu', '6,4 roku'], ['Badała ją', 'sonda Rosetta (2014–2016)']],
-      fact: '„Brudna kula śnieżna” z lodu, pyłu i związków organicznych. Warkocz zawsze wskazuje od Słońca.' } },
+  { id: 'blackhole', name: $t('Czarna dziura'), visual: 'blackhole', displayRadiusM: 0.11, cuttable: false, pickFactor: 3, extentFactor: 5, color: 0xffa040,
+    info: { rows: [[$t('Przykład'), $t('Sagittarius A* (centrum Galaktyki)')], [$t('Masa'), $t('4,3 mln mas Słońca')], [$t('Horyzont zdarzeń'), $t('⌀ ok. 24 mln km (17 Słońc)')], [$t('Odległość'), $t('26 700 lat świetlnych')]],
+      fact: $t('Spod horyzontu zdarzeń nic nie ucieka – nawet światło. Dlatego tej kuli nie da się przeciąć!') } },
+  { id: 'neutronstar', name: $t('Gwiazda neutronowa (pulsar)'), visual: 'pulsar', radiusKm: 12, displayRadiusM: 0.12, pickFactor: 1.4, extentFactor: 2, color: 0xc8dcff,
+    info: { rows: [[$t('Średnica'), $t('ok. 24 km (jak duże miasto)')], [$t('Masa'), $t('1,4–2 masy Słońca')], [$t('Obrót'), $t('do 716 razy na sekundę')]],
+      fact: $t('Łyżeczka jej materii ważyłaby ok. miliarda ton.') } },
+  { id: 'whitedwarf', name: $t('Biały karzeł (Syriusz B)'), visual: 'whitedwarf', radiusKm: 5800, displayRadiusM: 0.13, pickFactor: 1.2, extentFactor: 1.6, color: 0xeef4ff,
+    info: { rows: [[$t('Średnica'), $t('ok. 11 600 km (jak Ziemia)')], [$t('Masa'), $t('~1 masa Słońca')], [$t('Temperatura'), $t('ok. 25 000 °C')]],
+      fact: $t('Tak skończy nasze Słońce – za ok. 6 mld lat.') } },
+  { id: 'earth', name: $t('Ziemia (dla porównania)'), visual: 'earth', radiusKm: 6371, displayRadiusM: 0.12, pickFactor: 1.1, extentFactor: 1.2, color: 0x3d7fe0, tilt: 23.44,
+    info: { rows: [[$t('Średnica'), $t('12 742 km')], [$t('Masa'), $t('1/333 000 masy Słońca')], [$t('Porównaj'), $t('biały karzeł ma podobną średnicę!')]],
+      fact: $t('Gwiazda neutronowa jest 500 razy mniejsza od Ziemi, a cięższa od Słońca.') } },
+  { id: 'comet', name: $t('Kometa 67P'), visual: 'comet', displayRadiusM: 0.1, cuttable: false, pickFactor: 1.6, extentFactor: 2.5, color: 0x5a5652,
+    info: { rows: [[$t('Jądro'), $t('4,1 × 3,3 km')], [$t('Okres obiegu'), $t('6,4 roku')], [$t('Badała ją'), $t('sonda Rosetta (2014–2016)')]],
+      fact: $t('„Brudna kula śnieżna” z lodu, pyłu i związków organicznych. Warkocz zawsze wskazuje od Słońca.') } },
 ];
 
 // =====================================================================
@@ -1017,8 +1018,8 @@ function placeLabel(label, pos, lift, angleDeg) {
 }
 
 function formatKm(km) {
-  if (km < 10) return km.toLocaleString('pl-PL', { maximumFractionDigits: 1 });
-  return Math.round(km).toLocaleString('pl-PL');
+  if (km < 10) return km.toLocaleString(LOCALE, { maximumFractionDigits: 1 });
+  return Math.round(km).toLocaleString(LOCALE);
 }
 
 // Tabliczka z nazwą, danymi, ciekawostką i legendą warstw wnętrza (z głębokościami)
@@ -1032,7 +1033,7 @@ function makeInfoLabel(def) {
   function paint(draw) {
     let y = pad;
     const text = (t, font, color, x = pad) => {
-      ctx.font = font;
+      fitFont(ctx, font, t, W - pad / 2 - x, 20);         // za długi napis -> mniejsza czcionka
       if (draw) { ctx.fillStyle = color; ctx.fillText(t, x, y); }
     };
     ctx.textBaseline = 'top';
@@ -1049,7 +1050,7 @@ function makeInfoLabel(def) {
     }
     if (layers.length) {
       y += 12;
-      text(def.radiusKm ? 'Wnętrze (głębokość od powierzchni):' : 'Wnętrze:', 'bold 32px system-ui, sans-serif', '#9fb3d9'); y += 44;
+      text(def.radiusKm ? $t('Wnętrze (głębokość od powierzchni):') : $t('Wnętrze:'), 'bold 32px system-ui, sans-serif', '#9fb3d9'); y += 44;
       layers.forEach((L, i) => {
         const inner = i + 1 < layers.length ? layers[i + 1].f : 0;
         if (draw) { ctx.fillStyle = L.color; ctx.fillRect(pad, y + 3, 28, 28); }
@@ -3351,7 +3352,7 @@ const people = [];
 }
 
 // --- "Kamera za ludzikiem": wybrany ludzik stoi przed Tobą (powiększony), a planeta kręci się pod nim ---
-const ACTION_NAMES = { walk: 'idzie', run: 'biegnie', idle: 'rozgląda się', wave: 'macha', squat: 'kuca', talk: 'rozmawia', approach: 'idzie do kogoś' };
+const ACTION_NAMES = { walk: $t('idzie'), run: $t('biegnie'), idle: $t('rozgląda się'), wave: $t('macha'), squat: $t('kuca'), talk: $t('rozmawia'), approach: $t('idzie do kogoś') };
 const followAnchor = new THREE.Vector3(), followFwd = new THREE.Vector3(0, 0, -1);
 const _fqL = new THREE.Quaternion(), _fqW = new THREE.Quaternion(), _fm = new THREE.Matrix4();
 function personWorldPos(P, out) {
@@ -3671,11 +3672,11 @@ function updatePeople(dt) {
 const M3_TEMPS = [-30, 15, 40, 80, 300];
 const M3_EVENTS = ['quake', 'volcano', 'tornado', 'tsunami', 'meteor', 'rocket', 'astronaut', 'greenhouse'];
 const M3_TEMP_NOTES = {
-  '-30': 'Epoka lodowa (−30°C): oceany zamarzły, ląd pod śniegiem',
+  '-30': $t('Epoka lodowa (−30°C): oceany zamarzły, ląd pod śniegiem'),
   15: '',
-  40: 'Upał (40°C): susza, trawa żółknie, topnieją lodowce',
-  80: 'Gorąco (80°C): oceany parują, rośliny usychają – ludzie schowali się w domach',
-  300: 'Piekło (300°C, Wenus ma ok. 460°C): woda wyparowała, skały się rozgrzewają',
+  40: $t('Upał (40°C): susza, trawa żółknie, topnieją lodowce'),
+  80: $t('Gorąco (80°C): oceany parują, rośliny usychają – ludzie schowali się w domach'),
+  300: $t('Piekło (300°C, Wenus ma ok. 460°C): woda wyparowała, skały się rozgrzewają'),
 };
 const m3W = { ready: false, T: 15, trans: null, event: null, note: '', tempNote: '', shake: new THREE.Group(), peopleHidden: false, dry: false };
 
@@ -4052,9 +4053,9 @@ const M3_SCENARIOS = {
         });
         ev.flash.material.opacity = Math.max(0, 0.9 - q * 0.6);
       }
-      return T < 3 ? 'Dwie płyty tektoniczne napierają na siebie (naprawdę ok. 2–5 cm na rok)'
-        : T < 12 ? 'Miliony lat w kilka sekund: płyty się zgniatają i wypiętrzają góry (tak powstały Himalaje)'
-        : 'Trzęsienie ziemi! Fale sejsmiczne rozchodzą się od epicentrum';
+      return T < 3 ? $t('Dwie płyty tektoniczne napierają na siebie (naprawdę ok. 2–5 cm na rok)')
+        : T < 12 ? $t('Miliony lat w kilka sekund: płyty się zgniatają i wypiętrzają góry (tak powstały Himalaje)')
+        : $t('Trzęsienie ziemi! Fale sejsmiczne rozchodzą się od epicentrum');
     },
   },
 
@@ -4115,9 +4116,9 @@ const M3_SCENARIOS = {
         if (!ev.burnT || T - ev.burnT > 1) { ev.burnT = T; m3KillTrees(d => d.angleTo(up) < front); }
       }
       m3W.land.material.emissive.setHex(T > 2.5 && T < 16 && m3W.T < 300 ? 0x120400 : (m3W.T >= 300 ? 0x2a0800 : 0));
-      return T < 2 ? 'Wulkan się budzi: ziemia drży, z krateru bucha dym'
-        : T < 14 ? 'Erupcja! Lawa (ok. 1100°C) spływa po zboczach, popiół leci wysoko w niebo'
-        : 'Lawa stygnie i zamienia się w czarną skałę – wulkan zbudował nowy ląd';
+      return T < 2 ? $t('Wulkan się budzi: ziemia drży, z krateru bucha dym')
+        : T < 14 ? $t('Erupcja! Lawa (ok. 1100°C) spływa po zboczach, popiół leci wysoko w niebo')
+        : $t('Lawa stygnie i zamienia się w czarną skałę – wulkan zbudował nowy ląd');
     },
   },
 
@@ -4183,7 +4184,7 @@ const M3_SCENARIOS = {
         // blisko domu – chowają się w środku; w polu – uciekają w bok od trąby
         for (const P of m3PeopleNear(here, 0.22)) if (!P.goal && !m3Shelter(P, 0.1)) m3Go(P, m3AwayPoint(P, here, 0.18), 'watch', true, here);
       }
-      return 'Tornado: powietrze wiruje z prędkością do ~300 km/h – drzewa są wyrywane, ludzie uciekają';
+      return $t('Tornado: powietrze wiruje z prędkością do ~300 km/h – drzewa są wyrywane, ludzie uciekają');
     },
   },
 
@@ -4252,9 +4253,9 @@ const M3_SCENARIOS = {
         const a = P.p.angleTo(c);
         if (a < front + 0.25 && a < 0.85 && m3Proc.height(P.p) < 0.12) { ev.ran.add(P); m3Go(P, m3Uphill(m3Uphill(P.p)), 'watch', true, c); }
       }
-      return T < 1.5 ? 'Trzęsienie ziemi pod dnem oceanu wypycha w górę ogromną masę wody'
-        : T < 13 ? 'Tsunami: na otwartym oceanie fala jest niska i bardzo szybka, przy brzegu rośnie i zalewa ląd'
-        : 'Woda się cofa – tsunami potrafi wedrzeć się kilka kilometrów w głąb lądu';
+      return T < 1.5 ? $t('Trzęsienie ziemi pod dnem oceanu wypycha w górę ogromną masę wody')
+        : T < 13 ? $t('Tsunami: na otwartym oceanie fala jest niska i bardzo szybka, przy brzegu rośnie i zalewa ląd')
+        : $t('Woda się cofa – tsunami potrafi wedrzeć się kilka kilometrów w głąb lądu');
     },
     end(ev) {
       if (m3W.water) { m3W.water.geometry.attributes.position.array.set(m3W.waterPos0); m3W.water.geometry.attributes.position.needsUpdate = true; }
@@ -4332,7 +4333,7 @@ const M3_SCENARIOS = {
       if (T < WARN) {
         ev.rock.position.lerpVectors(ev.far, ev.from, smooth(T / WARN) * 0.85 + (T / WARN) * 0.15);
         ev.glow.material.opacity = 0.4;
-        return 'Wykryto meteoryt! Czerwona linia: skąd leci i gdzie uderzy – ludzie uciekają z tego miejsca';
+        return $t('Wykryto meteoryt! Czerwona linia: skąd leci i gdzie uderzy – ludzie uciekają z tego miejsca');
       }
       if (T < HIT) {
         const f = ((T - WARN) / (HIT - WARN)) ** 2;
@@ -4345,7 +4346,7 @@ const M3_SCENARIOS = {
         ev.trail.geometry.attributes.position.setXYZ(1, _w1.x, _w1.y, _w1.z);
         ev.trail.geometry.attributes.position.needsUpdate = true;
         ev.path.material.opacity = 0.9 * (1 - f);
-        return 'Meteoryt wpada w atmosferę z prędkością ok. 20 km/s i rozgrzewa się do białości';
+        return $t('Meteoryt wpada w atmosferę z prędkością ok. 20 km/s i rozgrzewa się do białości');
       }
       if (!ev.hit) {
         ev.hit = true;
@@ -4387,8 +4388,8 @@ const M3_SCENARIOS = {
       });
       // pył przyciemnia Słońce na chwilę ("zima po uderzeniu")
       if (m3CosmosParts.light) m3CosmosParts.light.intensity = MODE3_SUN_LIGHT * (1 - 0.45 * Math.min(1, q / 2) * Math.min(1, (ev.dur - T) / 3));
-      return q < 4 ? 'Uderzenie! Powstał krater, fala uderzeniowa obiega okolicę, pył wzbija się w niebo'
-        : 'Pył zasłania Słońce – tak 66 mln lat temu zginęły dinozaury';
+      return q < 4 ? $t('Uderzenie! Powstał krater, fala uderzeniowa obiega okolicę, pył wzbija się w niebo')
+        : $t('Pył zasłania Słońce – tak 66 mln lat temu zginęły dinozaury');
     },
     end() { if (m3CosmosParts.light) m3CosmosParts.light.intensity = MODE3_SUN_LIGHT; },
   },
@@ -4457,7 +4458,7 @@ const M3_SCENARIOS = {
         }
       }
       if (T < 5) {
-        note = `Start rakiety za ${Math.ceil(5 - T)}… (żółty znacznik: miejsce startu) – ludzie przychodzą popatrzeć`;
+        note = $t`Start rakiety za ${Math.ceil(5 - T)}… (żółty znacznik: miejsce startu) – ludzie przychodzą popatrzeć`;
         const pulse = 0.5 + 0.5 * Math.sin(T * 6);
         m3SetRing(ev.marker, c, 0.03 + 0.008 * pulse, 0.003);
         ev.marker.material.opacity = 0.5 + 0.5 * pulse;
@@ -4467,7 +4468,7 @@ const M3_SCENARIOS = {
         r = ev.Rs + (Ro - ev.Rs) * smooth(u);
         phi = 0.55 * u * u;
         thrust = 1;
-        note = 'Start! Rakieta leci pionowo w górę, potem się przechyla, żeby nabrać prędkości w bok';
+        note = $t('Start! Rakieta leci pionowo w górę, potem się przechyla, żeby nabrać prędkości w bok');
         ev.smokeT = (ev.smokeT || 0) - dt;
         if (T < 7.5 && ev.smokeT <= 0) {
           ev.smokeT = 0.08;
@@ -4480,13 +4481,13 @@ const M3_SCENARIOS = {
         phi = tau < 2 ? 0.55 + 0.22 * tau + 0.07 * tau * tau : 1.27 + 0.5 * (tau - 2);
         r = Ro;
         thrust = tau < 1.5 ? 0.6 : 0;
-        note = 'Rakieta na orbicie: leci tak szybko w bok, że cały czas „spada” obok planety';
+        note = $t('Rakieta na orbicie: leci tak szybko w bok, że cały czas „spada” obok planety');
       } else {
         const tau = T - 18;
         phi = 4.27 + 0.5 * tau - 0.03 * tau * tau;
         r = Ro * Math.exp(0.38 * tau);
         thrust = tau < 3 ? 1 : 0.4;
-        note = 'Silnik znów pracuje: rakieta ucieka z orbity w daleki kosmos';
+        note = $t('Silnik znów pracuje: rakieta ucieka z orbity w daleki kosmos');
         const fade = Math.min(1, (ev.dur - T) / 3);
         ev.rocket.scale.setScalar(Math.max(0.01, fade));
         ev.trail.material.opacity = 0.55 * fade;
@@ -4521,10 +4522,10 @@ const M3_SCENARIOS = {
       const note = M3_SCENARIOS.rocket.update(ev, dt);
       m3RideUpdate(ev, dt);
       const T = ev.time;
-      return T < 5 ? `Siedzisz w rakiecie na wyrzutni – start za ${Math.ceil(5 - T)}…`
-        : T < 10 ? 'Start! Planeta zostaje w dole, przelatujesz przez chmury i atmosferę'
-        : T < 18 ? 'Jesteś na orbicie: pod Tobą przesuwa się planeta, niebo jest czarne'
-        : T < ev.dur - 2 ? 'Silnik znów pracuje – odlatujesz w daleki kosmos, planeta maleje' : note;
+      return T < 5 ? $t`Siedzisz w rakiecie na wyrzutni – start za ${Math.ceil(5 - T)}…`
+        : T < 10 ? $t('Start! Planeta zostaje w dole, przelatujesz przez chmury i atmosferę')
+        : T < 18 ? $t('Jesteś na orbicie: pod Tobą przesuwa się planeta, niebo jest czarne')
+        : T < ev.dur - 2 ? $t('Silnik znów pracuje – odlatujesz w daleki kosmos, planeta maleje') : note;
     },
     end(ev) { m3RideEnd(); },
   },
@@ -4574,8 +4575,8 @@ const M3_SCENARIOS = {
           } });
         } });
       }
-      return T < 20 ? `Efekt cieplarniany: CO₂ ${ppm} ppm, średnio ${temp}°C – ciepło (czerwone) coraz częściej wraca na planetę`
-        : 'Lodowce stopniały, poziom mórz wzrósł, upał – część ludzi chowa się w domach';
+      return T < 20 ? $t`Efekt cieplarniany: CO₂ ${ppm} ppm, średnio ${temp}°C – ciepło (czerwone) coraz częściej wraca na planetę`
+        : $t('Lodowce stopniały, poziom mórz wzrósł, upał – część ludzi chowa się w domach');
     },
   },
 };
@@ -4651,7 +4652,7 @@ function m3RideUpdate(ev, dt) {
   m3Cosmos.position.copy(m3Planet.position);
   m3Cosmos.quaternion.copy(m3Planet.quaternion).multiply(_rq1.copy(m3True).invert()).multiply(m3Base.cosmosQ);
   const alt = (p.length() - ev.Rs) / M3_R * 6371;
-  m3Ride.board.setText([`Wysokość: ${Math.max(0, alt).toFixed(0)} km (gdyby planeta była Ziemią)`, ev.time < 5 ? 'Odliczanie…' : ev.time < 18 ? 'Silnik: ' + (ev.flame.material.opacity > 0.3 ? 'PRACUJE' : 'wyłączony') : 'Kurs: daleki kosmos']);
+  m3Ride.board.setText([$t`Wysokość: ${Math.max(0, alt).toFixed(0)} km (gdyby planeta była Ziemią)`, ev.time < 5 ? $t('Odliczanie…') : ev.time < 18 ? $t('Silnik: ') + (ev.flame.material.opacity > 0.3 ? $t('PRACUJE') : $t('wyłączony')) : $t('Kurs: daleki kosmos')]);
 }
 function m3RideEnd() {
   if (!state.m3Ride) return;
@@ -4986,12 +4987,12 @@ const cosmos = (() => {
   }));
   web.frustumCulled = false;
   universe.add(web);
-  namedPlaces.push({ label: makeLabel('Gromada w Pannie (54 mln lat św.)'), pos: virgo.clone(), lift: 6 });
+  namedPlaces.push({ label: makeLabel($t('Gromada w Pannie (54 mln lat św.)')), pos: virgo.clone(), lift: 6 });
 
   const specs = [];
   // Nasza Grupa Lokalna w prawdziwej skali (1 m = 1 mln lat św.)
-  specs.push({ kind: 'barred', pos: new THREE.Vector3(0, -0.35, -0.7), size: 0.1, fixed: true, isMW: true, name: 'Droga Mleczna – tu jesteśmy', normal: new THREE.Vector3(0.2, 1, 0.3) });
-  specs.push({ kind: 'spiral2', pos: new THREE.Vector3(0.55, 0.25, -0.8).normalize().multiplyScalar(2.5), size: 0.22, fixed: true, name: 'Galaktyka Andromedy (2,5 mln lat św.)', normal: new THREE.Vector3(0.9, 0.35, 0.3) });
+  specs.push({ kind: 'barred', pos: new THREE.Vector3(0, -0.35, -0.7), size: 0.1, fixed: true, isMW: true, name: $t('Droga Mleczna – tu jesteśmy'), normal: new THREE.Vector3(0.2, 1, 0.3) });
+  specs.push({ kind: 'spiral2', pos: new THREE.Vector3(0.55, 0.25, -0.8).normalize().multiplyScalar(2.5), size: 0.22, fixed: true, name: $t('Galaktyka Andromedy (2,5 mln lat św.)'), normal: new THREE.Vector3(0.9, 0.35, 0.3) });
   const pickKind = () => { let r = rnd(); for (const k of GALAXY_KINDS) { if ((r -= k.share) <= 0) return k.kind; } return 'spiral2'; };
   while (specs.length < GALAXY_COUNT) {
     let p;
@@ -5076,9 +5077,9 @@ function layoutMode5() {
 }
 
 function formatLy(millions) {
-  if (millions >= 1000) return `${(millions / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} mld`;
-  if (millions >= 1) return `${millions.toLocaleString('pl-PL', { maximumFractionDigits: 1 })} mln`;
-  return `${Math.round(millions * 1000).toLocaleString('pl-PL')} tys.`;
+  if (millions >= 1000) return $t`${(millions / 1000).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} mld`;
+  if (millions >= 1) return $t`${millions.toLocaleString(LOCALE, { maximumFractionDigits: 1 })} mln`;
+  return $t`${Math.round(millions * 1000).toLocaleString(LOCALE)} tys.`;
 }
 
 // =====================================================================
@@ -5673,7 +5674,7 @@ for (const def of SCALE_OBJECTS) {
   const maxDim = Math.max(size.x, size.y, size.z);
   const extent = def.sizeM * maxDim;
   const label = makeLabel(`${def.name} · ${def.sizeText}`);
-  const info = makeInfoLabel({ name: def.name, info: { rows: [['Rozmiar', def.sizeText]], fact: def.fact } });
+  const info = makeInfoLabel({ name: def.name, info: { rows: [[$t('Rozmiar'), def.sizeText]], fact: def.fact } });
   for (const l of [label, info]) { l.material.depthTest = false; l.renderOrder = 40; }   // zawsze czytelne
   mode6Group.add(label, info);
   scaleItems.push({
@@ -5874,14 +5875,14 @@ function formatMeters(m) {
   const LY = 9.4607e15;
   if (m >= 1e15) {                                    // duże odległości w latach świetlnych
     const ly = m / LY;
-    if (ly >= 1e6) return `${(ly / 1e6).toLocaleString('pl-PL', { maximumSignificantDigits: 3 })} mln lat św.`;
-    if (ly >= 1e3) return `${(ly / 1e3).toLocaleString('pl-PL', { maximumSignificantDigits: 3 })} tys. lat św.`;
-    return `${ly.toLocaleString('pl-PL', { maximumSignificantDigits: 3 })} lat św.`;
+    if (ly >= 1e6) return $t`${(ly / 1e6).toLocaleString(LOCALE, { maximumSignificantDigits: 3 })} mln lat św.`;
+    if (ly >= 1e3) return $t`${(ly / 1e3).toLocaleString(LOCALE, { maximumSignificantDigits: 3 })} tys. lat św.`;
+    return $t`${ly.toLocaleString(LOCALE, { maximumSignificantDigits: 3 })} lat św.`;
   }
-  if (m >= 1e9) return `${(m / 1e9).toLocaleString('pl-PL', { maximumSignificantDigits: 3 })} mln km`;
+  if (m >= 1e9) return $t`${(m / 1e9).toLocaleString(LOCALE, { maximumSignificantDigits: 3 })} mln km`;
   const units = [[1e3, 'km'], [1, 'm'], [1e-2, 'cm'], [1e-3, 'mm'], [1e-6, 'µm'], [1e-9, 'nm']];
   for (const [u, name] of units) {
-    if (m >= u * 0.999) return `${(m / u).toLocaleString('pl-PL', { maximumSignificantDigits: 3 })} ${name}`;
+    if (m >= u * 0.999) return `${(m / u).toLocaleString(LOCALE, { maximumSignificantDigits: 3 })} ${name}`;
   }
   return `${m.toExponential(2)} m`;
 }
@@ -5943,7 +5944,7 @@ function updateScaleMode(dt) {
     if (it.label.visible) placeLabel(it.label, anchor, 0.02, LABEL_ANGLE_DEG * 1.2);
     if (it.info.visible) placeLabel(it.info, anchor, 0.02, INFO_LABEL_ANGLE_DEG * 0.8);
   });
-  scaleRuler.setText(`1 m w goglach = ${formatMeters(F)} naprawdę`);
+  scaleRuler.setText($t`1 m w goglach = ${formatMeters(F)} naprawdę`);
   const rp = _v2.copy(m6Origin).addScaledVector(m6Fwd, SCALE_DISTANCE_M * 0.85);
   rp.y = SCALE_BASELINE_Y_M - 0.04;
   const h = Math.max(0.05, rp.distanceTo(eyePos)) * Math.tan(1.8 * DEG);
@@ -6141,8 +6142,8 @@ const mw = (() => {
   near.userData.count = sets[0].p.length / 3 + sets[1].p.length / 3;
   mode7Group.add(near);
   // najbardziej znane gwiazdy (poświata + podpis); położenie liczone co klatkę (daleko = na niebie)
-  const namedList = [['Alfa Centauri (4,4 lat św.)', 4.37], ['Syriusz (8,6)', 8.6], ['Wega (25)', 25], ['Arktur (37)', 37], ['Gwiazda Polarna (430)', 433],
-    ['Plejady (444)', 444], ['Betelgeza (550)', 548], ['Mgławica Oriona (1340)', 1344]];
+  const namedList = [[$t('Alfa Centauri (4,4 lat św.)'), 4.37], [$t('Syriusz (8,6)'), 8.6], [$t('Wega (25)'), 25], [$t('Arktur (37)'), 37], [$t('Gwiazda Polarna (430)'), 433],
+    [$t('Plejady (444)'), 444], [$t('Betelgeza (550)'), 548], [$t('Mgławica Oriona (1340)'), 1344]];
   const named = namedList.map(([name, d], i) => {
     const dir = new THREE.Vector3(Math.cos(i * 2.4), (rnd() - 0.5) * 0.6, Math.sin(i * 2.4)).normalize();
     const sp = makeGlowSprite(0xfff0d0, 1, 1);
@@ -6193,11 +6194,11 @@ const mw = (() => {
   const earthMarker = makeMarker(0x6fb0ff, 10);
   mode7Group.add(marker, earthMarker);
   const labels = {
-    sun: makeLabel('Słońce'),
-    earth: makeLabel('Ziemia – tu jesteśmy'),
-    moon: makeLabel('Księżyc'),
-    center: makeLabel('Centrum Galaktyki (czarna dziura Sagittarius A*)'),
-    neptune: makeLabel('Orbita Neptuna'),
+    sun: makeLabel($t('Słońce')),
+    earth: makeLabel($t('Ziemia – tu jesteśmy')),
+    moon: makeLabel($t('Księżyc')),
+    center: makeLabel($t('Centrum Galaktyki (czarna dziura Sagittarius A*)')),
+    neptune: makeLabel($t('Orbita Neptuna')),
   };
   for (const l of Object.values(labels)) mode7Group.add(l);
   const matsOf = g => { const m = []; g.traverse(o => { if (o.material) { o.material.transparent = true; o.material.userData.baseOpacity = o.material.opacity; m.push(o.material); } }); return m; };
@@ -6457,7 +6458,7 @@ const journey = (() => {
   const sun = makeGlowSprite(0xfff0d0, 1, 1), sunCore = makeGlowSprite(0xffffff, 1, 1);
   sun.renderOrder = sunCore.renderOrder = 6;
   mode7Group.add(sun, sunCore);
-  const earthLabel = makeLabel('Ziemia · średnica 12 742 km');
+  const earthLabel = makeLabel($t('Ziemia · średnica 12 742 km'));
   mode7Group.add(earthLabel);
   // sieć kosmiczna i Grupa Lokalna (jednostki: mln lat św.; Droga Mleczna w (0,-0.35,-0.7) jak w Trybie 5)
   const web = new THREE.Group();
@@ -6476,7 +6477,7 @@ const journey = (() => {
   web.add(webPts, nearGal, andro);
   web.visible = false;
   mode7Group.add(web);
-  const webLabels = [['Galaktyka Andromedy (2,5 mln lat św.)', andro.position.clone()], ['Gromada w Pannie (54 mln lat św.)', new THREE.Vector3(-30, 18, -42).normalize().multiplyScalar(54)]]
+  const webLabels = [[$t('Galaktyka Andromedy (2,5 mln lat św.)'), andro.position.clone()], [$t('Gromada w Pannie (54 mln lat św.)'), new THREE.Vector3(-30, 18, -42).normalize().multiplyScalar(54)]]
     .map(([t, p]) => { const l = makeLabel(t); mode7Group.add(l); return { l, p }; });
   const mats = [webPts.material, nearGal.material, andro.material];
   for (const m of mats) m.userData.baseOpacity = m.opacity;
@@ -6545,13 +6546,13 @@ journey.city = (() => {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   journey.layer.add(mesh);
-  const label = makeLabel('Tokio – największe miasto świata · 37 mln ludzi · ok. 100 km średnicy');
+  const label = makeLabel($t('Tokio – największe miasto świata · 37 mln ludzi · ok. 100 km średnicy'));
   label.material.depthTest = false; label.renderOrder = 40;
   mode7Group.add(label);
   // z daleka (miasto mniejsze niż piksel): świecący punkt w miejscu Tokio i krótki podpis
   const mark = makeGlowSprite(0xffd890, 1, 0);
   mark.material.depthTest = false; mark.renderOrder = 39;
-  const label2 = makeLabel('Tokio');
+  const label2 = makeLabel($t('Tokio'));
   label2.material.depthTest = false; label2.renderOrder = 40;
   mark.visible = label2.visible = false;
   mode7Group.add(mark, label2);
@@ -6570,7 +6571,7 @@ journey.em = (() => {
   line.frustumCulled = false;
   line.visible = false;
   mode7Group.add(line);
-  const label = makeLabel('Księżyc · 384 400 km od Ziemi – zmieściłoby się między nimi 30 Ziem');
+  const label = makeLabel($t('Księżyc · 384 400 km od Ziemi – zmieściłoby się między nimi 30 Ziem'));
   label.visible = false;
   mode7Group.add(label);
   return { line, label };
@@ -6792,22 +6793,22 @@ function updateJourney(dt, L, s, w, w2, Rk, piv, sAU, sunW) {
 function journeyFocusText(L) {
   const m = M_PER_LY / Math.pow(10, L);                            // ile metrów naprawdę = 1 m w goglach
   const evMm = 8849 / (J_EARTH_R * 2) * Math.max(0.2, 2 * J_EARTH_R / m) * 1000;
-  if (m < 8) return 'człowiek';
+  if (m < 8) return $t('człowiek');
   if (m < 60) return 'autobus';
-  if (m < 2000) return 'wieża Eiffla';
+  if (m < 2000) return $t('wieża Eiffla');
   if (m < 20000) return 'Mount Everest';
-  if (m < 5e5) return 'Tokio – największe miasto świata · widok z góry';
-  if (m < 2e6) return 'krzywizna Ziemi';
-  if (m < 4e7) return `cała Ziemia – Everest byłby na niej wysoki na ${evMm < 1 ? evMm.toFixed(2) : evMm.toFixed(1)} mm`;
-  if (m < 2e9) return 'Ziemia i Księżyc';
-  if (m < 2e13) return 'Układ Słoneczny';
-  if (m < 2e17) return 'najbliższe gwiazdy';
-  if (m < 2e21) return 'Droga Mleczna';
-  if (L >= J_COSMOS_LOG) return 'Droga Mleczna z daleka';
-  if (m < 3e22) return 'Grupa Lokalna: Droga Mleczna, Andromeda i setki galaktyk wokół';
-  if (L > -9.0) return 'sieć kosmiczna – włókna i gromady galaktyk';
-  if (L > -9.9) return 'wielkoskalowa struktura – pajęczyna włókien galaktyk';
-  return 'obserwowalny Wszechświat – średnica ok. 93 mld lat św.';
+  if (m < 5e5) return $t('Tokio – największe miasto świata · widok z góry');
+  if (m < 2e6) return $t('krzywizna Ziemi');
+  if (m < 4e7) return $t`cała Ziemia – Everest byłby na niej wysoki na ${evMm < 1 ? evMm.toFixed(2) : evMm.toFixed(1)} mm`;
+  if (m < 2e9) return $t('Ziemia i Księżyc');
+  if (m < 2e13) return $t('Układ Słoneczny');
+  if (m < 2e17) return $t('najbliższe gwiazdy');
+  if (m < 2e21) return $t('Droga Mleczna');
+  if (L >= J_COSMOS_LOG) return $t('Droga Mleczna z daleka');
+  if (m < 3e22) return $t('Grupa Lokalna: Droga Mleczna, Andromeda i setki galaktyk wokół');
+  if (L > -9.0) return $t('sieć kosmiczna – włókna i gromady galaktyk');
+  if (L > -9.9) return $t('wielkoskalowa struktura – pajęczyna włókien galaktyk');
+  return $t('obserwowalny Wszechświat – średnica ok. 93 mld lat św.');
 }
 
 const mwPivot = new THREE.Vector3();
@@ -6930,15 +6931,15 @@ function jSlowAction(id) {
   const step = (arr, v, d) => { let i = 0; for (let k = 0; k < arr.length; k++) if (Math.abs(arr[k] - v) < Math.abs(arr[i] - v)) i = k; return arr[THREE.MathUtils.clamp(i + d, 0, arr.length - 1)]; };
   if (id === 'jzAdd') {
     const L = state.mwLog, near = list.findIndex(q => Math.abs(q.at - L) < 0.1);
-    if (near >= 0) { state.jSel = near; jFlash('Tu już jest strefa – wybrana'); }
-    else { list.push({ at: L, f: J_SLOW_FACTOR, half: J_SLOW_HALF }); state.jSel = list.length - 1; jSort(); jFlash('Dodano zwolnienie w tym miejscu'); }
+    if (near >= 0) { state.jSel = near; jFlash($t('Tu już jest strefa – wybrana')); }
+    else { list.push({ at: L, f: J_SLOW_FACTOR, half: J_SLOW_HALF }); state.jSel = list.length - 1; jSort(); jFlash($t('Dodano zwolnienie w tym miejscu')); }
   } else if (id === 'jzSave') {
-    try { localStorage.setItem(J_SLOW_STORE, jSlowJSON(list)); state.jSlowSaved = jSlowJSON(list); jFlash('Zapisano – zostanie po ponownym otwarciu'); }
-    catch (e) { jFlash('Nie udało się zapisać (pamięć przeglądarki zablokowana)'); }
+    try { localStorage.setItem(J_SLOW_STORE, jSlowJSON(list)); state.jSlowSaved = jSlowJSON(list); jFlash($t('Zapisano – zostanie po ponownym otwarciu')); }
+    catch (e) { jFlash($t('Nie udało się zapisać (pamięć przeglądarki zablokowana)')); }
   } else if (id === 'jzDefault') {
-    state.jSlows = jSlowDefaults(); state.jSel = -1; jFlash('Przywrócono domyślne (naciśnij Zapisz, by zachować)');
-  } else if (!z) jFlash('Najpierw wybierz strefę na pasku albo naciśnij „Dodaj tutaj”');
-  else if (id === 'jzDel') { list.splice(state.jSel, 1); state.jSel = -1; jFlash('Usunięto zwolnienie'); }
+    state.jSlows = jSlowDefaults(); state.jSel = -1; jFlash($t('Przywrócono domyślne (naciśnij Zapisz, by zachować)'));
+  } else if (!z) jFlash($t('Najpierw wybierz strefę na pasku albo naciśnij „Dodaj tutaj”'));
+  else if (id === 'jzDel') { list.splice(state.jSel, 1); state.jSel = -1; jFlash($t('Usunięto zwolnienie')); }
   else if (id === 'jzLess') z.f = step(J_SLOW_FACTORS, z.f, -1);
   else if (id === 'jzMore') z.f = step(J_SLOW_FACTORS, z.f, 1);
   else if (id === 'jzShort') z.half = step(J_SLOW_HALVES, z.half, -1);
@@ -6956,15 +6957,15 @@ function jZoneSeconds(z) {
   return t + (2 * z.half) / state.mwSpeed;            // dodatkowy czas + przelot przez środek
 }
 // miejsca na pasku (log10 m w goglach na rok św.)
-const J_BAR_MARKS = [[J_LOG_MAX, 'Człowiek'], [12.1, 'Everest'], [10.9, 'Tokio'], [8.9, 'Ziemia'], [J_MOON_L, 'Księżyc'], [3.3, 'Układ Słoneczny'], [-0.6, 'Gwiazdy'], [-4.6, 'Droga Mleczna'], [-6.4, 'Galaktyki'], [-8.2, 'Sieć'], [J_LOG_MIN, 'Wszechświat']];
+const J_BAR_MARKS = [[J_LOG_MAX, $t('Człowiek')], [12.1, 'Everest'], [10.9, $t('Tokio')], [8.9, $t('Ziemia')], [J_MOON_L, $t('Księżyc')], [3.3, $t('Układ Słoneczny')], [-0.6, $t('Gwiazdy')], [-4.6, $t('Droga Mleczna')], [-6.4, $t('Galaktyki')], [-8.2, $t('Sieć')], [J_LOG_MIN, $t('Wszechświat')]];
 function drawJourneyBar(ctx, b) {
   const x0 = b.x + 30, x1 = b.x + b.w - 30, yT = b.y + 70, X = f => x0 + (x1 - x0) * THREE.MathUtils.clamp(f, 0, 1);
   const z = state.jSlows[state.jSel], now = performance.now();
   let title;
   if (state.jMsg && now < state.jMsg.until) title = state.jMsg.text;
-  else if (z) title = `Zwolnienie ${state.jSel + 1}/${state.jSlows.length}:  ${Math.round(1 / z.f)}× wolniej  ·  ok. ${Math.max(1, Math.round(jZoneSeconds(z)))} s`;
-  else title = `Zwolnienia (${state.jSlows.length})  ·  kliknij strefę, by ją wybrać · gdzie indziej: leć tam`;
-  if (jSlowDirty()) title += '  ·  niezapisane';
+  else if (z) title = $t`Zwolnienie ${state.jSel + 1}/${state.jSlows.length}:  ${Math.round(1 / z.f)}× wolniej  ·  ok. ${Math.max(1, Math.round(jZoneSeconds(z)))} s`;
+  else title = $t`Zwolnienia (${state.jSlows.length})  ·  kliknij strefę, by ją wybrać · gdzie indziej: leć tam`;
+  if (jSlowDirty()) title += $t('  ·  niezapisane');
   ctx.font = 'bold 24px system-ui, sans-serif';
   ctx.fillText(title, b.x + b.w / 2, b.y + 22);
   const fCur = jBarF(state.mwLog);
@@ -7181,9 +7182,9 @@ function jObsInit() {
   here.visible = false;
   g.add(...cmb, here);
   universe.add(g);
-  const label = makeLabel('Obserwowalny Wszechświat · średnica ok. 93 mld lat św. · ok. 2 bln galaktyk');
-  const cmbLabel = makeLabel('Brzeg: promieniowanie tła – najstarsze światło, sprzed 13,8 mld lat');
-  const hereLabel = makeLabel('Tu jesteśmy – Droga Mleczna');
+  const label = makeLabel($t('Obserwowalny Wszechświat · średnica ok. 93 mld lat św. · ok. 2 bln galaktyk'));
+  const cmbLabel = makeLabel($t('Brzeg: promieniowanie tła – najstarsze światło, sprzed 13,8 mld lat'));
+  const hereLabel = makeLabel($t('Tu jesteśmy – Droga Mleczna'));
   for (const l of [label, cmbLabel, hereLabel]) { l.material.depthTest = false; l.renderOrder = 40; l.visible = false; mode5Group.add(l); }
   // promieniowanie tła: plamki cieplejsze i chłodniejsze (jak mapa z satelity Planck), liczone z kierunku na kuli
   const rnd = seededRandom('cmb'), gauss = gaussian(rnd);
@@ -7472,7 +7473,7 @@ function makeTextBoard(width = 720, lines = 2, color = '#ffffff') {
       ctx.clearRect(0, 0, width, H);
       ctx.fillStyle = 'rgba(6,10,26,0.72)'; roundRect(ctx, 0, 0, width, H, 26); ctx.fill();
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      list.forEach((t, i) => { ctx.fillStyle = colors[i] || color; ctx.font = (i === 0 ? 'bold ' : '') + '44px system-ui, sans-serif'; ctx.fillText(t, width / 2, 12 + 64 * i + 34); });
+      list.forEach((t, i) => { ctx.fillStyle = colors[i] || color; fitFont(ctx, (i === 0 ? 'bold ' : '') + '44px system-ui, sans-serif', t, width - 30, 18); ctx.fillText(t, width / 2, 12 + 64 * i + 34); });
       tex.needsUpdate = true;
     },
   };
@@ -7582,11 +7583,11 @@ stRoot.add(stGrid3D, stSheet);
 
 // Obiekty: m = "masa" (siła i zasięg wygięcia), soft = jak bardzo skupione (mniej = zwarty obiekt, głęboki lejek)
 const ST_OBJECTS = [
-  { id: 'sun', name: 'Słońce', note: 'zegar: −66 s na rok', R: 0.12, m: 0.05, soft: 0.17, home: [0, 0, 0] },
-  { id: 'earth', name: 'Ziemia', note: 'zegar: −0,02 s na rok', R: 0.045, m: 0.006, soft: 0.06, home: [0.5, 0, 0], orbit: true },
-  { id: 'neutron', name: 'Gwiazda neutronowa', note: 'czas o ok. 20% wolniej', R: 0.035, m: 0.02, soft: 0.035, shelf: -1 },
-  { id: 'blackhole', name: 'Czarna dziura', note: 'na horyzoncie czas staje', R: 0.04, m: 0.03, soft: 0.02, shelf: 0 },
-  { id: 'binary', name: 'Dwie czarne dziury', note: 'fale grawitacyjne', R: 0.06, m: 0.014, soft: 0.018, shelf: 1, binary: true },
+  { id: 'sun', name: $t('Słońce'), note: $t('zegar: −66 s na rok'), R: 0.12, m: 0.05, soft: 0.17, home: [0, 0, 0] },
+  { id: 'earth', name: $t('Ziemia'), note: $t('zegar: −0,02 s na rok'), R: 0.045, m: 0.006, soft: 0.06, home: [0.5, 0, 0], orbit: true },
+  { id: 'neutron', name: $t('Gwiazda neutronowa'), note: $t('czas o ok. 20% wolniej'), R: 0.035, m: 0.02, soft: 0.035, shelf: -1 },
+  { id: 'blackhole', name: $t('Czarna dziura'), note: $t('na horyzoncie czas staje'), R: 0.04, m: 0.03, soft: 0.02, shelf: 0 },
+  { id: 'binary', name: $t('Dwie czarne dziury'), note: $t('fale grawitacyjne'), R: 0.06, m: 0.014, soft: 0.018, shelf: 1, binary: true },
 ];
 const stObjects = ST_OBJECTS.map(def => {
   let vis;
@@ -7641,7 +7642,7 @@ function makeProbe(color) {
   mode8Group.add(outer);
   return outer;
 }
-const stProbes = [['Sonda A', 0x5fb0ff, '#8fd0ff'], ['Sonda B', 0xffa05f, '#ffc890']].map(([name, color, css]) => {
+const stProbes = [[$t('Sonda A'), 0x5fb0ff, '#8fd0ff'], [$t('Sonda B'), 0xffa05f, '#ffc890']].map(([name, color, css]) => {
   const board = makeTextBoard(760, 2, css);
   board.sprite.visible = false;
   mode8Group.add(board.sprite);
@@ -7814,7 +7815,7 @@ function updateMode8(dt) {
     pr.rate = Math.sqrt(Math.max(0, 1 - ST_TIME_EFFECT * pot));
     pr.age += dt * ST_YEARS_PER_S * pr.rate;
     pr.group.children[0].rotation.z += dt * 0.5;
-    pr.board.setText([`${pr.name}: ${pr.age.toFixed(1).replace('.', ',')} lat`, `zegar chodzi ×${pr.rate.toFixed(2).replace('.', ',')}`]);
+    pr.board.setText([$t`${pr.name}: ${pr.age.toFixed(1).replace('.', DEC)} lat`, $t`zegar chodzi ×${pr.rate.toFixed(2).replace('.', DEC)}`]);
     placeBoard(pr.board, pr.group.position, 0.04, 2.2);
   }
 }
@@ -7962,15 +7963,15 @@ function updateMode9(dt) {
   if (!state.srPaused) { pushTrail(sr.phMove, sr.phMove.sprite.position); pushTrail(sr.phRest, sr.phRest.sprite.position); }
   sr.phMove.sprite.visible = sr.phMove.trail.visible = sr.moving.visible;
   // tablice
-  const kms = Math.round(b * 299792).toLocaleString('pl-PL');
-  const fmt = v => v.toFixed(1).replace('.', ',');
+  const kms = Math.round(b * 299792).toLocaleString(LOCALE);
+  const fmt = v => v.toFixed(1).replace('.', DEC);
   sr.board.setText([
-    `${String(b).replace('.', ',')} c (${kms} km/s)  ·  γ = ${g.toFixed(2).replace('.', ',')}`,
-    `Twój zegar: ${fmt(sr.tYou)} s   ·   zegar statku: ${fmt(sr.tShip)} s`,
-    `Statek: ${(SR_SHIP_LENGTH_M / g).toFixed(2).replace(".", ",")} m zamiast ${fmt(SR_SHIP_LENGTH_M)} m  ·  ${g > 1.05 ? "czas płynie " + fmt(g) + "× wolniej" : "prawie jak w spoczynku"}`,
+    `${String(b).replace('.', DEC)} c (${kms} km/s)  ·  γ = ${g.toFixed(2).replace('.', DEC)}`,
+    $t`Twój zegar: ${fmt(sr.tYou)} s   ·   zegar statku: ${fmt(sr.tShip)} s`,
+    $t`Statek: ${(SR_SHIP_LENGTH_M / g).toFixed(2).replace('.', DEC)} m zamiast ${fmt(SR_SHIP_LENGTH_M)} m  ·  ${g > 1.05 ? $t("czas płynie ") + fmt(g) + $t("× wolniej") : $t("prawie jak w spoczynku")}`,
   ], ['#ffe9a8', '#ffffff', '#9fd0ff']);
   placeBoard(sr.board, _sr1.copy(sr.origin).addScaledVector(UP, 0.85), 0, 5.5);
-  sr.restBoard.setText(['Ten sam statek w spoczynku', `${fmt(SR_SHIP_LENGTH_M)} m · zegar tyka co ${fmt(2 * SR_CLOCK_HEIGHT_M / c)} s`]);
+  sr.restBoard.setText([$t('Ten sam statek w spoczynku'), $t`${fmt(SR_SHIP_LENGTH_M)} m · zegar tyka co ${fmt(2 * SR_CLOCK_HEIGHT_M / c)} s`]);
   placeBoard(sr.restBoard, _sr1.copy(sr.resting.position).addScaledVector(sr.right, -1.75), -0.1, 2.6);
 }
 
@@ -8134,12 +8135,12 @@ function updateSrShip(dt) {
   srShip.uniforms.uBeta.value = b;
   if (!state.srPaused) srShip.uniforms.uShift.value += b * 30 * dt;      // w tym widoku "c" = 30 m/s
   srShip.group.position.copy(eyePos);
-  const fmt = v => String(v).replace('.', ',');
+  const fmt = v => String(v).replace('.', DEC);
   const D = Math.sqrt((1 + b) / (1 - b));
   srShip.board.setText([
-    `Widok z pokładu: ${fmt(b)} c`,
-    b < 0.05 ? 'Statek stoi – gwiazdy wyglądają zwyczajnie' : `Przed Tobą gwiazdy skupiają się i niebieszczeją (×${D.toFixed(1).replace('.', ',')}), za Tobą czerwienieją`,
-    'Lampki: niebieska 460, zielona 530, żółta 580, czerwona 650 nm',
+    $t`Widok z pokładu: ${fmt(b)} c`,
+    b < 0.05 ? $t('Statek stoi – gwiazdy wyglądają zwyczajnie') : $t`Przed Tobą gwiazdy skupiają się i niebieszczeją (×${D.toFixed(1).replace('.', DEC)}), za Tobą czerwienieją`,
+    $t('Lampki: niebieska 460, zielona 530, żółta 580, czerwona 650 nm'),
   ], ['#ffe9a8', '#ffffff', '#9fd0ff']);
   const p = _sr1.copy(srShip.group.position).addScaledVector(horizontalForward(), 1.4).addScaledVector(UP, -0.55);
   srShip.board.sprite.position.copy(p).sub(srShip.group.position).applyQuaternion(srShip.group.quaternion.clone().invert());
@@ -8176,16 +8177,16 @@ const ATOM_ANGULAR = {
   'fz(x²−y²)': (x, y, z) => z * (x * x - y * y), 'fx(x²−3y²)': (x, y) => x * (x * x - 3 * y * y), 'fy(3x²−y²)': (x, y) => y * (3 * x * x - y * y),
 };
 const ATOM_FACTS = {
-  s: 'Orbital s: kula – elektron może być w każdym kierunku jednakowo',
-  p: 'Orbital p: dwie „krople” – w płaszczyźnie przez jądro elektronu nigdy nie ma (węzeł)',
-  d: 'Orbital d: cztery płatki (albo „hantla” z pierścieniem) – dwie płaszczyzny węzłowe',
-  f: 'Orbital f: sześć–osiem płatków – takie orbitale mają np. lantanowce',
+  s: $t('Orbital s: kula – elektron może być w każdym kierunku jednakowo'),
+  p: $t('Orbital p: dwie „krople” – w płaszczyźnie przez jądro elektronu nigdy nie ma (węzeł)'),
+  d: $t('Orbital d: cztery płatki (albo „hantla” z pierścieniem) – dwie płaszczyzny węzłowe'),
+  f: $t('Orbital f: sześć–osiem płatków – takie orbitale mają np. lantanowce'),
 };
 // pierwiastki: [symbol, nazwa, Z, neutrony, konfiguracja [[n, l, elektrony], ...]]
 const ATOM_ELEMENTS = [
-  ['H', 'Wodór', 1, 0, [[1, 0, 1]]], ['He', 'Hel', 2, 2, [[1, 0, 2]]], ['Li', 'Lit', 3, 4, [[1, 0, 2], [2, 0, 1]]],
-  ['C', 'Węgiel', 6, 6, [[1, 0, 2], [2, 0, 2], [2, 1, 2]]], ['O', 'Tlen', 8, 8, [[1, 0, 2], [2, 0, 2], [2, 1, 4]]],
-  ['Ne', 'Neon', 10, 10, [[1, 0, 2], [2, 0, 2], [2, 1, 6]]], ['Na', 'Sód', 11, 12, [[1, 0, 2], [2, 0, 2], [2, 1, 6], [3, 0, 1]]],
+  ['H', $t('Wodór'), 1, 0, [[1, 0, 1]]], ['He', $t('Hel'), 2, 2, [[1, 0, 2]]], ['Li', $t('Lit'), 3, 4, [[1, 0, 2], [2, 0, 1]]],
+  ['C', $t('Węgiel'), 6, 6, [[1, 0, 2], [2, 0, 2], [2, 1, 2]]], ['O', $t('Tlen'), 8, 8, [[1, 0, 2], [2, 0, 2], [2, 1, 4]]],
+  ['Ne', 'Neon', 10, 10, [[1, 0, 2], [2, 0, 2], [2, 1, 6]]], ['Na', $t('Sód'), 11, 12, [[1, 0, 2], [2, 0, 2], [2, 1, 6], [3, 0, 1]]],
 ];
 const ATOM_POINTS = 26000;
 state.atom = { kind: 'orbital', orb: '2p', variant: 0, el: 'C', bohr: false };
@@ -8278,7 +8279,7 @@ function rebuildAtom() {
     for (const p of res.pts) samples.push({ ...p, col: p.sign > 0 ? ATOM_COLORS.pos : ATOM_COLORS.neg });
     rOuter = res.r90;
     buildNucleus(1, 0);
-    title = `Orbital ${A.orb}${o.variants.length > 1 ? ' (' + v + ')' : ''} – atom wodoru`;
+    title = $t`Orbital ${A.orb}${o.variants.length > 1 ? ' (' + v + ')' : ''} – atom wodoru`;
     line2 = ATOM_FACTS['spdf'[o.l]];
   } else {
     const e = ATOM_ELEMENTS.find(x => x[0] === A.el), [sym, name, Z, N, config] = e;
@@ -8298,8 +8299,8 @@ function rebuildAtom() {
     }
     buildNucleus(Z, N);
     const sup = { 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶' };
-    title = `${name} (${sym}): ${Z} protonów, ${N} neutronów, ${totalE} elektronów`;
-    line2 = 'Konfiguracja: ' + config.map(([n, l, ne]) => `${n}${'spdf'[l]}${sup[ne]}`).join(' ') + '  ·  kolory: powłoka 1, 2, 3';
+    title = $t`${name} (${sym}): ${Z} protonów, ${N} neutronów, ${totalE} elektronów`;
+    line2 = $t('Konfiguracja: ') + config.map(([n, l, ne]) => `${n}${'spdf'[l]}${sup[ne]}`).join(' ') + $t('  ·  kolory: powłoka 1, 2, 3');
   }
   // skala: 90% chmury mieści się w kuli o promieniu ok. 0,32 m
   atom.scale = 0.32 / rOuter;
@@ -8378,7 +8379,7 @@ function updateMode11(dt) {
     el.position.set(Math.cos(u.a) * u.r, 0, Math.sin(u.a) * u.r);
   }
   if (!grabs.has(atom.group)) atom.group.rotateY(dt * 0.15);
-  atom.label.setText(A.bohr ? [atom.info[0], 'Model Bohra (1913): elektrony na torach jak planety – dziś wiemy, że to chmury'] : atom.info, ['#ffe9a8', '#ffffff']);
+  atom.label.setText(A.bohr ? [atom.info[0], $t('Model Bohra (1913): elektrony na torach jak planety – dziś wiemy, że to chmury')] : atom.info, ['#ffe9a8', '#ffffff']);
   placeBoard(atom.label, _v1.copy(atom.group.position).addScaledVector(UP, -0.5 * atom.group.scale.x - 0.1), 0, 2.6);
 }
 function stickAtom(ctrl, dt) {
@@ -8493,7 +8494,7 @@ const hist = (() => {
   marker.add(co2);
   const oMat = hBasic(0xff5a48);
   for (const s of [-1, 1]) co2.add(hOnTop(hBall(oMat, 0.0078, s * 0.019, 0, 0)));
-  const label = makeLabel('Twój atom');
+  const label = makeLabel($t('Twój atom'));
   label.material.depthTest = false; label.renderOrder = 14;
   mode12Group.add(label);
   // ślad: skąd atom przyleciał
@@ -8568,7 +8569,7 @@ function makeHistDino() {                                    // roślinożerca z
 //     cloud(i, S, k, t, o, T) – położenie i kolor punktu i (S[k..k+3] – jego stałe liczby losowe) ---
 const HIST = [
   {
-    title: 'Wielki Wybuch', dur: 14,
+    title: $t('Wielki Wybuch'), dur: 14,
     build(g) { this.q = [0xff4a4a, 0x4aff6a, 0x5a8aff].map(c => { const m = hBall(hBasic(c), 0.011); g.add(m); return m; }); },
     update(t, g, A, T) {
       A.pos.set(0.13, 0.05, 0.12).multiplyScalar(histExpand(t) / 0.55);
@@ -8579,10 +8580,10 @@ const HIST = [
         m.visible = t < 0.6;
       });
       A.fog = 0.55 * (1 - 0.4 * t); A.fogColor = 0xffe0b0;
-      A.name = t < 0.6 ? 'jeszcze go nie ma – są 3 kwarki' : 'proton';
-      A.when = t < 0.5 ? '13,8 mld lat temu – pierwsze ułamki sekundy' : 'ok. 1 milionowa sekundy po Wielkim Wybuchu';
-      A.text = ['Wszechświat jest niewyobrażalnie gorący i gęsty – i rozszerza się wszędzie naraz', '(nie wybucha z jednego punktu jak bomba). Na razie są tylko kwarki, elektrony i światło.',
-        t > 0.55 ? 'Trzy kwarki (2 „górne” i 1 „dolny”) łączą się w proton – to nasz bohater!' : 'Kolorowe kulki to trzy kwarki – za chwilę się połączą.'];
+      A.name = t < 0.6 ? $t('jeszcze go nie ma – są 3 kwarki') : 'proton';
+      A.when = t < 0.5 ? $t('13,8 mld lat temu – pierwsze ułamki sekundy') : $t('ok. 1 milionowa sekundy po Wielkim Wybuchu');
+      A.text = [$t('Wszechświat jest niewyobrażalnie gorący i gęsty – i rozszerza się wszędzie naraz'), $t('(nie wybucha z jednego punktu jak bomba). Na razie są tylko kwarki, elektrony i światło.'),
+        t > 0.55 ? $t('Trzy kwarki (2 „górne” i 1 „dolny”) łączą się w proton – to nasz bohater!') : $t('Kolorowe kulki to trzy kwarki – za chwilę się połączą.')];
     },
     cloud(i, S, k, t, o, T) {
       const a = histExpand(t), r = Math.cbrt(S[k + 2]) * a, j = 0.012 * (1 - 0.6 * t);
@@ -8593,14 +8594,14 @@ const HIST = [
     },
   },
   {
-    title: 'Pierwsze minuty: jądra helu', dur: 14,
+    title: $t('Pierwsze minuty: jądra helu'), dur: 14,
     update(t, g, A, T) {
       A.pos.set(0.14 * Math.cos(t * 2.5) + 0.01 * Math.sin(T * 6), 0.06 * Math.sin(t * 4), 0.14 * Math.sin(t * 2.5) + 0.06);
       A.fog = 0.45; A.fogColor = 0xff9a50;
-      A.name = 'proton (czyli jądro wodoru)';
-      A.when = 'od 1 sekundy do ok. 20 minut po Wielkim Wybuchu';
-      A.text = ['Jest goręcej niż we wnętrzu Słońca. Protony (czerwone) i neutrony (szare) zderzają się', 'i sklejają w jądra helu: 2 protony + 2 neutrony. Po ok. 20 minutach jest już za zimno.',
-        'Ok. 1/4 masy staje się helem, reszta zostaje pojedynczymi protonami – nasz też.'];
+      A.name = $t('proton (czyli jądro wodoru)');
+      A.when = $t('od 1 sekundy do ok. 20 minut po Wielkim Wybuchu');
+      A.text = [$t('Jest goręcej niż we wnętrzu Słońca. Protony (czerwone) i neutrony (szare) zderzają się'), $t('i sklejają w jądra helu: 2 protony + 2 neutrony. Po ok. 20 minutach jest już za zimno.'),
+        $t('Ok. 1/4 masy staje się helem, reszta zostaje pojedynczymi protonami – nasz też.')];
     },
     cloud(i, S, k, t, o, T) {
       const g4 = (i >> 2) * 16;
@@ -8616,15 +8617,15 @@ const HIST = [
     },
   },
   {
-    title: 'Pierwsze atomy – Wszechświat staje się przezroczysty', dur: 13,
+    title: $t('Pierwsze atomy – Wszechświat staje się przezroczysty'), dur: 13,
     update(t, g, A, T) {
       A.pos.set(0.12, 0.05, 0.1);
       A.e = t > 0.5 ? 1 : 0;
       A.fog = 0.55 * (1 - hSm(t, 0.35, 0.75)); A.fogColor = 0xff8a40;
-      A.name = t > 0.5 ? 'atom wodoru (H): proton + elektron' : 'proton';
-      A.when = '380 000 lat po Wielkim Wybuchu';
-      A.text = ['Wszechświat ostygł do ok. 3000°C. Światło nie wybija już elektronów (niebieskie)', 'i zostają one przy jądrach – powstają pierwsze atomy. Nasz proton łapie elektron.',
-        'Mgła znika, światło leci swobodnie – widzimy je do dziś jako mikrofalowe promieniowanie tła.'];
+      A.name = t > 0.5 ? $t('atom wodoru (H): proton + elektron') : 'proton';
+      A.when = $t('380 000 lat po Wielkim Wybuchu');
+      A.text = [$t('Wszechświat ostygł do ok. 3000°C. Światło nie wybija już elektronów (niebieskie)'), $t('i zostają one przy jądrach – powstają pierwsze atomy. Nasz proton łapie elektron.'),
+        $t('Mgła znika, światło leci swobodnie – widzimy je do dziś jako mikrofalowe promieniowanie tła.')];
     },
     cloud(i, S, k, t, o, T) {
       const nk = (i & ~1) * 4;
@@ -8637,16 +8638,16 @@ const HIST = [
     },
   },
   {
-    title: 'Ciemne wieki', dur: 13,
+    title: $t('Ciemne wieki'), dur: 13,
     build(g) { this.halos = HIST_DM.map(c => { const s = makeGlowSprite(0x8a5aff, 0.32, 0); s.position.copy(c); g.add(s); return s; }); },
     update(t, g, A) {
       for (const s of this.halos) s.material.opacity = 0.3 * hSm(t, 0, 0.6);
       A.pos.set(0.4, 0.2, 0.15).lerp(_hv.copy(HIST_DM[0]).add(_hw.set(0.03, 0.01, 0.02)), hSm(t, 0, 1));
       A.e = 1;
-      A.name = 'atom wodoru (H)';
-      A.when = 'od 380 tys. do ok. 100 mln lat po Wielkim Wybuchu';
-      A.text = ['Nie świeci jeszcze żadna gwiazda – to „ciemne wieki” Wszechświata.', 'Grawitacja – głównie niewidzialnej ciemnej materii (fioletowe plamy) – zbiera gaz w grudki i nitki.',
-        'Nasz atom wodoru dryfuje razem z gazem do jednej z grudek.'];
+      A.name = $t('atom wodoru (H)');
+      A.when = $t('od 380 tys. do ok. 100 mln lat po Wielkim Wybuchu');
+      A.text = [$t('Nie świeci jeszcze żadna gwiazda – to „ciemne wieki” Wszechświata.'), $t('Grawitacja – głównie niewidzialnej ciemnej materii (fioletowe plamy) – zbiera gaz w grudki i nitki.'),
+        $t('Nasz atom wodoru dryfuje razem z gazem do jednej z grudek.')];
     },
     cloud(i, S, k, t, o) {
       const c = Math.min(5, Math.floor(S[k + 3] * 6)), C = HIST_DM[c];
@@ -8658,7 +8659,7 @@ const HIST = [
     },
   },
   {
-    title: 'Pierwsza gwiazda', dur: 13,
+    title: $t('Pierwsza gwiazda'), dur: 13,
     build(g) {
       this.star = hBall(hBasic(0xd8e6ff), 1); this.glow = makeGlowSprite(0x9fc0ff, 1, 0.9);
       g.add(this.star, this.glow);
@@ -8670,10 +8671,10 @@ const HIST = [
       const f = hSm(t, 0.05, 0.8), r = hMix(0.45, 0.0, f), ang = 0.7 + t * 2 * (0.45 / Math.max(r, 0.08));
       A.pos.set(Math.cos(ang) * r, 0.3 * r * (1 - f * 0.7), Math.sin(ang) * r);
       A.e = t < 0.75 ? 1 : 0;
-      A.name = t < 0.75 ? 'atom wodoru (H)' : 'proton (w gwieździe atomy tracą elektrony)';
-      A.when = 'ok. 100–200 mln lat po Wielkim Wybuchu (13,6 mld lat temu)';
-      A.text = ['Grudka gazu zapada się i kręci coraz szybciej – jak łyżwiarka, która przyciąga ręce.', 'W środku robi się tak gęsto i gorąco, że zaczyna się fuzja: zapala się jedna z pierwszych gwiazd,',
-        'ok. 100 razy cięższa od Słońca. Nasz atom wpada do jej środka.'];
+      A.name = t < 0.75 ? $t('atom wodoru (H)') : $t('proton (w gwieździe atomy tracą elektrony)');
+      A.when = $t('ok. 100–200 mln lat po Wielkim Wybuchu (13,6 mld lat temu)');
+      A.text = [$t('Grudka gazu zapada się i kręci coraz szybciej – jak łyżwiarka, która przyciąga ręce.'), $t('W środku robi się tak gęsto i gorąco, że zaczyna się fuzja: zapala się jedna z pierwszych gwiazd,'),
+        $t('ok. 100 razy cięższa od Słońca. Nasz atom wpada do jej środka.')];
     },
     cloud(i, S, k, t, o) {
       hSph(S[k], S[k + 1], _hv);
@@ -8685,7 +8686,7 @@ const HIST = [
     },
   },
   {
-    title: 'W środku gwiazdy: z wodoru hel, z helu węgiel', dur: 18,
+    title: $t('W środku gwiazdy: z wodoru hel, z helu węgiel'), dur: 18,
     build(g) {
       const matP = stdMat(0xe04030, { emissive: 0x401008 }), matN = stdMat(0xb0b0b8, { emissive: 0x202024 });
       this.matN = matN;
@@ -8719,13 +8720,13 @@ const HIST = [
       this.flash.material.opacity = fl; this.flash.scale.setScalar(0.1 + 0.35 * fl);
       A.pos.copy(this.balls[0].position);
       A.fog = 0.38; A.fogColor = 0xffb070;
-      A.name = t < 0.3 ? 'proton' : t < 0.8 ? 'jądro helu (2 protony + 2 neutrony)' : 'jądro węgla (6 protonów + 6 neutronów)';
-      A.when = t < 0.42 ? 'w środku gwiazdy, przez ok. 2–3 mln lat' : 'pod koniec życia gwiazdy (ok. 100 mln °C)';
+      A.name = t < 0.3 ? 'proton' : t < 0.8 ? $t('jądro helu (2 protony + 2 neutrony)') : $t('jądro węgla (6 protonów + 6 neutronów)');
+      A.when = t < 0.42 ? $t('w środku gwiazdy, przez ok. 2–3 mln lat') : $t('pod koniec życia gwiazdy (ok. 100 mln °C)');
       A.text = t < 0.42
-        ? ['Powiększenie: widzisz pojedyncze jądra atomów (naprawdę są bilion razy mniejsze od milimetra).', 'W ogromnej temperaturze 4 protony stapiają się w jądro helu – 2 z nich zamieniają się w neutrony.',
-          'Uwolniona przy tym energia sprawia, że gwiazda świeci.']
-        : ['Gdy wodór w środku się kończy, gwiazda kurczy się i grzeje jeszcze bardziej.', 'Wtedy trzy jądra helu łączą się w jedno jądro węgla.',
-          'Nasz proton jest teraz jednym z 6 protonów węgla – i zostanie nim aż do dziś!'];
+        ? [$t('Powiększenie: widzisz pojedyncze jądra atomów (naprawdę są bilion razy mniejsze od milimetra).'), $t('W ogromnej temperaturze 4 protony stapiają się w jądro helu – 2 z nich zamieniają się w neutrony.'),
+          $t('Uwolniona przy tym energia sprawia, że gwiazda świeci.')]
+        : [$t('Gdy wodór w środku się kończy, gwiazda kurczy się i grzeje jeszcze bardziej.'), $t('Wtedy trzy jądra helu łączą się w jedno jądro węgla.'),
+          $t('Nasz proton jest teraz jednym z 6 protonów węgla – i zostanie nim aż do dziś!')];
     },
     cloud(i, S, k, t, o, T) {
       if (i % 2) return;
@@ -8735,7 +8736,7 @@ const HIST = [
     },
   },
   {
-    title: 'Supernowa', dur: 13,
+    title: $t('Supernowa'), dur: 13,
     build(g) {
       this.star = hBall(hBasic(0xcfe0ff), 1); this.glow = makeGlowSprite(0xa8c8ff, 1, 0.8);
       this.flash = makeGlowSprite(0xffffff, 1, 0); this.rest = makeGlowSprite(0xa0d0ff, 0.05, 0.9);
@@ -8751,11 +8752,11 @@ const HIST = [
       this.flash.material.opacity = fl; this.flash.scale.setScalar(0.4 + 1.4 * fl);
       this.rest.visible = t > boom + 0.04;
       A.pos.copy(this.dir).multiplyScalar(t < boom ? 0.08 + 0.04 * grow : 0.12 + 0.38 * Math.pow(hSm(t, boom, 1), 0.7));
-      A.name = 'jądro węgla (C)';
-      A.when = 'kilka mln lat po narodzinach gwiazdy (ok. 13,5 mld lat temu)';
+      A.name = $t('jądro węgla (C)');
+      A.when = $t('kilka mln lat po narodzinach gwiazdy (ok. 13,5 mld lat temu)');
       A.text = t < boom
-        ? ['Gwiazda zużywa paliwo i puchnie w ogromnego nadolbrzyma.', 'Tak ciężkie gwiazdy żyją krótko – zaledwie kilka milionów lat.', '']
-        : ['Środek gwiazdy zapada się w ułamku sekundy (zostaje gwiazda neutronowa albo czarna dziura),', 'a reszta zostaje wyrzucona w gigantycznym wybuchu – supernowej.', 'Nasz węgiel leci w kosmos z prędkością tysięcy kilometrów na sekundę.'];
+        ? [$t('Gwiazda zużywa paliwo i puchnie w ogromnego nadolbrzyma.'), $t('Tak ciężkie gwiazdy żyją krótko – zaledwie kilka milionów lat.'), '']
+        : [$t('Środek gwiazdy zapada się w ułamku sekundy (zostaje gwiazda neutronowa albo czarna dziura),'), $t('a reszta zostaje wyrzucona w gigantycznym wybuchu – supernowej.'), $t('Nasz węgiel leci w kosmos z prędkością tysięcy kilometrów na sekundę.')];
     },
     cloud(i, S, k, t, o) {
       if (t < 0.31) return;
@@ -8771,16 +8772,16 @@ const HIST = [
     },
   },
   {
-    title: 'Miliardy lat wędrówki po Galaktyce', dur: 15,
+    title: $t('Miliardy lat wędrówki po Galaktyce'), dur: 15,
     update(t, g, A) {
       const ang = 0.9 - t * 1.2;
       A.pos.set(Math.cos(ang) * 0.3, 0, Math.sin(ang) * 0.3);
       hTilt(A.pos, 0.6);
       A.e = t > 0.08 ? 6 : 0;
-      A.name = t > 0.08 ? 'atom węgla (C) w ziarenku pyłu' : 'jądro węgla (C)';
-      A.when = 'od ok. 13 do 5 mld lat temu';
-      A.text = ['Węgiel stygnie i łapie 6 elektronów – jest już pełnym atomem. Przykleja się do ziarenka pyłu.', 'Przez miliardy lat krąży po Galaktyce (jedno okrążenie trwa ok. 230 mln lat).',
-        'Wokół rodzą się i wybuchają kolejne pokolenia gwiazd – każda dokłada nowe pierwiastki.'];
+      A.name = t > 0.08 ? $t('atom węgla (C) w ziarenku pyłu') : $t('jądro węgla (C)');
+      A.when = $t('od ok. 13 do 5 mld lat temu');
+      A.text = [$t('Węgiel stygnie i łapie 6 elektronów – jest już pełnym atomem. Przykleja się do ziarenka pyłu.'), $t('Przez miliardy lat krąży po Galaktyce (jedno okrążenie trwa ok. 230 mln lat).'),
+        $t('Wokół rodzą się i wybuchają kolejne pokolenia gwiazd – każda dokłada nowe pierwiastki.')];
     },
     cloud(i, S, k, t, o, T) {
       if (i % 5 === 0) {                                    // zgrubienie centralne
@@ -8799,7 +8800,7 @@ const HIST = [
     },
   },
   {
-    title: 'Kolejna gwiazda', dur: 15,
+    title: $t('Kolejna gwiazda'), dur: 15,
     build(g) {
       this.star = hBall(hBasic(0xffd890, { transparent: true, opacity: 0.85, depthWrite: false }), 1); this.glow = makeGlowSprite(0xffc070, 1, 0.7);
       this.wd = makeGlowSprite(0xe8f0ff, 0.06, 0.95);
@@ -8822,12 +8823,12 @@ const HIST = [
       else A.pos.copy(d).multiplyScalar(hMix(0.27, 0.5, hSm(t, 0.72, 1)));
       const inStar = t > 0.12 && t < 0.78;
       A.e = inStar ? 0 : 6;
-      A.name = inStar ? 'jądro węgla w zewnętrznej warstwie gwiazdy' : 'atom węgla (C)';
-      A.when = 'gdzieś między 10 a 5 mld lat temu';
+      A.name = inStar ? $t('jądro węgla w zewnętrznej warstwie gwiazdy') : $t('atom węgla (C)');
+      A.when = $t('gdzieś między 10 a 5 mld lat temu');
       A.text = t < 0.5
-        ? ['Nasz atom wpada do kolejnej, mniejszej gwiazdy – ale tylko do zewnętrznych warstw,', 'gdzie jest za zimno, żeby się przetopić. Krąży tam z prądami gorącego gazu.',
-          'Wiele atomów przeszło przez kilka gwiazd – dokładnej drogi jednego atomu nikt nie zna.']
-        : ['Gwiazda się starzeje: puchnie w czerwonego olbrzyma i łagodnie zdmuchuje swoje warstwy', '(tak powstaje mgławica planetarna). Zostaje mały, gorący biały karzeł.', 'Nasz węgiel znów jest wolny i dryfuje w chmurze gazu i pyłu.'];
+        ? [$t('Nasz atom wpada do kolejnej, mniejszej gwiazdy – ale tylko do zewnętrznych warstw,'), $t('gdzie jest za zimno, żeby się przetopić. Krąży tam z prądami gorącego gazu.'),
+          $t('Wiele atomów przeszło przez kilka gwiazd – dokładnej drogi jednego atomu nikt nie zna.')]
+        : [$t('Gwiazda się starzeje: puchnie w czerwonego olbrzyma i łagodnie zdmuchuje swoje warstwy'), $t('(tak powstaje mgławica planetarna). Zostaje mały, gorący biały karzeł.'), $t('Nasz węgiel znów jest wolny i dryfuje w chmurze gazu i pyłu.')];
     },
     cloud(i, S, k, t, o) {
       hSph(S[k], S[k + 1], _hv);
@@ -8845,7 +8846,7 @@ const HIST = [
     },
   },
   {
-    title: 'Narodziny Słońca', dur: 15,
+    title: $t('Narodziny Słońca'), dur: 15,
     build(g) { this.sun = hBall(hBasic(0xffe080), 1); this.glow = makeGlowSprite(0xffd060, 0.4, 0.9); g.add(this.sun, this.glow); },
     update(t, g, A) {
       const s = hSm(t, 0.5, 0.65);
@@ -8853,11 +8854,11 @@ const HIST = [
       const f = hSm(t, 0.25, 0.65), ang = 1.0 + t * 5 * Math.pow(0.15 / 0.22, 1.5);
       A.pos.set(0.25, 0.12, 0.2).lerp(hTilt(_hv.set(Math.cos(ang) * 0.22, 0, Math.sin(ang) * 0.22), 0.5), f);
       A.e = 6;
-      A.name = 'atom węgla w ziarenku pyłu (lód i sadza)';
-      A.when = '4,6 mld lat temu';
+      A.name = $t('atom węgla w ziarenku pyłu (lód i sadza)');
+      A.when = $t('4,6 mld lat temu');
       A.text = t < 0.3
-        ? ['Fala uderzeniowa – prawdopodobnie z pobliskiej supernowej – ściska chmurę gazu i pyłu.', 'W chmurze są atomy z wielu wcześniejszych gwiazd – także nasz.', '']
-        : ['Chmura zapada się w wirujący dysk, a w środku zapala się nowa gwiazda – nasze Słońce.', 'Pył zlepia się w coraz większe grudki. Nasz atom krąży tam,', 'gdzie za chwilę powstanie Ziemia.'];
+        ? [$t('Fala uderzeniowa – prawdopodobnie z pobliskiej supernowej – ściska chmurę gazu i pyłu.'), $t('W chmurze są atomy z wielu wcześniejszych gwiazd – także nasz.'), '']
+        : [$t('Chmura zapada się w wirujący dysk, a w środku zapala się nowa gwiazda – nasze Słońce.'), $t('Pył zlepia się w coraz większe grudki. Nasz atom krąży tam,'), $t('gdzie za chwilę powstanie Ziemia.')];
     },
     cloud(i, S, k, t, o) {
       if (i < 800) {                                        // czoło fali uderzeniowej
@@ -8882,7 +8883,7 @@ const HIST = [
     },
   },
   {
-    title: 'Narodziny Ziemi i Księżyca', dur: 15,
+    title: $t('Narodziny Ziemi i Księżyca'), dur: 15,
     build(g) {
       this.earthMat = stdMat(0x4a3a30, { roughness: 0.9, emissive: 0xff5010 });
       this.earth = hBall(this.earthMat, 1);
@@ -8918,12 +8919,12 @@ const HIST = [
       else A.pos.copy(this.dir).multiplyScalar(hMix(R * 0.85, R + 0.08, hSm(t, 0.72, 0.92))).add(_hv.set(0.04, 0.02, 0).multiplyScalar(hSm(t, 0.9, 1)));
       A.e = 6;
       A.co2 = t > 0.76;
-      A.name = t < 0.3 ? 'atom węgla w ziarenku pyłu' : t < 0.76 ? 'atom węgla w gorącej skale' : 'dwutlenek węgla (CO₂) z wulkanu';
-      A.when = '4,54 mld lat temu';
+      A.name = t < 0.3 ? $t('atom węgla w ziarenku pyłu') : t < 0.76 ? $t('atom węgla w gorącej skale') : $t('dwutlenek węgla (CO₂) z wulkanu');
+      A.when = $t('4,54 mld lat temu');
       A.text = t < 0.45
-        ? ['Pył i kamienie zderzają się i zlepiają w coraz większe bryły, a z nich powstaje młoda Ziemia –', 'rozżarzona od zderzeń. Nasz atom ląduje na niej razem z ziarenkiem pyłu.', '']
-        : t < 0.72 ? ['Ziemia zderza się z planetą wielkości Marsa (nazywamy ją Theia).', 'Z wyrzuconych odłamków powstaje Księżyc.', '']
-          : ['Ziemia stygnie. Wulkany wypuszczają gazy – tak powstaje atmosfera, a para wodna skrapla się w oceany.', 'Nasz węgiel wydostaje się z wulkanu jako CO₂:', 'cząsteczka z 1 atomu węgla i 2 atomów tlenu (czerwone).'];
+        ? [$t('Pył i kamienie zderzają się i zlepiają w coraz większe bryły, a z nich powstaje młoda Ziemia –'), $t('rozżarzona od zderzeń. Nasz atom ląduje na niej razem z ziarenkiem pyłu.'), '']
+        : t < 0.72 ? [$t('Ziemia zderza się z planetą wielkości Marsa (nazywamy ją Theia).'), $t('Z wyrzuconych odłamków powstaje Księżyc.'), '']
+          : [$t('Ziemia stygnie. Wulkany wypuszczają gazy – tak powstaje atmosfera, a para wodna skrapla się w oceany.'), $t('Nasz węgiel wydostaje się z wulkanu jako CO₂:'), $t('cząsteczka z 1 atomu węgla i 2 atomów tlenu (czerwone).')];
     },
     cloud(i, S, k, t, o) {
       if (i < 1500) {                                       // odłamki po zderzeniu → Księżyc
@@ -8942,7 +8943,7 @@ const HIST = [
     },
   },
   {
-    title: 'Ocean i pierwsze życie', dur: 16,
+    title: $t('Ocean i pierwsze życie'), dur: 16,
     build(g) {
       const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.03, 48), stdMat(0x3a3028, { roughness: 1 }));
       floor.position.y = -0.345;
@@ -8972,11 +8973,11 @@ const HIST = [
       hPath([[0, 0.35, 0.22, 0.1], [0.3, -0.1, -0.02, 0.05], [0.45, _hv.x, _hv.y, _hv.z]], t, A.pos);
       if (t > 0.45) A.pos.copy(_hv);
       A.e = 6; A.co2 = t < 0.3;
-      A.name = t < 0.3 ? 'CO₂ rozpuszczony w oceanie' : t < 0.45 ? 'węgiel w cząsteczce organicznej' : 'węgiel w jednej z pierwszych komórek';
-      A.when = 'ok. 4–3,5 mld lat temu';
+      A.name = t < 0.3 ? $t('CO₂ rozpuszczony w oceanie') : t < 0.45 ? $t('węgiel w cząsteczce organicznej') : $t('węgiel w jednej z pierwszych komórek');
+      A.when = $t('ok. 4–3,5 mld lat temu');
       A.text = t < 0.45
-        ? ['W ciemnym oceanie, przy gorących źródłach na dnie (kominach hydrotermalnych),', 'z CO₂ i innych prostych cząsteczek powstają cząsteczki organiczne.', 'Nasz węgiel staje się częścią jednej z nich.']
-        : ['Z takich cząsteczek powstają pierwsze proste komórki. Komórka rośnie i dzieli się na dwie –', 'nasz węgiel jest w jednej z nich. (Jak dokładnie powstało życie, naukowcy wciąż badają;', 'kominy na dnie oceanu to jedna z głównych hipotez.)'];
+        ? [$t('W ciemnym oceanie, przy gorących źródłach na dnie (kominach hydrotermalnych),'), $t('z CO₂ i innych prostych cząsteczek powstają cząsteczki organiczne.'), $t('Nasz węgiel staje się częścią jednej z nich.')]
+        : [$t('Z takich cząsteczek powstają pierwsze proste komórki. Komórka rośnie i dzieli się na dwie –'), $t('nasz węgiel jest w jednej z nich. (Jak dokładnie powstało życie, naukowcy wciąż badają;'), $t('kominy na dnie oceanu to jedna z głównych hipotez.)')];
     },
     cloud(i, S, k, t, o, T) {
       if (i < 2500) {                                       // gorąca woda z komina
@@ -9000,7 +9001,7 @@ const HIST = [
     },
   },
   {
-    title: 'Skały i wulkany – obieg węgla', dur: 15,
+    title: $t('Skały i wulkany – obieg węgla'), dur: 15,
     build(g) {
       const D = 0.3;
       const box = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; };
@@ -9024,12 +9025,12 @@ const HIST = [
       hPath([[0, -0.2, 0.12, 0.17], [0.18, -0.2, -0.058, 0.17], [0.35, -0.2, -0.058, 0.17], [0.5, 0.12, -0.1, 0.17], [0.65, 0.31, -0.3, 0.17],
         [0.75, 0.33, -0.12, 0.17], [0.86, 0.35, 0.34, 0.17], [1, 0.2, 0.5, 0.17]], t, A.pos);
       A.e = 6; A.co2 = t > 0.84;
-      A.name = t < 0.2 ? 'węgiel w martwej komórce' : t < 0.65 ? 'węglan wapnia (CaCO₃) – wapień' : t < 0.84 ? 'węgiel w stopionej skale (magmie)' : 'CO₂ z wulkanu';
-      A.when = 'przez setki milionów lat (wiele razy)';
+      A.name = t < 0.2 ? $t('węgiel w martwej komórce') : t < 0.65 ? $t('węglan wapnia (CaCO₃) – wapień') : t < 0.84 ? $t('węgiel w stopionej skale (magmie)') : $t('CO₂ z wulkanu');
+      A.when = $t('przez setki milionów lat (wiele razy)');
       A.text = t < 0.35
-        ? ['Komórka umiera i opada na dno. Z resztek organizmów i muszelek powstaje skała – wapień.', 'Nasz węgiel zostaje w niej uwięziony na miliony lat.', '']
-        : t < 0.65 ? ['Płyty skorupy ziemskiej przesuwają się (kilka cm na rok). Płyta oceaniczna wsuwa się', 'pod kontynent i zabiera skałę z naszym atomem w głąb Ziemi.', '']
-          : ['W głębi skała się topi, a wulkan wyrzuca węgiel z powrotem do powietrza jako CO₂.', 'Taki obieg (powietrze → ocean → organizmy → skały → wulkany) nasz atom', 'mógł przejść wiele razy – jeden trwa miliony lat.'];
+        ? [$t('Komórka umiera i opada na dno. Z resztek organizmów i muszelek powstaje skała – wapień.'), $t('Nasz węgiel zostaje w niej uwięziony na miliony lat.'), '']
+        : t < 0.65 ? [$t('Płyty skorupy ziemskiej przesuwają się (kilka cm na rok). Płyta oceaniczna wsuwa się'), $t('pod kontynent i zabiera skałę z naszym atomem w głąb Ziemi.'), '']
+          : [$t('W głębi skała się topi, a wulkan wyrzuca węgiel z powrotem do powietrza jako CO₂.'), $t('Taki obieg (powietrze → ocean → organizmy → skały → wulkany) nasz atom'), $t('mógł przejść wiele razy – jeden trwa miliony lat.')];
     },
     cloud(i, S, k, t, o, T) {
       if (i < 1500) {                                       // „śnieg morski” – resztki opadające na dno
@@ -9045,7 +9046,7 @@ const HIST = [
     },
   },
   {
-    title: 'Paproć i dinozaur', dur: 16,
+    title: $t('Paproć i dinozaur'), dur: 16,
     build(g) {
       const ground = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.02, 48), stdMat(0x5a6a2e, { roughness: 1 }));
       ground.position.y = -0.36;
@@ -9072,11 +9073,11 @@ const HIST = [
       else if (t < 0.86) A.pos.copy(body).lerp(_hw, hSm(t, 0.78, 0.86));
       else A.pos.copy(_hw).add(_hv.set(-0.05, 0.25, 0.05).multiplyScalar(hSm(t, 0.86, 1)));
       A.e = 6; A.co2 = t < 0.25 || t > 0.84;
-      A.name = t < 0.25 ? 'CO₂ w powietrzu' : t < 0.6 ? 'cukier (glukoza) w liściu paproci' : t < 0.84 ? 'cukier w ciele dinozaura' : 'CO₂ wydychany przez dinozaura';
-      A.when = 'ok. 70 mln lat temu';
+      A.name = t < 0.25 ? $t('CO₂ w powietrzu') : t < 0.6 ? $t('cukier (glukoza) w liściu paproci') : t < 0.84 ? $t('cukier w ciele dinozaura') : $t('CO₂ wydychany przez dinozaura');
+      A.when = $t('ok. 70 mln lat temu');
       A.text = t < 0.5
-        ? ['Paproć pobiera CO₂ z powietrza i dzięki energii światła słonecznego robi z niego cukier,', 'a do powietrza oddaje tlen. To fotosynteza.', 'Nasz węgiel jest teraz częścią liścia.']
-        : ['Roślinożerny dinozaur zjada liść. Cukier daje mu energię: w jego komórkach', '„spala się” z tlenem z powrotem na CO₂ i wodę.', 'Dinozaur wydycha nasz węgiel jako CO₂.'];
+        ? [$t('Paproć pobiera CO₂ z powietrza i dzięki energii światła słonecznego robi z niego cukier,'), $t('a do powietrza oddaje tlen. To fotosynteza.'), $t('Nasz węgiel jest teraz częścią liścia.')]
+        : [$t('Roślinożerny dinozaur zjada liść. Cukier daje mu energię: w jego komórkach'), $t('„spala się” z tlenem z powrotem na CO₂ i wodę.'), $t('Dinozaur wydycha nasz węgiel jako CO₂.')];
     },
     cloud(i, S, k, t, o, T) {
       if (i < 1200) {                                       // powietrze
@@ -9090,7 +9091,7 @@ const HIST = [
     },
   },
   {
-    title: 'Pszenica i chleb', dur: 15,
+    title: $t('Pszenica i chleb'), dur: 15,
     build(g) {
       const ground = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.02, 48), stdMat(0x6a5030, { roughness: 1 }));
       ground.position.y = -0.36;
@@ -9125,16 +9126,16 @@ const HIST = [
       hPath([[0, 0.4, 0.32, 0.15], [0.3, s.x + 0.05, -0.17, s.z + 0.01], [0.5, s.x, -0.35 + s.h + 0.04, s.z], [0.62, s.x, -0.35 + s.h + 0.04, s.z]], t, A.pos);
       if (t > 0.62) A.pos.set(s.x, ear, s.z).lerp(_hv.set(0.03, -0.27, 0.1), hSm(t, 0.66, 0.8));
       A.e = 6; A.co2 = t < 0.3;
-      A.name = t < 0.3 ? 'CO₂ w powietrzu' : t < 0.66 ? 'skrobia w ziarnie pszenicy' : 'skrobia w chlebie';
-      A.when = t < 0.62 ? 'rok temu' : 'kilka dni temu';
+      A.name = t < 0.3 ? $t('CO₂ w powietrzu') : t < 0.66 ? $t('skrobia w ziarnie pszenicy') : $t('skrobia w chlebie');
+      A.when = t < 0.62 ? $t('rok temu') : $t('kilka dni temu');
       A.text = t < 0.35
-        ? ['Przez kolejne 70 mln lat nasz atom przechodził przez powietrze, oceany, rośliny i zwierzęta', 'jeszcze wiele razy. Rok temu, jako CO₂, wleciał przez maleńki otwór (aparat szparkowy)', 'do liścia pszenicy.']
-        : t < 0.64 ? ['Fotosynteza zamienia go w cukier, a roślina odkłada go w ziarnie jako skrobię.', 'Pszenica dojrzewa i złoci się.', '']
-          : ['Zboże zebrano, ziarno zmielono na mąkę i upieczono z niej chleb.', 'Nasz atom jest teraz w kromce chleba.', ''];
+        ? [$t('Przez kolejne 70 mln lat nasz atom przechodził przez powietrze, oceany, rośliny i zwierzęta'), $t('jeszcze wiele razy. Rok temu, jako CO₂, wleciał przez maleńki otwór (aparat szparkowy)'), $t('do liścia pszenicy.')]
+        : t < 0.64 ? [$t('Fotosynteza zamienia go w cukier, a roślina odkłada go w ziarnie jako skrobię.'), $t('Pszenica dojrzewa i złoci się.'), '']
+          : [$t('Zboże zebrano, ziarno zmielono na mąkę i upieczono z niej chleb.'), $t('Nasz atom jest teraz w kromce chleba.'), ''];
     },
   },
   {
-    title: 'W Tobie', dur: 18,
+    title: $t('W Tobie'), dur: 18,
     build(g) {
       const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.015, 48), stdMat(0x30384a, { roughness: 1 }));
       floor.position.y = -0.53;
@@ -9154,12 +9155,12 @@ const HIST = [
       this.bread.position.copy(A.pos); this.bread.visible = t < 0.2;
       this.heart.scale.setScalar(0.06 * (1 + 0.25 * Math.pow(Math.max(0, Math.sin(T * 7)), 8)));
       A.e = 6;
-      A.name = t < 0.2 ? 'skrobia w chlebie' : t < 0.35 ? 'cukier w Twoim jelicie' : t < 0.62 ? 'cząsteczka we krwi' : 'węgiel w białku Twojego mięśnia';
-      A.when = 'teraz';
+      A.name = t < 0.2 ? $t('skrobia w chlebie') : t < 0.35 ? $t('cukier w Twoim jelicie') : t < 0.62 ? $t('cząsteczka we krwi') : $t('węgiel w białku Twojego mięśnia');
+      A.when = $t('teraz');
       A.text = t < 0.62
-        ? ['Zjadasz kanapkę. Skrobia rozkłada się na cukier, który z krwią płynie po całym ciele.', 'Część węgla Twoje komórki „spalają” i wydychasz go jako CO₂ – ale nasz atom', 'zostaje wbudowany w Twoje ciało, np. w białko mięśnia ramienia.']
-        : ['Ten atom ma ok. 13,8 mld lat – jego proton powstał w pierwszej milionowej sekundy Wszechświata.', 'Masz w sobie ok. 800 kwadrylionów (8·10²⁶) atomów węgla – każdy z podobnie długą historią.',
-          'Kiedyś znów wydychasz go jako CO₂ – i jego podróż trwa dalej.'];
+        ? [$t('Zjadasz kanapkę. Skrobia rozkłada się na cukier, który z krwią płynie po całym ciele.'), $t('Część węgla Twoje komórki „spalają” i wydychasz go jako CO₂ – ale nasz atom'), $t('zostaje wbudowany w Twoje ciało, np. w białko mięśnia ramienia.')]
+        : [$t('Ten atom ma ok. 13,8 mld lat – jego proton powstał w pierwszej milionowej sekundy Wszechświata.'), $t('Masz w sobie ok. 800 kwadrylionów (8·10²⁶) atomów węgla – każdy z podobnie długą historią.'),
+          $t('Kiedyś znów wydychasz go jako CO₂ – i jego podróż trwa dalej.')];
     },
   },
 ];
@@ -9250,7 +9251,7 @@ function updateMode12(dt) {
   hist.marker.getWorldPosition(_hv);
   placeLabel(hist.label, _hv, 0.03 * hist.root.scale.x, 1.5);
   // tablica z opisem
-  hist.board.setText([`Rozdział ${idx + 1} z ${N}: ${ch.title}`, `${A.when}  ·  Twój atom: ${A.name}`, ...A.text], ['#ffe9a8', '#9fd4ff']);
+  hist.board.setText([$t`Rozdział ${idx + 1} z ${N}: ${ch.title}`, $t`${A.when}  ·  Twój atom: ${A.name}`, ...A.text], ['#ffe9a8', '#9fd4ff']);
   placeBoard(hist.board, _hv.copy(hist.root.position).addScaledVector(UP, -0.63 * hist.root.scale.x), 0, 8);
   // suwak w menu nadąża za animacją
   H.menuT -= dt;
@@ -9268,7 +9269,7 @@ function drawHistTimeline(ctx, b) {
   const H = state.hist, N = HIST.length, idx = Math.min(N - 1, Math.floor(H.p));
   const x0 = b.x + 30, x1 = b.x + b.w - 30, yT = b.y + 80, f = H.p / N;
   ctx.font = 'bold 30px system-ui, sans-serif';
-  ctx.fillText(`Oś czasu  ·  ${idx + 1}/${N}: ${HIST[idx].title}`, b.x + b.w / 2, b.y + 34);
+  ctx.fillText($t`Oś czasu  ·  ${idx + 1}/${N}: ${HIST[idx].title}`, b.x + b.w / 2, b.y + 34);
   ctx.fillStyle = '#1a2340'; roundRect(ctx, x0, yT - 7, x1 - x0, 14, 7); ctx.fill();
   ctx.fillStyle = '#7fb0ff'; roundRect(ctx, x0, yT - 7, Math.max(14, (x1 - x0) * f), 14, 7); ctx.fill();
   ctx.fillStyle = '#c8d4f0';
@@ -9297,7 +9298,7 @@ const T4_SPIN = 0.6;               // prędkość obrotu z przycisków [rad/s]
 const T4_STICK_ACCEL = 2.5;        // gałka rozpędza obrót 4D [rad/s²]
 const T4_SPIN_DAMP = 0.35;         // jak szybko gaśnie obrót nadany gałką (rozpęd) [1/s]
 const T4_GRAB = { minScale: 0.4, maxScale: 3, oneHand: 'remote' };
-const T4_VIEWS = ['Przekrój', 'Cień', 'Oba'];
+const T4_VIEWS = [$t('Przekrój'), $t('Cień'), $t('Oba')];
 // płaszczyzny obrotu (w 4D obraca się WOKÓŁ PŁASZCZYZNY, a nie wokół osi): numery współrzędnych x=0, y=1, z=2, w=3
 const T4_PLANES = { xy: [0, 1], xz: [0, 2], yz: [1, 2], xw: [0, 3], yw: [1, 3], zw: [2, 3] };
 const T4_AUTO = { xw: { xw: 1 }, yw: { yw: 1 }, zw: { zw: 1 }, double: { xy: 1, zw: 1 } };
@@ -9314,21 +9315,21 @@ const T4_SHAPES = (() => {
   const c24 = [];
   for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) for (const a of [1, -1]) for (const b of [1, -1]) { const v = [0, 0, 0, 0]; v[i] = a; v[j] = b; c24.push(v); }
   const S = [
-    { short: 'Tesserakt', name: 'Tesserakt (hipersześcian)', verts: norm(signs4()), cells: axes, squares: true,
-      facts: '16 wierzchołków · 32 krawędzie · 24 kwadraty · 8 sześcianów (komórek)',
-      note: 'Każda ściana przekroju to kawałek innego z 8 sześcianów, z których zbudowany jest tesserakt' },
-    { short: '5-komórka', name: 'Hiperczworościan (5-komórka)', verts: norm(five), cells: five.map(v => v.map(x => -x)),
-      facts: '5 wierzchołków · 10 krawędzi · 10 trójkątów · 5 czworościanów',
-      note: 'Najprostsza bryła 4D: każdy wierzchołek jest połączony z każdym' },
-    { short: '16-komórka', name: '16-komórka (hiperośmiościan)', verts: axes, cells: signs4(),
-      facts: '8 wierzchołków · 24 krawędzie · 32 trójkąty · 16 czworościanów',
-      note: 'Odpowiednik ośmiościanu: po dwa wierzchołki na każdej z 4 osi (x, y, z i w)' },
-    { short: '24-komórka', name: '24-komórka', verts: norm(c24), cells: [...axes, ...signs4()],
-      facts: '24 wierzchołki · 96 krawędzi · 96 trójkątów · 24 ośmiościany',
-      note: 'Nie ma odpowiednika w 3D – taka foremna bryła istnieje tylko w 4 wymiarach' },
-    { short: 'Hipersfera', name: 'Hipersfera (kula 4D)', sphere: true,
-      facts: 'wszystkie punkty w tej samej odległości od środka – w 4 kierunkach',
-      note: 'Okręgi Hopfa: każde dwa są splecione jak ogniwa łańcucha, choć żadne się nie przecinają' },
+    { short: $t('Tesserakt'), name: $t('Tesserakt (hipersześcian)'), verts: norm(signs4()), cells: axes, squares: true,
+      facts: $t('16 wierzchołków · 32 krawędzie · 24 kwadraty · 8 sześcianów (komórek)'),
+      note: $t('Każda ściana przekroju to kawałek innego z 8 sześcianów, z których zbudowany jest tesserakt') },
+    { short: $t('5-komórka'), name: $t('Hiperczworościan (5-komórka)'), verts: norm(five), cells: five.map(v => v.map(x => -x)),
+      facts: $t('5 wierzchołków · 10 krawędzi · 10 trójkątów · 5 czworościanów'),
+      note: $t('Najprostsza bryła 4D: każdy wierzchołek jest połączony z każdym') },
+    { short: $t('16-komórka'), name: $t('16-komórka (hiperośmiościan)'), verts: axes, cells: signs4(),
+      facts: $t('8 wierzchołków · 24 krawędzie · 32 trójkąty · 16 czworościanów'),
+      note: $t('Odpowiednik ośmiościanu: po dwa wierzchołki na każdej z 4 osi (x, y, z i w)') },
+    { short: $t('24-komórka'), name: $t('24-komórka'), verts: norm(c24), cells: [...axes, ...signs4()],
+      facts: $t('24 wierzchołki · 96 krawędzi · 96 trójkątów · 24 ośmiościany'),
+      note: $t('Nie ma odpowiednika w 3D – taka foremna bryła istnieje tylko w 4 wymiarach') },
+    { short: $t('Hipersfera'), name: $t('Hipersfera (kula 4D)'), sphere: true,
+      facts: $t('wszystkie punkty w tej samej odległości od środka – w 4 kierunkach'),
+      note: $t('Okręgi Hopfa: każde dwa są splecione jak ogniwa łańcucha, choć żadne się nie przecinają') },
   ];
   const d4 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3]);
   for (const s of S) {
@@ -9642,14 +9643,14 @@ function t4UpdateSphere(T) {
 // pokaz „Pudełko”: [czas, x, w] – kulka idzie w 4. wymiar, przechodzi „nad” ścianą i wraca do naszej przestrzeni
 const T4_BOX_KEYS = [[0, 0, 0], [2, 0, 0], [4.5, 0, 0.17], [7, 0.42, 0.17], [9.5, 0.42, 0], [12, 0.42, 0], [14.5, 0.42, -0.17], [17, 0, -0.17], [19.5, 0, 0], [21, 0, 0]];
 const T4_BOX_TEXT = [
-  [2, 'Kulka zamknięta w szczelnym pudełku', 'W 3D nie da się jej wyjąć bez otwierania pudełka'],
-  [4.5, 'Przesuwam kulkę w 4. wymiarze (ana, +W)', 'Znika z naszej przestrzeni – zostaje tylko jej „cień” (siatka)'],
-  [7, 'Teraz w bok – „nad” ścianą pudełka', 'Ściana jest tylko w naszej przestrzeni (w = 0), więc kulka jej nie dotyka'],
-  [12, 'Wraca do naszej przestrzeni – już poza pudełkiem!', 'Dla istoty 4D nasze zamknięte pudełko jest otwarte jak dla nas kwadrat narysowany na kartce'],
-  [19.5, 'I z powrotem do środka – tym razem przez kata (−W)', 'Pudełko ani na chwilę nie zostało otwarte'],
-  [99, 'Kulka znów w środku', 'Tak samo istota 4D mogłaby wyjąć coś z sejfu albo z Twojego wnętrza bez cięcia'],
+  [2, $t('Kulka zamknięta w szczelnym pudełku'), $t('W 3D nie da się jej wyjąć bez otwierania pudełka')],
+  [4.5, $t('Przesuwam kulkę w 4. wymiarze (ana, +W)'), $t('Znika z naszej przestrzeni – zostaje tylko jej „cień” (siatka)')],
+  [7, $t('Teraz w bok – „nad” ścianą pudełka'), $t('Ściana jest tylko w naszej przestrzeni (w = 0), więc kulka jej nie dotyka')],
+  [12, $t('Wraca do naszej przestrzeni – już poza pudełkiem!'), $t('Dla istoty 4D nasze zamknięte pudełko jest otwarte jak dla nas kwadrat narysowany na kartce')],
+  [19.5, $t('I z powrotem do środka – tym razem przez kata (−W)'), $t('Pudełko ani na chwilę nie zostało otwarte')],
+  [99, $t('Kulka znów w środku'), $t('Tak samo istota 4D mogłaby wyjąć coś z sejfu albo z Twojego wnętrza bez cięcia')],
 ];
-const T4_POLY_NAMES = { 3: 'trójkąt', 4: 'czworokąt', 5: 'pięciokąt', 6: 'sześciokąt' };
+const T4_POLY_NAMES = { 3: $t('trójkąt'), 4: $t('czworokąt'), 5: $t('pięciokąt'), 6: $t('sześciokąt') };
 function t4UpdateBox(T) {
   const t = T.demoT % 21, K = T4_BOX_KEYS;
   let x = 0, w = 0;
@@ -9663,8 +9664,8 @@ function t4UpdateBox(T) {
   t4.ghost.scale.setScalar(r);
   t4WColor(w / 0.17, t4.ghost.material.color);
   const tx = T4_BOX_TEXT.find(e => t < e[0]);
-  return ['Wyjmowanie z zamkniętego pudełka', tx[1], tx[2], `Położenie kulki w 4. wymiarze: W = ${w >= 0 ? '+' : '−'}${Math.abs(w / 0.08).toFixed(2).replace('.', ',')} promienia`,
-    'Kulka to hipersfera: w naszej przestrzeni widać jej przekrój – kulę, która maleje, gdy kulka odsuwa się w W'];
+  return [$t('Wyjmowanie z zamkniętego pudełka'), tx[1], tx[2], $t`Położenie kulki w 4. wymiarze: W = ${w >= 0 ? '+' : '−'}${Math.abs(w / 0.08).toFixed(2).replace('.', DEC)} promienia`,
+    $t('Kulka to hipersfera: w naszej przestrzeni widać jej przekrój – kulę, która maleje, gdy kulka odsuwa się w W')];
 }
 // pokaz „Świat 2D”: sześcian przechodzi przez płaszczyznę płaskiego świata
 const _t4cube = [];
@@ -9692,10 +9693,10 @@ function t4UpdateFlat(T) {
   }
   t4.pGeo.setDrawRange(0, o / 3);
   t4.pGeo.attributes.position.needsUpdate = true;
-  const name = pts.length >= 3 ? T4_POLY_NAMES[pts.length] || pts.length + '-kąt' : 'nic';
-  return ['Analogia: świat 2D', 'Płaski stwór widzi tylko to, co leży w jego płaszczyźnie (niebieska)',
-    `Sześcian przechodzący przez nią to dla niego zmieniający się kształt – teraz: ${name}`,
-    'My tak samo widzimy bryły 4D: tylko ich przekrój (widok „Przekrój”)', 'Lewa gałka ↑↓ / suwak W: przesuwaj sześcian sam'];
+  const name = pts.length >= 3 ? T4_POLY_NAMES[pts.length] || pts.length + $t('-kąt') : $t('nic');
+  return [$t('Analogia: świat 2D'), $t('Płaski stwór widzi tylko to, co leży w jego płaszczyźnie (niebieska)'),
+    $t`Sześcian przechodzący przez nią to dla niego zmieniający się kształt – teraz: ${name}`,
+    $t('My tak samo widzimy bryły 4D: tylko ich przekrój (widok „Przekrój”)'), $t('Lewa gałka ↑↓ / suwak W: przesuwaj sześcian sam')];
 }
 
 function updateMode13(dt) {
@@ -9725,14 +9726,14 @@ function updateMode13(dt) {
   else {
     if (S.sphere) t4UpdateSphere(T); else t4UpdatePoly(S, T);
     const r = Math.sqrt(Math.max(0, 1 - T.w * T.w));
-    const cutLine = T.view === 1 ? 'Przekrój ukryty – widzisz tylko cień całej bryły'
-      : S.sphere ? (r > 0.01 ? `Przekrój (to widziałby człowiek): kula o promieniu ${r.toFixed(2).replace('.', ',')} – maleje, gdy bryła odsuwa się w W` : 'Przekrój: pusto – hipersfera jest całkiem poza naszą przestrzenią')
-      : T.faces ? `Przekrój (to widziałby człowiek): bryła o ${T.faces} ścianach – każda w innym kolorze` : 'Przekrój: pusto – bryła jest całkiem poza naszą przestrzenią (przesuń W)';
-    const viewLine = T.view === 0 ? 'Przekrój = część bryły, która leży w naszej przestrzeni (w = 0) – tylko tyle widzi człowiek'
-      : 'Cień = rzut 4D → 3D · czerwone: ana (+W) · białe: nasza przestrzeń · niebieskie: kata (−W)';
-    const note = T.demo === 'pass' ? 'Bryła przelatuje przez naszą przestrzeń: przekrój pojawia się z niczego, zmienia kształt i znika'
-      : T.auto === 'double' ? 'Podwójny obrót (XY i ZW naraz): żaden punkt poza środkiem nie stoi w miejscu – w 3D niemożliwe'
-      : T.auto ? `Obrót w płaszczyźnie ${T.auto.toUpperCase()}: bryła „przewraca się” przez 4. wymiar – dlatego przekrój zmienia kształt`
+    const cutLine = T.view === 1 ? $t('Przekrój ukryty – widzisz tylko cień całej bryły')
+      : S.sphere ? (r > 0.01 ? $t`Przekrój (to widziałby człowiek): kula o promieniu ${r.toFixed(2).replace('.', DEC)} – maleje, gdy bryła odsuwa się w W` : $t('Przekrój: pusto – hipersfera jest całkiem poza naszą przestrzenią'))
+      : T.faces ? $t`Przekrój (to widziałby człowiek): bryła o ${T.faces} ścianach – każda w innym kolorze` : $t('Przekrój: pusto – bryła jest całkiem poza naszą przestrzenią (przesuń W)');
+    const viewLine = T.view === 0 ? $t('Przekrój = część bryły, która leży w naszej przestrzeni (w = 0) – tylko tyle widzi człowiek')
+      : $t('Cień = rzut 4D → 3D · czerwone: ana (+W) · białe: nasza przestrzeń · niebieskie: kata (−W)');
+    const note = T.demo === 'pass' ? $t('Bryła przelatuje przez naszą przestrzeń: przekrój pojawia się z niczego, zmienia kształt i znika')
+      : T.auto === 'double' ? $t('Podwójny obrót (XY i ZW naraz): żaden punkt poza środkiem nie stoi w miejscu – w 3D niemożliwe')
+      : T.auto ? $t`Obrót w płaszczyźnie ${T.auto.toUpperCase()}: bryła „przewraca się” przez 4. wymiar – dlatego przekrój zmienia kształt`
       : S.note;
     lines = [S.name, S.facts, cutLine, viewLine, note];
   }
@@ -9760,7 +9761,7 @@ function stickT4(ctrl, dt) {
 function drawT4W(ctx, b) {
   const T = state.t4, x0 = b.x + 30, x1 = b.x + b.w - 30, yT = b.y + 80, f = (T.w + T4_W_MAX) / (2 * T4_W_MAX);
   ctx.font = 'bold 27px system-ui, sans-serif';
-  ctx.fillText(`4. wymiar: W = ${T.w > 0 ? '+' : T.w < 0 ? '−' : ''}${Math.abs(T.w).toFixed(2).replace('.', ',')}  (◀ kata · ana ▶)`, b.x + b.w / 2, b.y + 32);
+  ctx.fillText($t`4. wymiar: W = ${T.w > 0 ? '+' : T.w < 0 ? '−' : ''}${Math.abs(T.w).toFixed(2).replace('.', DEC)}  (◀ kata · ana ▶)`, b.x + b.w / 2, b.y + 32);
   const g = ctx.createLinearGradient(x0, 0, x1, 0);
   g.addColorStop(0, '#4799ff'); g.addColorStop(0.5, '#e8ecff'); g.addColorStop(1, '#ff6a3a');
   ctx.fillStyle = g; roundRect(ctx, x0, yT - 7, x1 - x0, 14, 7); ctx.fill();
@@ -9796,9 +9797,9 @@ mode14Group.name = 'mode14';
 mode14Group.visible = false;
 scene.add(mode14Group);
 const BH_MASSES = [                    // masa dziury (przyciski w menu); od niej zależy, GDZIE coś pęka – obraz nieba jest ten sam
-  { label: '10 M☉', sub: 'gwiazdowa', msun: 10 },
-  { label: '10 tys. M☉', sub: 'pośrednia', msun: 1e4 },
-  { label: '4 mln M☉', sub: 'jak Sgr A*', msun: 4.3e6 },
+  { label: '10 M☉', sub: $t('gwiazdowa'), msun: 10 },
+  { label: $t('10 tys. M☉'), sub: $t('pośrednia'), msun: 1e4 },
+  { label: $t('4 mln M☉'), sub: $t('jak Sgr A*'), msun: 4.3e6 },
 ];
 const BH_MASS_DEFAULT = 1;             // 10 tys. mas Słońca: statek pęka przed horyzontem, człowiek dopiero pod nim
 const BH_SUN_M = 1476.6;               // GM☉/c² [m]
@@ -10317,11 +10318,11 @@ function drawBhBar(ctx, b) {
   const B = state.bh, info = bhInfo(), r = Math.pow(10, bhLogR(B.t));
   const x0 = b.x + 30, x1 = b.x + b.w - 30, yT = b.y + 72, f = B.t / BH_T_END;
   ctx.font = 'bold 29px system-ui, sans-serif';
-  ctx.fillText(`Spadanie: ${bhFmt(r * info.Mm / 1000)} km od środka  ·  r = ${bhFmt(r)} M`, b.x + b.w / 2, b.y + 30);
+  ctx.fillText($t`Spadanie: ${bhFmt(r * info.Mm / 1000)} km od środka  ·  r = ${bhFmt(r)} M`, b.x + b.w / 2, b.y + 30);
   ctx.fillStyle = '#1a2340'; roundRect(ctx, x0, yT - 7, x1 - x0, 14, 7); ctx.fill();
   ctx.fillStyle = '#7fb0ff'; roundRect(ctx, x0, yT - 7, Math.max(14, (x1 - x0) * f), 14, 7); ctx.fill();
   ctx.font = '17px system-ui, sans-serif';
-  const marks = [[info.ship, 'statek', '#ffb070'], [2, 'horyzont', '#ff6a6a'], [info.body, 'ciało', '#ffe070']];
+  const marks = [[info.ship, $t('statek'), '#ffb070'], [2, $t('horyzont'), '#ff6a6a'], [info.body, $t('ciało'), '#ffe070']];
   let lastX = -1e9;
   for (const [rr, name, c] of marks) {
     const x = x0 + (x1 - x0) * bhTOfLog(Math.log10(rr)) / BH_T_END;
@@ -10332,30 +10333,30 @@ function drawBhBar(ctx, b) {
 }
 const bhFmt = v => {
   const a = Math.abs(v);
-  return v.toLocaleString('pl-PL', a >= 100 ? { maximumFractionDigits: 0 } : { maximumSignificantDigits: 3 });
+  return v.toLocaleString(LOCALE, a >= 100 ? { maximumFractionDigits: 0 } : { maximumSignificantDigits: 3 });
 };
 function bhFmtTime(s) {
   if (s < 1e-3) return bhFmt(s * 1e6) + ' µs';
   if (s < 1) return bhFmt(s * 1000) + ' ms';
   if (s < 120) return bhFmt(s) + ' s';
   if (s < 7200) return bhFmt(s / 60) + ' min';
-  if (s < 172800) return bhFmt(s / 3600) + ' godz.';
-  return bhFmt(s / 86400) + ' dni';
+  if (s < 172800) return bhFmt(s / 3600) + $t(' godz.');
+  return bhFmt(s / 86400) + $t(' dni');
 }
 function bhPhase(r, info) {
   const lg = Math.log10(r), near = rr => lg <= Math.log10(rr) && lg > Math.log10(rr) - 0.2;
-  if (lg <= BH_PACE[BH_PACE.length - 1][1] + 0.05) return 'Osobliwość – tu kończy się znana fizyka';
-  if (near(info.body)) return 'Spaghettifikacja: ciało rozciąga się w stronę dziury i ściska z boków';
-  if (near(2)) return 'Horyzont zdarzeń – nic nie poczułeś, ale stąd nie ma już powrotu';
-  if (near(info.ship)) return 'Statek się rozpada – dziura ciągnie jego bliższy koniec mocniej niż dalszy';
-  if (r < info.body && r > 2) return 'Przy małej dziurze ciało rozrywa się daleko przed horyzontem';
-  if (r < info.body) return 'Ostatnie chwile – wszystko rozciąga się w stronę osobliwości';
-  if (r < 2) return 'Pod horyzontem: nawet światło leci tylko w głąb. Niebo widać już tylko za sobą';
-  if (r < 3) return 'Sfera fotonowa: tu światło może krążyć wokół dziury. Cień zajmuje pół nieba';
-  if (r < 6.5) return 'Wewnętrzny brzeg dysku – bliżej gaz już tylko spada do dziury';
-  if (r < 35) return 'Mijasz dysk: strona lecąca do Ciebie jest jaśniejsza i bielsza, druga czerwona';
-  if (r < 300) return 'Spadasz coraz szybciej – światło gwiazd za dziurą wygina się wokół niej';
-  return 'Spacer kosmiczny obok statku. Przed Tobą, w dole, świeci czarna dziura';
+  if (lg <= BH_PACE[BH_PACE.length - 1][1] + 0.05) return $t('Osobliwość – tu kończy się znana fizyka');
+  if (near(info.body)) return $t('Spaghettifikacja: ciało rozciąga się w stronę dziury i ściska z boków');
+  if (near(2)) return $t('Horyzont zdarzeń – nic nie poczułeś, ale stąd nie ma już powrotu');
+  if (near(info.ship)) return $t('Statek się rozpada – dziura ciągnie jego bliższy koniec mocniej niż dalszy');
+  if (r < info.body && r > 2) return $t('Przy małej dziurze ciało rozrywa się daleko przed horyzontem');
+  if (r < info.body) return $t('Ostatnie chwile – wszystko rozciąga się w stronę osobliwości');
+  if (r < 2) return $t('Pod horyzontem: nawet światło leci tylko w głąb. Niebo widać już tylko za sobą');
+  if (r < 3) return $t('Sfera fotonowa: tu światło może krążyć wokół dziury. Cień zajmuje pół nieba');
+  if (r < 6.5) return $t('Wewnętrzny brzeg dysku – bliżej gaz już tylko spada do dziury');
+  if (r < 35) return $t('Mijasz dysk: strona lecąca do Ciebie jest jaśniejsza i bielsza, druga czerwona');
+  if (r < 300) return $t('Spadasz coraz szybciej – światło gwiazd za dziurą wygina się wokół niej');
+  return $t('Spacer kosmiczny obok statku. Przed Tobą, w dole, świeci czarna dziura');
 }
 
 const _bhA = new THREE.Vector3(), _bhB = new THREE.Vector3(), _bhC = new THREE.Vector3(), _bhD = new THREE.Vector3();
@@ -10501,12 +10502,12 @@ function updateMode14(dt) {
     const ring = ringDen > 0.02 ? 1 / ringDen : null;
     const lines = [
       bhPhase(r, info),
-      `Odległość od środka: ${bhFmt(r * info.Mm / 1000)} km  ·  horyzont: ${bhFmt(2 * info.Mm / 1000)} km`,
-      (r > 2 ? `Prędkość spadania: ${bhFmt(beta)} c` : 'Pod horyzontem przestrzeń „płynie” w głąb szybciej niż światło')
-        + `  ·  do osobliwości (Twój zegar): ${bhFmtTime(tau)}`,
-      `Stopy ciągnie mocniej niż głowę o ${tidG < 1e-3 ? bhFmt(tidG * 1000) + ' tysięcznych g' : bhFmt(tidG) + ' g'}`
-        + (r < info.body ? ' – więcej, niż wytrzyma ciało' : tidG > 3 ? ' – boli' : ''),
-      `Barwy: niebo za Tobą ×${bhFmt(back)} (czerwieńsze)` + (ring ? `  ·  przy brzegu cienia ×${bhFmt(ring)} (bielsze, niebieskie)` : ''),
+      $t`Odległość od środka: ${bhFmt(r * info.Mm / 1000)} km  ·  horyzont: ${bhFmt(2 * info.Mm / 1000)} km`,
+      (r > 2 ? $t`Prędkość spadania: ${bhFmt(beta)} c` : $t('Pod horyzontem przestrzeń „płynie” w głąb szybciej niż światło'))
+        + $t`  ·  do osobliwości (Twój zegar): ${bhFmtTime(tau)}`,
+      $t`Stopy ciągnie mocniej niż głowę o ${tidG < 1e-3 ? bhFmt(tidG * 1000) + $t(' tysięcznych g') : bhFmt(tidG) + ' g'}`
+        + (r < info.body ? $t(' – więcej, niż wytrzyma ciało') : tidG > 3 ? $t(' – boli') : ''),
+      $t`Barwy: niebo za Tobą ×${bhFmt(back)} (czerwieńsze)` + (ring ? $t`  ·  przy brzegu cienia ×${bhFmt(ring)} (bielsze, niebieskie)` : ''),
     ];
     bh.board.setText(lines, ['#ffd27a', '#ffffff', '#cfe0ff', r < info.body ? '#ff8a7a' : '#ffffff', '#cfe0ff']);
     const bp = bh.board.sprite.position.set(1.25, 0.62, -2.7);
@@ -10524,15 +10525,15 @@ const MENU_HEIGHT_M = MENU_WIDTH_M * MENU_CANVAS_H / MENU_CANVAS_W;
 // są teraz częścią Podróży – od człowieka do całego kosmosu)
 const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 // krótki opis na kafelku w menu głównym
-const MODE_DESC = { 1: 'Układ Słoneczny w skali', 2: 'Planety w prawdziwych proporcjach', 3: 'Planeta z ludzikami i pogodą', 4: 'Niezwykłe obiekty kosmosu',
-  10: 'Od człowieka do całego kosmosu', 6: 'Porównaj rozmiary: od atomu do gwiazd', 8: 'Zakrzywiona czasoprzestrzeń', 9: 'Prędkość bliska światła',
-  11: 'Orbitale i pierwiastki', 12: 'Historia jednego atomu', 13: 'Bryły czterowymiarowe', 14: 'Spadanie do czarnej dziury', 15: 'Lot rakietą na orbitę – z kabiny i z zewnątrz', 16: 'Zorza, wulkan, bomba, planetoida, Księżyc', 17: 'Powrót z orbity: plazma i złapanie przez wieżę', 18: 'Splątanie, szczeliny, tunelowanie i spin', 19: 'Lądowanie z orbity i spacer po powierzchni' };
+const MODE_DESC = { 1: $t('Układ Słoneczny w skali'), 2: $t('Planety w prawdziwych proporcjach'), 3: $t('Planeta z ludzikami i pogodą'), 4: $t('Niezwykłe obiekty kosmosu'),
+  10: $t('Od człowieka do całego kosmosu'), 6: $t('Porównaj rozmiary: od atomu do gwiazd'), 8: $t('Zakrzywiona czasoprzestrzeń'), 9: $t('Prędkość bliska światła'),
+  11: $t('Orbitale i pierwiastki'), 12: $t('Historia jednego atomu'), 13: $t('Bryły czterowymiarowe'), 14: $t('Spadanie do czarnej dziury'), 15: $t('Lot rakietą na orbitę – z kabiny i z zewnątrz'), 16: $t('Zorza, wulkan, bomba, planetoida, Księżyc'), 17: $t('Powrót z orbity: plazma i złapanie przez wieżę'), 18: $t('Splątanie, szczeliny, tunelowanie i spin'), 19: $t('Lądowanie z orbity i spacer po powierzchni') };
 // kafelki w menu głównym: 4 w rzędzie; przy więcej niż 12 trybach – niższe (siatka 4 × 4), przy więcej niż 16 – 5 rzędów
 const TILE_STEP = MODE_ORDER.length > 16 ? 104 : MODE_ORDER.length > 12 ? 132 : 175;
 function drawModeTile(ctx, b) {
   if (b.h < 100) {                                    // niskie kafelki (5 rzędów)
     ctx.font = 'bold 17px system-ui, sans-serif'; ctx.fillStyle = '#9fb3e0';
-    ctx.fillText('Tryb ' + b.num, b.x + b.w / 2, b.y + 17);
+    ctx.fillText($t('Tryb ') + b.num, b.x + b.w / 2, b.y + 17);
     ctx.font = 'bold 29px system-ui, sans-serif'; ctx.fillStyle = '#ffffff';
     for (let size = 29; size > 20 && ctx.measureText(MODE_NAMES[b.mode]).width > b.w - 16; size -= 2) ctx.font = `bold ${size - 2}px system-ui, sans-serif`;
     ctx.fillText(MODE_NAMES[b.mode], b.x + b.w / 2, b.y + 44);
@@ -10544,7 +10545,7 @@ function drawModeTile(ctx, b) {
   }
   const k = b.h / 167;
   ctx.font = `bold ${Math.round(24 * Math.max(k, 0.85))}px system-ui, sans-serif`; ctx.fillStyle = '#9fb3e0';
-  ctx.fillText('Tryb ' + b.num, b.x + b.w / 2, b.y + 34 * k);
+  ctx.fillText($t('Tryb ') + b.num, b.x + b.w / 2, b.y + 34 * k);
   ctx.font = 'bold 34px system-ui, sans-serif'; ctx.fillStyle = '#ffffff';
   for (let size = 34; size > 22 && ctx.measureText(MODE_NAMES[b.mode]).width > b.w - 16; size -= 2) ctx.font = `bold ${size - 2}px system-ui, sans-serif`;
   ctx.fillText(MODE_NAMES[b.mode], b.x + b.w / 2, b.y + 78 * k - (k < 1 ? 4 : 0));
@@ -10557,17 +10558,17 @@ function drawModeTile(ctx, b) {
 function drawModeTitle(ctx, b) {
   const i = MODE_ORDER.indexOf(state.mode);
   const fit = (txt, size, bold) => { for (let s = size; s > 14; s -= 1) { ctx.font = `${bold ? 'bold ' : ''}${s}px system-ui, sans-serif`; if (ctx.measureText(txt).width <= b.w - 24) break; } return txt; };
-  ctx.fillText(fit(i >= 0 ? `Tryb ${i + 1} · ${MODE_NAMES[state.mode]}` : MODE_NAMES[state.mode] || '', 38, true), b.x + b.w / 2, b.y + 44);
+  ctx.fillText(fit(i >= 0 ? $t`Tryb ${i + 1} · ${MODE_NAMES[state.mode]}` : MODE_NAMES[state.mode] || '', 38, true), b.x + b.w / 2, b.y + 44);
   ctx.fillStyle = '#c4d0ec';
   ctx.fillText(fit(MODE_DESC[state.mode] || '', 24, false), b.x + b.w / 2, b.y + 88);
 }
 // tryby, które tworzą jedną podróż (start → orbita → powrót): przechodzi się między nimi przyciskami ◀ ▶ bez menu głównego
 const MODE_CHAIN = [15, 16, 17];
-const CHAIN_SHORT = { 15: 'Start', 16: 'Orbita', 17: 'Lądowanie' };
+const CHAIN_SHORT = { 15: $t('Start'), 16: $t('Orbita'), 17: $t('Lądowanie') };
 const chainStep = d => MODE_CHAIN[MODE_CHAIN.indexOf(state.mode) + d];
 function chainButtons() {
   const first = MODE_CHAIN[0], last = MODE_CHAIN[MODE_CHAIN.length - 1], mid = MODE_CHAIN.filter(m => m !== first && m !== last);
-  const sub = d => () => { const m = chainStep(d); return m ? `Tryb ${MODE_ORDER.indexOf(m) + 1}` : ''; };
+  const sub = d => () => { const m = chainStep(d); return m ? $t`Tryb ${MODE_ORDER.indexOf(m) + 1}` : ''; };
   return [
     { id: 'chainPrev', label: () => '◀ ' + (CHAIN_SHORT[chainStep(-1)] || ''), sub: sub(-1), x: 360, y: 196, w: 170, h: 120, modes: [...mid, last], small: true, font: 'bold 27px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
     { id: 'chainNext', label: () => (CHAIN_SHORT[chainStep(1)] || '') + ' ▶', sub: sub(1), x: 836, y: 196, w: 170, h: 120, modes: [first, ...mid], small: true, font: 'bold 27px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
@@ -10576,95 +10577,97 @@ function chainButtons() {
     { id: 'modeTitleL', draw: drawModeTitle, x: 536, y: 196, w: 470, h: 120, modes: [last] },
   ];
 }
-const MODE_NAMES = { 1: 'Model', 2: 'Planety', 3: 'Ludziki', 4: 'Obiekty', 5: 'Kosmos', 6: 'Skala', 7: 'Galaktyka', 8: 'Grawitacja', 9: 'Światło', 10: 'Podróż', 11: 'Atom', 12: 'Historia', 13: '4D', 14: 'Czarna dziura', 15: 'Start rakiety', 16: 'Orbita', 17: 'Lądowanie', 18: 'Kwanty', 19: 'Księżyc' };
+const MODE_NAMES = { 1: 'Model', 2: $t('Planety'), 3: $t('Ludziki'), 4: $t('Obiekty'), 5: $t('Kosmos'), 6: $t('Skala'), 7: $t('Galaktyka'), 8: $t('Grawitacja'), 9: $t('Światło'), 10: $t('Podróż'), 11: 'Atom', 12: $t('Historia'), 13: '4D', 14: $t('Czarna dziura'), 15: $t('Start rakiety'), 16: $t('Orbita'), 17: $t('Lądowanie'), 18: $t('Kwanty'), 19: $t('Księżyc') };
 const menuButtons = [
-  { id: 'hide', label: 'Schowaj ✕', x: 760, y: 18, w: 246, h: 70, small: true },
+  { id: 'hide', label: $t('Schowaj ✕'), x: 760, y: 18, w: 246, h: 70, small: true },
+  { id: 'help', label: $t('Pomoc ?'), x: 566, y: 18, w: 184, h: 70, small: true, active: () => !helpSeen || !!(help && help.open) },   // świeci, dopóki nikt jej nie otworzył
+  { id: 'lang', label: LANG === 'en' ? 'Polski' : 'English', x: 760, y: 96, w: 246, h: 58, small: true, font: 'bold 30px system-ui, sans-serif', modes: [0] },
   // menu główne: kafelki trybów (wejście buduje tryb od nowa)
   ...MODE_ORDER.map((m, i) => ({ id: 'mode' + m, draw: drawModeTile, mode: m, num: i + 1, x: 18 + (i % 4) * 249, y: 196 + Math.floor(i / 4) * TILE_STEP, w: 241, h: TILE_STEP - 8, modes: [0] })),
   // w trybie: powrót do menu głównego (zwalnia pamięć trybu) i nazwa trybu
-  { id: 'home', label: '◀ Menu główne', x: 18, y: 196, w: 330, h: 120, notModes: [0], small: true },
+  { id: 'home', label: $t('◀ Menu główne'), x: 18, y: 196, w: 330, h: 120, notModes: [0], small: true },
   { id: 'modeTitle', draw: drawModeTitle, x: 360, y: 196, w: 646, h: 120, notModes: [0, ...MODE_CHAIN] },
   ...chainButtons(),
   // Tryb 14: pasek spadania, odtwarzanie, tempo, masa dziury, dysk
   { id: 'bhBar', draw: drawBhBar, drag: f => bhSeek(f * BH_T_END), x: 18, y: 332, w: 988, h: 112, modes: [14] },
-  { id: 'bhPlay', label: () => (state.bh.playing ? '❚❚ Pauza' : '▶ Start'), x: 18, y: 456, w: 236, h: 116, modes: [14], small: true },
-  { id: 'bhRestart', label: '⟲ Od początku', x: 266, y: 456, w: 236, h: 116, modes: [14], small: true, font: 'bold 30px system-ui, sans-serif' },
+  { id: 'bhPlay', label: () => (state.bh.playing ? $t('❚❚ Pauza') : $t('▶ Start')), x: 18, y: 456, w: 236, h: 116, modes: [14], small: true },
+  { id: 'bhRestart', label: $t('⟲ Od początku'), x: 266, y: 456, w: 236, h: 116, modes: [14], small: true, font: 'bold 30px system-ui, sans-serif' },
   ...BH_SPEEDS.map((v, i) => ({ id: 'bhSpd' + i, label: ['×½', '×1', '×2', '×4'][i], x: 514 + i * 124, y: 456, w: 118, h: 116, modes: [14], small: true, active: () => state.bh.speed === v })),
   ...BH_MASSES.map((M, i) => ({ id: 'bhM' + i, label: M.label, sub: M.sub, x: 18 + i * 248, y: 588, w: 236, h: 116, modes: [14], small: true, font: 'bold 30px system-ui, sans-serif', subFont: '24px system-ui, sans-serif', active: () => state.bh.mass === i })),
-  { id: 'bhDisk', label: () => (state.bh.disk ? 'Dysk: widoczny' : 'Dysk: ukryty'), x: 762, y: 588, w: 244, h: 116, modes: [14], small: true, font: 'bold 28px system-ui, sans-serif' },
+  { id: 'bhDisk', label: () => (state.bh.disk ? $t('Dysk: widoczny') : $t('Dysk: ukryty')), x: 762, y: 588, w: 244, h: 116, modes: [14], small: true, font: 'bold 28px system-ui, sans-serif' },
   // Tryb 13: bryły 4D, położenie w 4. wymiarze, widok, obroty, pokazy
   ...T4_SHAPES.map((sh, i) => ({ id: 't4s' + i, label: sh.short, x: 18 + i * 166, y: 332, w: 159, h: 112, modes: [13], small: true, font: 'bold 26px system-ui, sans-serif',
     active: () => state.t4.shape === i && state.t4.demo !== 'box' && state.t4.demo !== 'flat' })),
   { id: 't4reset', label: 'Reset', x: 848, y: 332, w: 158, h: 112, modes: [13], small: true, font: 'bold 28px system-ui, sans-serif' },
   { id: 't4W', draw: drawT4W, drag: f => t4SetW((f * 2 - 1) * T4_W_MAX), x: 18, y: 456, w: 610, h: 116, modes: [13] },
   ...T4_VIEWS.map((v, i) => ({ id: 't4v' + i, label: v, x: 640 + i * 124, y: 456, w: 118, h: 116, modes: [13], small: true, font: 'bold 25px system-ui, sans-serif', active: () => state.t4.view === i })),
-  ...[['t4r_xw', 'Obrót XW'], ['t4r_yw', 'Obrót YW'], ['t4r_zw', 'Obrót ZW'], ['t4r_double', 'Podwójny'], ['t4halt', 'Stop'], ['t4d_pass', 'Przejście'], ['t4d_box', 'Pudełko'], ['t4d_flat', 'Świat 2D']]
+  ...[['t4r_xw', $t('Obrót XW')], ['t4r_yw', $t('Obrót YW')], ['t4r_zw', $t('Obrót ZW')], ['t4r_double', $t('Podwójny')], ['t4halt', 'Stop'], ['t4d_pass', $t('Przejście')], ['t4d_box', $t('Pudełko')], ['t4d_flat', $t('Świat 2D')]]
     .map(([id, label], i) => ({ id, label, x: 18 + i * 124, y: 588, w: 118, h: 116, modes: [13], small: true, font: 'bold 23px system-ui, sans-serif',
       active: () => (id.startsWith('t4r_') ? state.t4.auto === id.slice(4) : id.startsWith('t4d_') ? state.t4.demo === id.slice(4) : false) })),
   // Tryb 12: oś czasu, odtwarzanie, tempo
   { id: 'histTime', draw: drawHistTimeline, drag: f => histSeek(f * HIST.length), x: 18, y: 332, w: 988, h: 112, modes: [12] },
-  { id: 'histPrev', label: '◀◀ Poprzedni', x: 18, y: 456, w: 236, h: 116, modes: [12], small: true, font: 'bold 30px system-ui, sans-serif' },
-  { id: 'histPlay', label: () => (state.hist.playing ? '❚❚ Pauza' : '▶ Start'), x: 266, y: 456, w: 236, h: 116, modes: [12], small: true },
-  { id: 'histNext', label: 'Następny ▶▶', x: 514, y: 456, w: 236, h: 116, modes: [12], small: true, font: 'bold 30px system-ui, sans-serif' },
-  { id: 'histRestart', label: '⟲ Od początku', x: 762, y: 456, w: 244, h: 116, modes: [12], small: true, font: 'bold 30px system-ui, sans-serif' },
-  ...HIST_SPEEDS.map((v, i) => ({ id: 'hspd' + i, label: ['×¼ wolno', '×½', '×1', '×2', '×4 szybko'][i], x: 18 + i * 199, y: 588, w: 191, h: 116, modes: [12], small: true, active: () => state.hist.speed === v })),
+  { id: 'histPrev', label: $t('◀◀ Poprzedni'), x: 18, y: 456, w: 236, h: 116, modes: [12], small: true, font: 'bold 30px system-ui, sans-serif' },
+  { id: 'histPlay', label: () => (state.hist.playing ? $t('❚❚ Pauza') : $t('▶ Start')), x: 266, y: 456, w: 236, h: 116, modes: [12], small: true },
+  { id: 'histNext', label: $t('Następny ▶▶'), x: 514, y: 456, w: 236, h: 116, modes: [12], small: true, font: 'bold 30px system-ui, sans-serif' },
+  { id: 'histRestart', label: $t('⟲ Od początku'), x: 762, y: 456, w: 244, h: 116, modes: [12], small: true, font: 'bold 30px system-ui, sans-serif' },
+  ...HIST_SPEEDS.map((v, i) => ({ id: 'hspd' + i, label: [$t('×¼ wolno'), '×½', '×1', '×2', $t('×4 szybko')][i], x: 18 + i * 199, y: 588, w: 191, h: 116, modes: [12], small: true, active: () => state.hist.speed === v })),
   // Tryb 11: orbitale, warianty, pierwiastki, model Bohra
   ...Object.keys(ATOM_ORBITALS).map((o, i) => ({ id: 'orb_' + o, label: o, x: 18 + i * 141, y: 332, w: 135, h: 112, modes: [11], small: true, active: () => state.atom.kind === 'orbital' && state.atom.orb === o })),
-  { id: 'atomVar', label: () => { const o = ATOM_ORBITALS[state.atom.orb]; return state.atom.kind === 'orbital' && o.variants.length > 1 ? 'Kształt: ' + o.variants[state.atom.variant % o.variants.length] : 'Kształt ↻'; },
+  { id: 'atomVar', label: () => { const o = ATOM_ORBITALS[state.atom.orb]; return state.atom.kind === 'orbital' && o.variants.length > 1 ? $t('Kształt: ') + o.variants[state.atom.variant % o.variants.length] : $t('Kształt ↻'); },
     x: 18, y: 456, w: 200, h: 116, modes: [11], small: true, font: 'bold 24px system-ui, sans-serif' },
   ...ATOM_ELEMENTS.map((e, i) => ({ id: 'el_' + e[0], label: e[0], sub: e[1], x: 230 + i * 111, y: 456, w: 105, h: 116, modes: [11], small: true, subFont: '19px system-ui, sans-serif', active: () => state.atom.kind === 'element' && state.atom.el === e[0] })),
-  { id: 'atomBohr', label: () => (state.atom.bohr ? 'Chmury (model kwantowy)' : 'Model Bohra (stary)'), x: 18, y: 588, w: 490, h: 116, modes: [11], small: true },
+  { id: 'atomBohr', label: () => (state.atom.bohr ? $t('Chmury (model kwantowy)') : $t('Model Bohra (stary)')), x: 18, y: 588, w: 490, h: 116, modes: [11], small: true },
   { id: 'atomReset', label: 'Reset', x: 518, y: 588, w: 488, h: 116, modes: [11], small: true },
   // Tryb 3: temperatura i scenariusze
-  ...M3_TEMPS.map((T, i) => ({ id: 'temp' + T, label: T === -30 ? 'Lód −30°C' : T + '°C', x: 18 + i * 199, y: 456, w: 191, h: 116, modes: [3], small: true, font: 'bold 32px system-ui, sans-serif', active: () => m3W.T === T })),
-  ...M3_EVENTS.map((e, i) => ({ id: 'ev_' + e, label: { quake: 'Płyty', volcano: 'Wulkan', tornado: 'Tornado', tsunami: 'Tsunami', meteor: 'Meteoryt', rocket: 'Rakieta', astronaut: 'Astronauta', greenhouse: 'Cieplarnia' }[e],
+  ...M3_TEMPS.map((T, i) => ({ id: 'temp' + T, label: T === -30 ? $t('Lód −30°C') : T + '°C', x: 18 + i * 199, y: 456, w: 191, h: 116, modes: [3], small: true, font: 'bold 32px system-ui, sans-serif', active: () => m3W.T === T })),
+  ...M3_EVENTS.map((e, i) => ({ id: 'ev_' + e, label: { quake: $t('Płyty'), volcano: $t('Wulkan'), tornado: 'Tornado', tsunami: 'Tsunami', meteor: $t('Meteoryt'), rocket: $t('Rakieta'), astronaut: $t('Astronauta'), greenhouse: $t('Cieplarnia') }[e],
     x: 18 + i * 124, y: 588, w: 118, h: 116, modes: [3], small: true, font: 'bold 22px system-ui, sans-serif', active: () => !!(m3W.event && m3W.event.type === e) })),
   { id: 'reset', label: 'Reset', x: 18, y: 332, w: 300, h: 112, modes: [2, 3, 4, 8] },
-  { id: 'stSheet', label: () => (state.stSheet ? 'Pokaż siatkę 3D' : 'Pokaż płachtę 2D'), x: 330, y: 332, w: 676, h: 112, modes: [8] },
-  { id: 'stInside', label: () => (state.stInside ? 'Siatka przed Tobą' : 'Wejdź do środka'), x: 18, y: 456, w: 320, h: 116, modes: [8], small: true },
-  { id: 'stProbes', label: () => (state.stProbes ? 'Schowaj sondy' : 'Sondy-bliźniaki'), x: 350, y: 456, w: 320, h: 116, modes: [8], small: true },
-  ...SR_SPEEDS.map((b, i) => ({ id: 'sr' + b, label: String(b).replace('.', ',') + ' c', x: 18 + i * 166, y: 332, w: 160, h: 112, modes: [9], small: true, active: () => state.srBeta === b })),
-  { id: 'srReset', label: 'Wyzeruj zegary', x: 18, y: 456, w: 320, h: 116, modes: [9], small: true },
-  { id: 'srPause', label: () => (state.srPaused ? '▶ Start' : '❚❚ Pauza'), x: 350, y: 456, w: 320, h: 116, modes: [9], small: true },
-  { id: 'srShip', label: () => (state.srShip ? 'Widok z boku' : 'Widok z pokładu'), x: 682, y: 456, w: 324, h: 116, modes: [9], small: true },
-  { id: 'stAge', label: 'Wyzeruj wiek sond', x: 682, y: 456, w: 324, h: 116, modes: [8], small: true },
-  { id: 'pick', label: () => (state.follow ? 'Puść ludzika (B)' : state.m3Pick ? 'Wyceluj w ludzika, naciśnij spust…' : 'Kamera za ludzikiem (B)'),
+  { id: 'stSheet', label: () => (state.stSheet ? $t('Pokaż siatkę 3D') : $t('Pokaż płachtę 2D')), x: 330, y: 332, w: 676, h: 112, modes: [8] },
+  { id: 'stInside', label: () => (state.stInside ? $t('Siatka przed Tobą') : $t('Wejdź do środka')), x: 18, y: 456, w: 320, h: 116, modes: [8], small: true },
+  { id: 'stProbes', label: () => (state.stProbes ? $t('Schowaj sondy') : $t('Sondy-bliźniaki')), x: 350, y: 456, w: 320, h: 116, modes: [8], small: true },
+  ...SR_SPEEDS.map((b, i) => ({ id: 'sr' + b, label: String(b).replace('.', DEC) + ' c', x: 18 + i * 166, y: 332, w: 160, h: 112, modes: [9], small: true, active: () => state.srBeta === b })),
+  { id: 'srReset', label: $t('Wyzeruj zegary'), x: 18, y: 456, w: 320, h: 116, modes: [9], small: true },
+  { id: 'srPause', label: () => (state.srPaused ? $t('▶ Start') : $t('❚❚ Pauza')), x: 350, y: 456, w: 320, h: 116, modes: [9], small: true },
+  { id: 'srShip', label: () => (state.srShip ? $t('Widok z boku') : $t('Widok z pokładu')), x: 682, y: 456, w: 324, h: 116, modes: [9], small: true },
+  { id: 'stAge', label: $t('Wyzeruj wiek sond'), x: 682, y: 456, w: 324, h: 116, modes: [8], small: true },
+  { id: 'pick', label: () => (state.follow ? $t('Puść ludzika (B)') : state.m3Pick ? $t('Wyceluj w ludzika, naciśnij spust…') : $t('Kamera za ludzikiem (B)')),
     x: 330, y: 332, w: 676, h: 112, modes: [3] },
   { id: 'reset', label: 'Reset', x: 18, y: 332, w: 200, h: 112, modes: [1], small: true },
-  { id: 'track', label: 'Planeta (B)', sub: () => (state.track ? 'trzymana' : 'puszczona'), x: 230, y: 332, w: 230, h: 112, modes: [1], small: true },
-  { id: 'timeSlow', label: '◀◀ Wolniej', x: 472, y: 332, w: 172, h: 112, modes: [1], small: true },
-  { id: 'timePlay', label: () => (state.timePaused ? '▶ Start' : '❚❚ Pauza'), x: 656, y: 332, w: 172, h: 112, modes: [1], small: true },
-  { id: 'timeFast', label: 'Szybciej ▶▶', x: 840, y: 332, w: 166, h: 112, modes: [1], small: true },
-  { id: 'prev', label: '◀ Mniejszy (B)', x: 18, y: 332, w: 262, h: 112, modes: [6], small: true },
+  { id: 'track', label: $t('Planeta (B)'), sub: () => (state.track ? $t('trzymana') : $t('puszczona')), x: 230, y: 332, w: 230, h: 112, modes: [1], small: true },
+  { id: 'timeSlow', label: $t('◀◀ Wolniej'), x: 472, y: 332, w: 172, h: 112, modes: [1], small: true },
+  { id: 'timePlay', label: () => (state.timePaused ? $t('▶ Start') : $t('❚❚ Pauza')), x: 656, y: 332, w: 172, h: 112, modes: [1], small: true },
+  { id: 'timeFast', label: $t('Szybciej ▶▶'), x: 840, y: 332, w: 166, h: 112, modes: [1], small: true },
+  { id: 'prev', label: $t('◀ Mniejszy (B)'), x: 18, y: 332, w: 262, h: 112, modes: [6], small: true },
   { id: 'speed', slider: true, x: 292, y: 332, w: 440, h: 112, modes: [6, 10] },
-  { id: 'jAll', label: '◀ Cały kosmos', x: 18, y: 332, w: 262, h: 112, modes: [10], small: true },
-  { id: 'jHuman', label: 'Człowiek ▶', x: 744, y: 332, w: 262, h: 112, modes: [10], small: true },
+  { id: 'jAll', label: $t('◀ Cały kosmos'), x: 18, y: 332, w: 262, h: 112, modes: [10], small: true },
+  { id: 'jHuman', label: $t('Człowiek ▶'), x: 744, y: 332, w: 262, h: 112, modes: [10], small: true },
   // Podróż: pasek „człowiek → kosmos” ze strefami zwolnień i przyciski do ich ustawiania
   { id: 'jBar', draw: drawJourneyBar, press: jBarPress, drag: jBarDrag, x: 18, y: 456, w: 988, h: 116, modes: [10] },
-  ...[['jzAdd', 'Dodaj tutaj'], ['jzDel', 'Usuń'], ['jzLess', 'Słabiej'], ['jzMore', 'Mocniej'], ['jzShort', 'Krócej'], ['jzLong', 'Dłużej'], ['jzSave', 'Zapisz'], ['jzDefault', 'Domyślne']]
+  ...[['jzAdd', $t('Dodaj tutaj')], ['jzDel', $t('Usuń')], ['jzLess', $t('Słabiej')], ['jzMore', $t('Mocniej')], ['jzShort', $t('Krócej')], ['jzLong', $t('Dłużej')], ['jzSave', $t('Zapisz')], ['jzDefault', $t('Domyślne')]]
     .map(([id, label], i) => ({ id, label, x: 18 + i * 124, y: 588, w: 118, h: 116, modes: [10], small: true, font: 'bold 21px system-ui, sans-serif' })),
-  { id: 'next', label: 'Większy (A) ▶', x: 744, y: 332, w: 262, h: 112, modes: [6], small: true },
-  { id: 'knife', label: () => state.knife ? 'Nóż: WŁ (A)' : 'Nóż: wył (A)', x: 330, y: 332, w: 340, h: 112, modes: [2, 4] },
-  { id: 'surf', label: () => (state.surf ? 'Wróć z powierzchni (X)' : state.surfPick ? 'Wyceluj w planetę i naciśnij spust…' : 'Stań na powierzchni planety (X)'),
+  { id: 'next', label: $t('Większy (A) ▶'), x: 744, y: 332, w: 262, h: 112, modes: [6], small: true },
+  { id: 'knife', label: () => state.knife ? $t('Nóż: WŁ (A)') : $t('Nóż: wył (A)'), x: 330, y: 332, w: 340, h: 112, modes: [2, 4] },
+  { id: 'surf', label: () => (state.surf ? $t('Wróć z powierzchni (X)') : state.surfPick ? $t('Wyceluj w planetę i naciśnij spust…') : $t('Stań na powierzchni planety (X)')),
     x: 18, y: 456, w: 988, h: 116, modes: [2] },
-  { id: 'glue', label: 'Sklej (B)', x: 682, y: 332, w: 324, h: 112, modes: [2, 4] },
+  { id: 'glue', label: $t('Sklej (B)'), x: 682, y: 332, w: 324, h: 112, modes: [2, 4] },
 ];
 const MENU_HINTS = {
-  0: 'Wybierz tryb: wskaż kafelek i naciśnij spust · Y: pokaż/schowaj menu',
-  1: 'Grip na planecie: leć · B: trzymaj/puść · prawa gałka: zoom/obrót · lewa: obrót w 2 osiach',
-  2: 'Wyciągnij kulkę z galerii – urośnie · odłóż – zmaleje · A: nóż · B: sklej · X: stań na planecie',
-  3: 'Spust: chwyć planetę · gałka/2 ręce: powiększ · B: kamera za ludzikiem',
-  4: 'Obiekty NIE w skali – prawdziwe rozmiary na tabliczkach · A: nóż · B: sklej',
-  5: 'Gałka góra/dół albo rozsuwanie dłoni (2 spusty): pomniejsz / powiększ kosmos',
-  6: 'Gałka: zoom · A/B: skok · spust na obiekcie: obracaj się wokół niego (gałka lewo/prawo)',
-  7: 'Gałka/2 ręce: Galaktyka → Słońce → Ziemia · suwak: prędkość lotu',
-  8: 'Spust: chwyć obiekt i włóż w siatkę · gałka: obróć siatkę · sondy: porównaj upływ czasu',
-  10: 'Gałka/2 ręce: człowiek ↔ kosmos · pasek: skocz tam lub wybierz zwolnienie',
-  12: 'Suwak / prawa gałka ◀ ▶: czas · A: pauza · B: dalej · spust: obróć scenę',
-  14: 'A: pauza · B: od początku · gałka ◀ ▶: przewiń · rozejrzyj się na boki',
-  13: 'Spust: weź do ręki · prawa gałka: obrót 4D · lewa ▲▼: 4. wymiar · A: bryła · B: widok',
-  11: 'Wybierz orbital albo pierwiastek · spust: obracaj atom · gałka/2 ręce: obrót i powiększenie',
-  9: 'Prędkość: statek się skraca, jego zegar tyka wolniej · „Widok z pokładu”: tak widzi kosmos załoga',
+  0: $t('Wybierz tryb: wskaż kafelek i naciśnij spust · Y: pokaż/schowaj menu'),
+  1: $t('Grip na planecie: leć · B: trzymaj/puść · prawa gałka: zoom/obrót · lewa: obrót w 2 osiach'),
+  2: $t('Wyciągnij kulkę z galerii – urośnie · odłóż – zmaleje · A: nóż · B: sklej · X: stań na planecie'),
+  3: $t('Spust: chwyć planetę · gałka/2 ręce: powiększ · B: kamera za ludzikiem'),
+  4: $t('Obiekty NIE w skali – prawdziwe rozmiary na tabliczkach · A: nóż · B: sklej'),
+  5: $t('Gałka góra/dół albo rozsuwanie dłoni (2 spusty): pomniejsz / powiększ kosmos'),
+  6: $t('Gałka: zoom · A/B: skok · spust na obiekcie: obracaj się wokół niego (gałka lewo/prawo)'),
+  7: $t('Gałka/2 ręce: Galaktyka → Słońce → Ziemia · suwak: prędkość lotu'),
+  8: $t('Spust: chwyć obiekt i włóż w siatkę · gałka: obróć siatkę · sondy: porównaj upływ czasu'),
+  10: $t('Gałka/2 ręce: człowiek ↔ kosmos · pasek: skocz tam lub wybierz zwolnienie'),
+  12: $t('Suwak / prawa gałka ◀ ▶: czas · A: pauza · B: dalej · spust: obróć scenę'),
+  14: $t('A: pauza · B: od początku · gałka ◀ ▶: przewiń · rozejrzyj się na boki'),
+  13: $t('Spust: weź do ręki · prawa gałka: obrót 4D · lewa ▲▼: 4. wymiar · A: bryła · B: widok'),
+  11: $t('Wybierz orbital albo pierwiastek · spust: obracaj atom · gałka/2 ręce: obrót i powiększenie'),
+  9: $t('Prędkość: statek się skraca, jego zegar tyka wolniej · „Widok z pokładu”: tak widzi kosmos załoga'),
 };
 const [menuCanvas, menuCtx] = makeCanvas(MENU_CANVAS_W, MENU_CANVAS_H);
 const menuTexture = canvasTexture(menuCanvas);
@@ -10691,6 +10694,12 @@ const menuTab = (() => {
 
 const menuVisibleButtons = () => menuButtons.filter(b => (!b.modes || b.modes.includes(state.mode)) && !(b.notModes && b.notModes.includes(state.mode)) && (!b.show || b.show()));
 
+// napis szerszy niż jego miejsce? -> mniejsza czcionka
+function fitFont(ctx, font, text, w, min = 12) {
+  ctx.font = font;
+  const size = +/(\d+)px/.exec(font)[1], tw = ctx.measureText(text).width;
+  if (tw > w) ctx.font = font.replace(size + 'px', Math.max(min, Math.floor(size * w / tw)) + 'px');
+}
 function drawMenu() {
   const ctx = menuCtx;
   ctx.clearRect(0, 0, MENU_CANVAS_W, MENU_CANVAS_H);
@@ -10701,17 +10710,18 @@ function drawMenu() {
   ctx.fillStyle = '#5a6a90';                         // uchwyt do przesuwania
   for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { ctx.beginPath(); ctx.arc(34 + j * 14, 34 + i * 14, 4.5, 0, Math.PI * 2); ctx.fill(); }
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 50px system-ui, sans-serif';
-  ctx.fillText('Układ Słoneczny VR', 72, 66);
+  ctx.font = 'bold 46px system-ui, sans-serif';
+  ctx.fillText($t('Układ Słoneczny VR'), 72, 66);
   ctx.fillStyle = '#6f7fa6';
   ctx.font = '23px system-ui, sans-serif';
-  ctx.fillText('złap tło panelu, aby go przesunąć', 72, 98);
+  ctx.fillText($t('złap tło panelu, aby go przesunąć'), 72, 98);
   ctx.fillStyle = '#a9b8d8';
-  ctx.font = '32px system-ui, sans-serif';
+  fitFont(ctx, '32px system-ui, sans-serif', state.status, state.mode ? MENU_CANVAS_W - 56 : 720, 17);
   ctx.fillText(state.status, 30, 142);
   ctx.fillStyle = '#7f8db0';
-  ctx.font = '25px system-ui, sans-serif';
-  ctx.fillText(ext && ext.mode === state.mode ? ext.api.hint : EXT_MODES[state.mode] ? (state.extError ? 'Błąd wczytywania trybu: ' + state.extError : 'Wczytywanie trybu…') : MENU_HINTS[state.mode], 30, 180);
+  const hint = ext && ext.mode === state.mode ? ext.api.hint : EXT_MODES[state.mode] ? (state.extError ? $t('Błąd wczytywania trybu: ') + state.extError : $t('Wczytywanie trybu…')) : MENU_HINTS[state.mode] || '';
+  fitFont(ctx, '25px system-ui, sans-serif', hint, MENU_CANVAS_W - 56, 18);
+  ctx.fillText(hint, 30, 180);
 
   for (const b of menuVisibleButtons()) {
     const active = b.id === 'mode' + state.mode || (b.id === 'knife' && state.knife) || (b.active && b.active());
@@ -10728,19 +10738,18 @@ function drawMenu() {
       const f = Math.log(sl.v / sl.min) / Math.log(sl.max / sl.min);
       const x0 = b.x + 30, x1 = b.x + b.w - 30, yT = b.y + 80;
       ctx.font = 'bold 30px system-ui, sans-serif';
-      ctx.fillText(`${state.mode === 7 || state.mode === 10 ? 'Prędkość lotu' : 'Prędkość zoomu'}: ×10 w ${(1 / sl.v).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} s`, b.x + b.w / 2, b.y + 34);
+      ctx.fillText($t`${state.mode === 7 || state.mode === 10 ? $t('Prędkość lotu') : $t('Prędkość zoomu')}: ×10 w ${(1 / sl.v).toLocaleString(LOCALE, { maximumFractionDigits: 1 })} s`, b.x + b.w / 2, b.y + 34);
       ctx.fillStyle = '#1a2340'; roundRect(ctx, x0, yT - 7, x1 - x0, 14, 7); ctx.fill();
       ctx.fillStyle = '#7fb0ff'; roundRect(ctx, x0, yT - 7, (x1 - x0) * f, 14, 7); ctx.fill();
       ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * f, yT, 18, 0, Math.PI * 2); ctx.fill();
       continue;
     }
     const label = typeof b.label === 'function' ? b.label() : b.label;
-    ctx.font = b.font || (b.small ? 'bold 34px system-ui, sans-serif' : 'bold 40px system-ui, sans-serif');
+    fitFont(ctx, b.font || (b.small ? 'bold 34px system-ui, sans-serif' : 'bold 40px system-ui, sans-serif'), label, b.w - 14);
     const sub = typeof b.sub === 'function' ? b.sub() : b.sub;
     ctx.fillText(label, b.x + b.w / 2, b.y + b.h / 2 - (sub ? 18 : 0));
     if (sub) {
-      ctx.font = b.subFont || '32px system-ui, sans-serif';
-      if (b.fitSub) for (let size = 15; size > 10 && ctx.measureText(sub).width > b.w - 6; size--) ctx.font = size - 1 + 'px system-ui, sans-serif';
+      fitFont(ctx, b.subFont || '32px system-ui, sans-serif', sub, b.w - 8, 11);
       ctx.fillText(sub, b.x + b.w / 2, b.y + b.h / 2 + 26);
     }
   }
@@ -10756,6 +10765,7 @@ function menuButtonAtUV(uv) {
 
 function onMenuButton(button) {
   if (!button) return;
+  if (button.id.startsWith('helpP') || button.id === 'helpClose') { help.press(button.id); return; }
   if (button.ext) { if (ext) ext.api.onButton(button.id); drawMenu(); return; }
   if (button.draw === drawModeTile) { setMode(button.mode); return; }
   if (button.id === 'chainPrev' || button.id === 'chainNext') { const m = chainStep(button.id === 'chainNext' ? 1 : -1); if (m) setMode(m); return; }
@@ -10771,6 +10781,8 @@ function onMenuButton(button) {
   if (button.id.startsWith('hspd')) { state.hist.speed = HIST_SPEEDS[+button.id.slice(4)]; histSetPlaying(true); return; }
   switch (button.id) {
     case 'hide': setMenuHidden(true); break;
+    case 'help': toggleHelp(); break;
+    case 'lang': switchLang(); return;
     case 'home': setMode(0); break;
     case 'modeTitle': break;
     case 'mode1': setMode(1); break;
@@ -10818,6 +10830,46 @@ function onMenuButton(button) {
     case 'glue': glueAll(shelfFor(state.mode)); break;
   }
   drawMenu();
+}
+
+// Samouczek (przycisk „Pomoc ?”, na PC także klawisz H): w goglach panel po lewej stronie menu, na PC okno na stronie.
+// Plik z treścią wczytuje się przy pierwszym otwarciu.
+const HELP_STORE = 'vr-cosmos.pomoc';
+let help = null, helpSeen = false;
+try { helpSeen = !!localStorage.getItem(HELP_STORE); } catch (e) { /* brak dostępu do pamięci */ }
+const helpPressed = new Set();
+async function toggleHelp(on = !(help && help.open)) {
+  if (!help) {
+    if (!on) return;
+    try {
+      const { createHelp } = await import('./lang/help-view.js');
+      help = help || createHelp({ makeCanvas, canvasTexture, roundRect, widthM: MENU_WIDTH_M, onClose: () => toggleHelp(false),
+        modeName: m => (m ? $t`Tryb ${MODE_ORDER.indexOf(m) + 1} · ${MODE_NAMES[m]}` : $t('Układ Słoneczny VR')) });
+      help.mesh.position.set(-MENU_WIDTH_M * 0.99, 0.09, 0.1);
+      help.mesh.rotation.y = 0.45;                      // lekko do Ciebie
+      menuMesh.add(help.mesh);
+    } catch (e) { console.warn('[pomoc]', e); return; }
+  }
+  helpSeen = true;
+  try { localStorage.setItem(HELP_STORE, '1'); } catch (e) { /* trudno */ }
+  help.show(on, renderer.xr.isPresenting, state.mode);
+  drawMenu();
+}
+{ const b = document.getElementById('helpBtn'); if (b) b.addEventListener('click', () => toggleHelp()); }
+for (const b of document.querySelectorAll('[data-lang]')) b.addEventListener('click', () => { if (b.dataset.lang !== LANG) switchLang(b.dataset.lang); });
+// co jest teraz wciśnięte na kontrolerze (do podświetlania na rysunku); spust na panelu liczy się jako „panel”
+function helpInput(ctrl, onUI) {
+  const gp = ctrl.userData.inputSource && ctrl.userData.inputSource.gamepad, right = ctrl.userData.handedness === 'right', s = right ? 'R' : 'L';
+  if (!gp) return;
+  const b = i => gp.buttons[i] && gp.buttons[i].pressed;
+  if (b(0)) helpPressed.add(onUI ? 'ui' : 'trig' + s);
+  if (b(1) && !onUI) helpPressed.add('grip' + s);
+  if (b(KNIFE_BUTTON)) helpPressed.add(right ? 'A' : 'X');
+  if (b(RESET_BUTTON)) helpPressed.add(right ? 'B' : 'Y');
+  const x = Math.abs(gp.axes[ZOOM_STICK_AXIS - 1] || 0), y = Math.abs(gp.axes[ZOOM_STICK_AXIS] || 0);
+  if (x > 0.5) helpPressed.add('stick' + s + ' lr');
+  if (y > 0.5) helpPressed.add('stick' + s + ' ud');
+  if (x > 0.5 || y > 0.5) helpPressed.add('stick' + s);
 }
 
 function setMenuHidden(hidden) {
@@ -10903,6 +10955,7 @@ function setMode(mode) {
   if (state.m3Ride && mode !== 3) m3EndEvent();
   state.surfPick = false;
   state.mode = mode;
+  if (help) help.setMode(mode, renderer.xr.isPresenting);
   cancelAllGrabs();
   state.focus = null;
   state.hoverBody = null;
@@ -11106,6 +11159,10 @@ function setRayFromController(ctrl) {
 
 // Trafienie promienia w interfejs: panel menu (jego narysowaną część) lub zakładkę schowanego menu
 function raycastUI() {
+  if (menuMesh.visible && help && help.mesh.visible) {
+    const hit = raycaster.intersectObject(help.mesh, false)[0];
+    if (hit && hit.distance < 5) return { kind: 'help', hit, button: help.buttonAt(hit.uv) };
+  }
   if (menuMesh.visible) {
     const hit = raycaster.intersectObject(menuMesh, false)[0];
     if (hit && hit.distance < 5 && (1 - hit.uv.y) * MENU_CANVAS_H <= menuUsedH()) {
@@ -11355,6 +11412,8 @@ window.addEventListener('keydown', e => {
   if (renderer.xr.isPresenting) return;
   const key = e.key.toLowerCase();
   if (key === 'm') setMenuHidden(!state.menuHidden);
+  if (key === 'h') { toggleHelp(); return; }
+  if (e.key === 'Escape' && help && help.open) { toggleHelp(false); return; }
   if (e.key === 'Escape' && state.mode) { setMode(0); return; }
   if ((e.key === 'PageDown' || e.key === 'PageUp') && MODE_CHAIN.includes(state.mode)) { const m = chainStep(e.key === 'PageDown' ? 1 : -1); if (m) setMode(m); return; }
   if (ext && ext.mode === state.mode && ext.api.onKey) { ext.api.onKey(e); return; }
@@ -11465,6 +11524,7 @@ window.addEventListener('keydown', e => {
 //  SESJA VR
 // =====================================================================
 renderer.xr.addEventListener('sessionstart', () => {
+  if (help && help.open) help.show(true, true, state.mode);   // okno ze strony -> panel w goglach
   state.menuNeedsPlacement = !state.menuHidden;
   state.placed = {};                       // ułóż tryby względem pozycji w goglach
   state.needsModeLayout = true;
@@ -11475,6 +11535,7 @@ renderer.xr.addEventListener('sessionstart', () => {
   }
 });
 renderer.xr.addEventListener('sessionend', () => {
+  if (help) help.show(false, false, state.mode);
   cancelAllGrabs();
   setKnife(false);
   state.menuNeedsPlacement = !state.menuHidden;
@@ -11490,7 +11551,7 @@ let lastTime = 0, fpsFrames = 0, fpsTime = 0, statusTime = 0;
 function formatLength(m) {
   if (m < 1) return `${(m * 100).toFixed(m < 0.1 ? 1 : 0)} cm`;
   if (m < 1000) return `${m.toFixed(m < 10 ? 1 : 0)} m`;
-  return `${(m / 1000).toLocaleString('pl-PL', { maximumFractionDigits: m < 1e4 ? 2 : 0 })} km`;
+  return `${(m / 1000).toLocaleString(LOCALE, { maximumFractionDigits: m < 1e4 ? 2 : 0 })} km`;
 }
 
 function formatScale(s) {
@@ -11503,58 +11564,58 @@ function updateStatus(time) {
   let text;
   const mode = state.mode;
   if (mode === 0) {
-    text = `Menu główne  ·  trybów: ${MODE_ORDER.length}  ·  ${state.fps} FPS`;
+    text = $t`Menu główne  ·  trybów: ${MODE_ORDER.length}  ·  ${state.fps} FPS`;
   } else if (mode === 1) {
     const s = systemGroup.scale.x;
-    const date = new Date(Date.now() + simulatedDays * 86400000).toLocaleDateString('pl-PL');
-    const speed = state.timePaused ? 'pauza' : `${TIME_SPEEDS[state.timeIndex].toLocaleString('pl-PL')} dni/s`;
-    text = `Skala ×${formatScale(s)}  ·  czas: ${speed}  ·  ${date}  ·  ${state.fps} FPS`;
+    const date = new Date(Date.now() + simulatedDays * 86400000).toLocaleDateString(LOCALE);
+    const speed = state.timePaused ? $t('pauza') : $t`${TIME_SPEEDS[state.timeIndex].toLocaleString(LOCALE)} dni/s`;
+    text = $t`Skala ×${formatScale(s)}  ·  czas: ${speed}  ·  ${date}  ·  ${state.fps} FPS`;
   } else if (mode === 2 && state.surf) {
     const sky = state.surf.sky.filter(o => o.def.type !== 'star' || state.surf.sky.length === 1).slice(0, 2)
       .map(o => `${o.def.name} ${o.deg < 1 ? o.deg.toFixed(2) : o.deg.toFixed(1)}°`).join(', ');
-    text = `Stoisz na: ${state.surf.A.def.name}${sky ? '  ·  na niebie: ' + sky : ''}  ·  ${state.fps} FPS`;
+    text = $t`Stoisz na: ${state.surf.A.def.name}${sky ? $t('  ·  na niebie: ') + sky : ''}  ·  ${state.fps} FPS`;
   } else if (mode === 2 || mode === 4) {
-    const extra = mode === 2 ? `1 cm = ${formatKm(EARTH_RADIUS_KM / MODE2_EARTH_RADIUS_M / 100)} km` : 'obiekty nie w skali';
-    text = `Nóż: ${state.knife ? 'WŁĄCZONY' : 'wyłączony'}  ·  ${extra}  ·  ${state.fps} FPS`;
+    const extra = mode === 2 ? `1 cm = ${formatKm(EARTH_RADIUS_KM / MODE2_EARTH_RADIUS_M / 100)} km` : $t('obiekty nie w skali');
+    text = $t`Nóż: ${state.knife ? $t('WŁĄCZONY') : $t('wyłączony')}  ·  ${extra}  ·  ${state.fps} FPS`;
   } else if (mode === 3 && state.follow) {
-    text = `Kamera za ludzikiem  ·  ${ACTION_NAMES[state.follow.action] || ''}  ·  powiększenie ×${state.followScale.toFixed(0)}  ·  ${state.fps} FPS`;
+    text = $t`Kamera za ludzikiem  ·  ${ACTION_NAMES[state.follow.action] || ''}  ·  powiększenie ×${state.followScale.toFixed(0)}  ·  ${state.fps} FPS`;
   } else if (mode === 3) {
     text = m3W.note ? `${m3W.note}  ·  ${state.fps} FPS`
-      : `Skala ×${m3Planet.scale.x.toFixed(2)}  ·  ${m3W.T}°C  ·  rok planety: ${(MODE3_YEAR_S / 60).toLocaleString('pl-PL')} min  ·  ${state.fps} FPS`;
+      : $t`Skala ×${m3Planet.scale.x.toFixed(2)}  ·  ${m3W.T}°C  ·  rok planety: ${(MODE3_YEAR_S / 60).toLocaleString(LOCALE)} min  ·  ${state.fps} FPS`;
   } else if (mode === 5) {
-    text = `1 m = ${formatLy(LY_MILLIONS_PER_M / universe.scale.x)} lat świetlnych  ·  galaktyk: ${galaxies.length + cosmos.web.geometry.attributes.position.count}  ·  ${state.fps} FPS`;
+    text = $t`1 m = ${formatLy(LY_MILLIONS_PER_M / universe.scale.x)} lat świetlnych  ·  galaktyk: ${galaxies.length + cosmos.web.geometry.attributes.position.count}  ·  ${state.fps} FPS`;
   } else if (mode === 6) {
-    text = state.m6Focus ? `Obracasz się wokół: ${state.m6Focus.def.name} (gałka ◀ ▶, spust = puść)  ·  ${state.fps} FPS`
-      : `1 m w goglach = ${formatMeters(Math.pow(10, state.scaleLog))}  ·  ${nearestScaleItem().def.name}  ·  ${state.fps} FPS`;
+    text = state.m6Focus ? $t`Obracasz się wokół: ${state.m6Focus.def.name} (gałka ◀ ▶, spust = puść)  ·  ${state.fps} FPS`
+      : $t`1 m w goglach = ${formatMeters(Math.pow(10, state.scaleLog))}  ·  ${nearestScaleItem().def.name}  ·  ${state.fps} FPS`;
   } else if (mode === 11) {
     text = `${atom.info[0]}  ·  ${state.fps} FPS`;
   } else if (mode === 12) {
     const H = state.hist, i = Math.min(HIST.length - 1, Math.floor(H.p));
-    text = `Historia atomu  ·  rozdział ${i + 1}/${HIST.length}  ·  tempo ×${String(H.speed).replace('.', ',')}${H.playing ? '' : '  ·  pauza'}  ·  ${state.fps} FPS`;
+    text = $t`Historia atomu  ·  rozdział ${i + 1}/${HIST.length}  ·  tempo ×${String(H.speed).replace('.', DEC)}${H.playing ? '' : $t('  ·  pauza')}  ·  ${state.fps} FPS`;
   } else if (mode === 13) {
-    const T = state.t4, nm = T.demo === 'box' ? 'Pudełko' : T.demo === 'flat' ? 'Świat 2D' : T4_SHAPES[T.shape].short;
-    text = `4D: ${nm}  ·  W = ${T.w.toFixed(2).replace('.', ',')}  ·  widok: ${T4_VIEWS[T.view]}  ·  ${state.fps} FPS`;
+    const T = state.t4, nm = T.demo === 'box' ? $t('Pudełko') : T.demo === 'flat' ? $t('Świat 2D') : T4_SHAPES[T.shape].short;
+    text = $t`4D: ${nm}  ·  W = ${T.w.toFixed(2).replace('.', DEC)}  ·  widok: ${T4_VIEWS[T.view]}  ·  ${state.fps} FPS`;
   } else if (EXT_MODES[mode]) {
-    text = `${ext && ext.mode === mode ? ext.api.status() : 'Wczytywanie trybu…'}  ·  ${state.fps} FPS`;
+    text = `${ext && ext.mode === mode ? ext.api.status() : $t('Wczytywanie trybu…')}  ·  ${state.fps} FPS`;
   } else if (mode === 14) {
     const B = state.bh;
-    text = `Czarna dziura ${BH_MASSES[B.mass].label}  ·  tempo ×${String(B.speed).replace('.', ',')}${B.playing ? '' : '  ·  pauza'}  ·  ${state.fps} FPS`;
+    text = $t`Czarna dziura ${BH_MASSES[B.mass].label}  ·  tempo ×${String(B.speed).replace('.', DEC)}${B.playing ? '' : $t('  ·  pauza')}  ·  ${state.fps} FPS`;
   } else if (mode === 10) {
     const L = state.mwLog;
-    text = `1 m w goglach = ${formatMeters(M_PER_LY / Math.pow(10, L))}  ·  ${journeyFocusText(L)}  ·  ${state.fps} FPS`;
+    text = $t`1 m w goglach = ${formatMeters(M_PER_LY / Math.pow(10, L))}  ·  ${journeyFocusText(L)}  ·  ${state.fps} FPS`;
   } else if (mode === 9) {
     const g = srGamma();
-    text = state.srShip ? `Widok z pokładu  ·  ${String(state.srBeta).replace('.', ',')} c  ·  aberracja światła i efekt Dopplera  ·  ${state.fps} FPS`
-      : state.srBeta >= 0.999 ? `γ = ${g.toFixed(1)} – prędkości światła nie da się osiągnąć: im bliżej, tym więcej energii trzeba  ·  ${state.fps} FPS`
-      : `Prędkość ${String(state.srBeta).replace('.', ',')} c  ·  statek ${g.toFixed(2)}× krótszy, jego czas ${g.toFixed(2)}× wolniej  ·  ${state.fps} FPS`;
+    text = state.srShip ? $t`Widok z pokładu  ·  ${String(state.srBeta).replace('.', DEC)} c  ·  aberracja światła i efekt Dopplera  ·  ${state.fps} FPS`
+      : state.srBeta >= 0.999 ? $t`γ = ${g.toFixed(1)} – prędkości światła nie da się osiągnąć: im bliżej, tym więcej energii trzeba  ·  ${state.fps} FPS`
+      : $t`Prędkość ${String(state.srBeta).replace('.', DEC)} c  ·  statek ${g.toFixed(2)}× krótszy, jego czas ${g.toFixed(2)}× wolniej  ·  ${state.fps} FPS`;
   } else if (mode === 8) {
     const n = stObjects.filter(o => o.weight > 0.5).length;
     const [A, B] = stProbes;
-    text = state.stProbes ? `Sonda A: ${A.age.toFixed(1)} lat  ·  Sonda B: ${B.age.toFixed(1)} lat  ·  różnica ${Math.abs(A.age - B.age).toFixed(1)} lat  ·  ${state.fps} FPS`
-      : `Czasoprzestrzeń  ·  ${state.stSheet ? 'płachta 2D' : 'siatka 3D'}  ·  obiektów w siatce: ${n}  ·  ${state.fps} FPS`;
+    text = state.stProbes ? $t`Sonda A: ${A.age.toFixed(1)} lat  ·  Sonda B: ${B.age.toFixed(1)} lat  ·  różnica ${Math.abs(A.age - B.age).toFixed(1)} lat  ·  ${state.fps} FPS`
+      : $t`Czasoprzestrzeń  ·  ${state.stSheet ? $t('płachta 2D') : $t('siatka 3D')}  ·  obiektów w siatce: ${n}  ·  ${state.fps} FPS`;
   } else {
     const { L, w } = mwPath(state.mwLog);
-    text = `1 m w goglach = ${formatMeters(9.4607e15 / Math.pow(10, L))}${w > 0.03 && w < 0.97 ? '  ·  lecisz do Ziemi' : ''}  ·  ${state.fps} FPS`;
+    text = $t`1 m w goglach = ${formatMeters(9.4607e15 / Math.pow(10, L))}${w > 0.03 && w < 0.97 ? $t('  ·  lecisz do Ziemi') : ''}  ·  ${state.fps} FPS`;
   }
   if (text !== state.status && time - statusTime > 250) {
     state.status = text;
@@ -11606,6 +11667,7 @@ renderer.setAnimationLoop((time, frame) => {
   // Kontrolery: przyciski, gałka, promienie, podświetlenia
   let hovered = null;
   let hoverBody = null;
+  helpPressed.clear();
   state.shelfHover.clear();
   const shelf = shelfFor(state.mode);
   for (const { ctrl, grip } of controllers) {
@@ -11629,6 +11691,7 @@ renderer.setAnimationLoop((time, frame) => {
     if (!presenting) continue;
     setRayFromController(ctrl);
     const ui = raycastUI();
+    if (help && help.open) helpInput(ctrl, !!ui);
     let rayLen = RAY_LENGTH_M;
     if (ui) {
       rayLen = ui.hit.distance;
@@ -11663,6 +11726,7 @@ renderer.setAnimationLoop((time, frame) => {
     const ui = raycastUI();
     if (ui && ui.kind === 'menu') sliderFromUV(ui.hit.uv, state.sliderBtn);
   }
+  if (help) help.update(helpPressed, hovered);
   if (hovered !== state.hoveredButton) { state.hoveredButton = hovered; drawMenu(); }
 
   updateFocus(dt);
@@ -11735,6 +11799,7 @@ setMode(0);
 // Dostęp do obiektów z konsoli przeglądarki (pomocne przy debugowaniu)
 window.solar = {
   THREE, scene, camera, renderer, state, systemGroup, bodies, moons, orbitControls,
+  toggleHelp, helpPressed, get help() { return help; },
   shelf2, shelf4, m3Planet, people, universe, galaxies, cosmos, menuMesh, menuTab, floaters, controllers,
   setMode, startFocus, cutItem, glueAll, startGrab, endGrab, updateGrabs, grabs, zoomSystemAround,
   setKnife, updateKnife, tryKnifeCut, grabShelf, setMenuHidden, onPressStart, onPressEnd, startBehavior, startFollow, stopFollow, m3Extras, m3Features, setM3Zoom, rotateM3Planet, m3CosmosParts,

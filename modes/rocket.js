@@ -7,13 +7,14 @@
 //    w nim leżą rakieta, wieża, dym itd. (grupa `world`),
 //  • użytkownik – grupa `anchor` w miejscu oczu; cały świat przesuwamy/obracamy tak, żeby wybrany punkt
 //    widzenia (kabina, pościg, widz na ziemi, kamera na rakiecie) wypadał w Twoich oczach.
+import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
 import { createEarth, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
 import { computeFlight, LAUNCH, T_START, T_END, STEER } from './rocket-flight.js';
 import { createPadGround, mulberry } from './pad-ground.js';
 
 const DEG = Math.PI / 180;
-const VIEWS = ['Kabina', 'Pościg', 'Z ziemi', 'Kamera'];
+const VIEWS = [$t('Kabina'), $t('Pościg'), $t('Z ziemi'), $t('Kamera')];
 const SPEEDS = [0.25, 0.5, 1, 2, 5, 10, 30];
 const SPEED_LABELS = ['×¼', '×½', '×1', '×2', '×5', '×10', '×30'];
 const MOUNT_H = 6;                         // wysokość stołu startowego (podstawa silników nad płytą) [m]
@@ -32,7 +33,7 @@ const vnorm = a => vmul(a, 1 / Math.hypot(a[0], a[1], a[2]));
 const vlin = (a, s, b, t) => [a[0] * s + b[0] * t, a[1] * s + b[1] * t, a[2] * s + b[2] * t];
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const fmt = (v, d = 0) => v.toLocaleString('pl-PL', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v, d = 0) => v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d });
 function fmtT(t) {
   const s = Math.abs(t), m = Math.floor(s / 60), ss = Math.floor(s % 60);
   return `T${t < 0 ? '−' : '+'}${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
@@ -458,25 +459,25 @@ void main() {
   // ---------------------------------------------------------------- liczby i opisy
   const kPa = fmt(EV.maxQkPa, 0);
   const EVENTS = [
-    { t: -10, title: 'Odliczanie', text: 'Załoga zapięta, rękaw odsunięty. Za chwilę zapłon 9 silników.' },
-    { t: -3, title: 'Zapłon silników', text: 'Silniki ruszają 3 s przed startem – zaczepy trzymają rakietę, aż komputer sprawdzi ciąg.' },
-    { t: 0, bar: 'Start', title: 'START!', text: 'Ciąg 7,6 MN jest większy niż ciężar rakiety (5,5 MN) – więc rusza w górę.' },
-    { t: STEER.tVert, title: 'Obrót na kurs', text: 'Po minięciu wieży rakieta lekko się pochyla; dalej skręca sama – „zakręt grawitacyjny”.' },
-    { t: tMach, mark: 1, title: 'Prędkość dźwięku', text: 'Rakieta przebija barierę dźwięku – czasem otacza ją obłok kondensacji.' },
-    { t: EV.maxQ, bar: 'Max Q', title: 'Max Q', text: `Największy nacisk powietrza na rakietę (ok. ${kPa} kPa). Silniki zdławione do 72%.` },
-    { t: STEER.qT1, title: 'Pełny ciąg', text: 'Powietrze rzednie – silniki wracają na 100%. Spaliny rozszerzają się coraz bardziej.' },
-    { t: EV.MECO, bar: 'MECO', title: 'MECO – wyłączenie 1. stopnia', text: 'Silniki gasną na wysokości ok. 78 km. Przez kilka sekund jesteś w nieważkości.' },
-    { t: EV.SEP, title: 'Rozdzielenie stopni', text: 'Pierwszy stopień odpada, obraca się i odpala silniki, żeby wrócić na Ziemię.' },
-    { t: EV.SES, mark: 1, title: 'Zapłon drugiego stopnia', text: 'Jeden silnik z ogromną dyszą do pracy w próżni. Spaliny rozlewają się szeroko.' },
-    { t: t100, mark: 1, title: 'Granica kosmosu', text: 'Linia Kármána – 100 km nad Ziemią. Niebo jest czarne, widać krzywiznę Ziemi.' },
-    { t: EV.SECO, bar: 'SECO', title: 'SECO – jesteś na orbicie!', text: 'Prędkość 7,8 km/s (28 000 km/h) – okrążenie Ziemi trwa ok. 89 minut.' },
+    { t: -10, title: $t('Odliczanie'), text: $t('Załoga zapięta, rękaw odsunięty. Za chwilę zapłon 9 silników.') },
+    { t: -3, title: $t('Zapłon silników'), text: $t('Silniki ruszają 3 s przed startem – zaczepy trzymają rakietę, aż komputer sprawdzi ciąg.') },
+    { t: 0, bar: $t('Start'), title: $t('START!'), text: $t('Ciąg 7,6 MN jest większy niż ciężar rakiety (5,5 MN) – więc rusza w górę.') },
+    { t: STEER.tVert, title: $t('Obrót na kurs'), text: $t('Po minięciu wieży rakieta lekko się pochyla; dalej skręca sama – „zakręt grawitacyjny”.') },
+    { t: tMach, mark: 1, title: $t('Prędkość dźwięku'), text: $t('Rakieta przebija barierę dźwięku – czasem otacza ją obłok kondensacji.') },
+    { t: EV.maxQ, bar: 'Max Q', title: 'Max Q', text: $t`Największy nacisk powietrza na rakietę (ok. ${kPa} kPa). Silniki zdławione do 72%.` },
+    { t: STEER.qT1, title: $t('Pełny ciąg'), text: $t('Powietrze rzednie – silniki wracają na 100%. Spaliny rozszerzają się coraz bardziej.') },
+    { t: EV.MECO, bar: 'MECO', title: $t('MECO – wyłączenie 1. stopnia'), text: $t('Silniki gasną na wysokości ok. 78 km. Przez kilka sekund jesteś w nieważkości.') },
+    { t: EV.SEP, title: $t('Rozdzielenie stopni'), text: $t('Pierwszy stopień odpada, obraca się i odpala silniki, żeby wrócić na Ziemię.') },
+    { t: EV.SES, mark: 1, title: $t('Zapłon drugiego stopnia'), text: $t('Jeden silnik z ogromną dyszą do pracy w próżni. Spaliny rozlewają się szeroko.') },
+    { t: t100, mark: 1, title: $t('Granica kosmosu'), text: $t('Linia Kármána – 100 km nad Ziemią. Niebo jest czarne, widać krzywiznę Ziemi.') },
+    { t: EV.SECO, bar: 'SECO', title: $t('SECO – jesteś na orbicie!'), text: $t('Prędkość 7,8 km/s (28 000 km/h) – okrążenie Ziemi trwa ok. 89 minut.') },
   ];
   function phaseText(t, s) {
-    if (t < 0) return 'Odliczanie – rakieta stoi na stole startowym, pełna paliwa (560 ton)';
-    if (t < EV.MECO) return t < 20 ? 'Rakieta wolno odrywa się od ziemi – jest bardzo ciężka' : 'Pierwszy stopień: ubywa paliwa, więc przyspieszasz coraz mocniej';
-    if (t < EV.SES) return 'Przerwa między stopniami – chwila nieważkości';
-    if (t < EV.SECO) return 'Drugi stopień rozpędza Cię poziomo – orbita to ciągłe „spadanie obok Ziemi”';
-    return 'Nieważkość: spadasz razem z kapsułą, ale tak szybko w bok, że ciągle mijasz Ziemię';
+    if (t < 0) return $t('Odliczanie – rakieta stoi na stole startowym, pełna paliwa (560 ton)');
+    if (t < EV.MECO) return t < 20 ? $t('Rakieta wolno odrywa się od ziemi – jest bardzo ciężka') : $t('Pierwszy stopień: ubywa paliwa, więc przyspieszasz coraz mocniej');
+    if (t < EV.SES) return $t('Przerwa między stopniami – chwila nieważkości');
+    if (t < EV.SECO) return $t('Drugi stopień rozpędza Cię poziomo – orbita to ciągłe „spadanie obok Ziemi”');
+    return $t('Nieważkość: spadasz razem z kapsułą, ale tak szybko w bok, że ciągle mijasz Ziemię');
   }
   function currentEvent(t) {
     const win = Math.max(12, 3 * S.speed);
@@ -695,14 +696,15 @@ void main() {
       g.fillStyle = 'rgba(6,12,24,0.92)'; roundRect(g, 0, 0, W, H, 34); g.fill();
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
       g.fillStyle = '#ffffff'; g.font = 'bold 92px system-ui, sans-serif'; g.fillText(fmtT(t), 36, 104);
+      const xT = Math.max(420, 60 + g.measureText(fmtT(t)).width);
       g.font = 'bold 40px system-ui, sans-serif'; g.fillStyle = ev ? '#ffd27a' : '#9fb3e0';
-      g.fillText(fitText(g, ev ? ev.title : (t < 0 ? 'Odliczanie' : t < EV.SECO ? 'Lot na orbitę' : 'Orbita'), W - 450), 420, 92);
+      g.fillText(fitText(g, ev ? ev.title : (t < 0 ? $t('Odliczanie') : t < EV.SECO ? $t('Lot na orbitę') : $t('Orbita')), W - xT - 30), xT, 92);
       const h = Math.max(0, rs.h);
       const rowsTxt = [
-        ['Wysokość', h < 10000 ? fmt(h, 0) + ' m' : fmt(h / 1000, 1) + ' km'],
-        ['Prędkość', fmt(vAir * 3.6, 0) + ' km/h'],
-        ['Przeciążenie', (t < 0 ? '1,0' : fmt(s.gLoad || 0, 1)) + ' g'],
-        ['Odległość', fmt(Math.max(0, (s.th - wTrack * Math.max(0, t)) * R_EARTH / 1000), 0) + ' km'],
+        [$t('Wysokość'), h < 10000 ? fmt(h, 0) + ' m' : fmt(h / 1000, 1) + ' km'],
+        [$t('Prędkość'), fmt(vAir * 3.6, 0) + ' km/h'],
+        [$t('Przeciążenie'), fmt(t < 0 ? 1 : s.gLoad || 0, 1) + ' g'],
+        [$t('Odległość'), fmt(Math.max(0, (s.th - wTrack * Math.max(0, t)) * R_EARTH / 1000), 0) + ' km'],
       ];
       g.font = '38px system-ui, sans-serif';
       rowsTxt.forEach(([k, v], i) => {
@@ -720,7 +722,7 @@ void main() {
       g.clearRect(0, 0, W, H);
       g.fillStyle = 'rgba(6,12,24,0.92)'; roundRect(g, 0, 0, W, H, 34); g.fill();
       // profil lotu: wysokość od odległości
-      const x0 = 70, x1 = W - 40, y0 = 360, y1 = 60, dMax = 2100, hMax = 260;
+      const x0 = 100, x1 = W - 40, y0 = 360, y1 = 60, dMax = 2100, hMax = 260;
       g.strokeStyle = '#2b3a5c'; g.lineWidth = 2; g.font = '24px system-ui, sans-serif'; g.fillStyle = '#7f8db0'; g.textAlign = 'right';
       for (const hh of [0, 100, 200]) { const y = y0 + (y1 - y0) * hh / hMax; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); g.fillText(hh + ' km', x0 - 8, y + 8); }
       g.textAlign = 'left';
@@ -730,7 +732,7 @@ void main() {
       g.strokeStyle = '#ffb040'; g.beginPath();
       for (let i = 0; i < rows.length && rows[i].t <= t; i += 4) g.lineTo(...pt(rows[i])); g.stroke();
       if (t >= 0) { const [px, py] = pt({ ...s, t: Math.max(0, t) }); g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px, py, 10, 0, 7); g.fill(); }
-      g.fillStyle = '#8fa2c8'; g.fillText('profil lotu: wysokość / odległość od wyrzutni (2000 km)', x0, 40);
+      g.fillStyle = '#8fa2c8'; g.fillText($t('profil lotu: wysokość / odległość od wyrzutni (2000 km)'), x0, 40);
       // paliwo i ciąg
       const bar = (y, label, f, col) => {
         g.fillStyle = '#8fa2c8'; g.font = '28px system-ui, sans-serif'; g.fillText(label, 40, y);
@@ -738,10 +740,10 @@ void main() {
         g.fillStyle = col; roundRect(g, 330, y - 24, Math.max(14, 520 * f), 28, 14); g.fill();
         g.fillStyle = '#ffffff'; g.fillText(fmt(f * 100, 0) + '%', 870, y);
       };
-      bar(430, 'Paliwo 1. stopnia', t < EV.SEP ? (t < 0 ? 1 : s.fuel1) : 0, '#7fb0ff');
-      bar(480, 'Paliwo 2. stopnia', t < 0 ? 1 : s.fuel2, '#7fb0ff');
+      bar(430, $t('Paliwo 1. stopnia'), t < EV.SEP ? (t < 0 ? 1 : s.fuel1) : 0, '#7fb0ff');
+      bar(480, $t('Paliwo 2. stopnia'), t < 0 ? 1 : s.fuel2, '#7fb0ff');
       const thr = t < -3 ? 0 : t < 0 ? 1 : s.thr;
-      bar(530, t < EV.SEP ? 'Ciąg (9 silników)' : 'Ciąg (1 silnik)', thr || 0, '#ffb040');
+      bar(530, t < EV.SEP ? $t('Ciąg (9 silników)') : $t('Ciąg (1 silnik)'), thr || 0, '#ffb040');
       tex.needsUpdate = true;
     }
   }
@@ -762,7 +764,7 @@ void main() {
     const x0 = b.x + 30, x1 = b.x + b.w - 30, yT = b.y + 70, f = (S.t - T_START) / (T_END - T_START);
     const rs = cur || rocketAt(S.t);
     g.font = 'bold 29px system-ui, sans-serif';
-    g.fillText(`${fmtT(S.t)}  ·  wysokość ${fmt(Math.max(0, rs.h) / 1000, 1)} km  ·  ${fmt(S.t <= 0 ? 0 : vAirOf(rs.s) * 3.6, 0)} km/h`, b.x + b.w / 2, b.y + 28);
+    g.fillText($t`${fmtT(S.t)}  ·  wysokość ${fmt(Math.max(0, rs.h) / 1000, 1)} km  ·  ${fmt(S.t <= 0 ? 0 : vAirOf(rs.s) * 3.6, 0)} km/h`, b.x + b.w / 2, b.y + 28);
     g.fillStyle = '#1a2340'; roundRect(g, x0, yT - 7, x1 - x0, 14, 7); g.fill();
     g.fillStyle = '#ffb040'; roundRect(g, x0, yT - 7, Math.max(14, (x1 - x0) * f), 14, 7); g.fill();
     g.font = '17px system-ui, sans-serif';
@@ -777,13 +779,13 @@ void main() {
   }
   const buttons = [
     { id: 'rkBar', draw: drawBar, drag: f => seek(T_START + f * (T_END - T_START)), x: 18, y: 332, w: 988, h: 112 },
-    { id: 'rkPlay', label: () => (S.playing ? '❚❚ Pauza' : S.t >= T_END ? '⟲ Jeszcze raz' : '▶ Start'), x: 18, y: 456, w: 180, h: 116, small: true, font: 'bold 30px system-ui, sans-serif' },
+    { id: 'rkPlay', label: () => (S.playing ? $t('❚❚ Pauza') : S.t >= T_END ? $t('⟲ Jeszcze raz') : $t('▶ Start')), x: 18, y: 456, w: 180, h: 116, small: true, font: 'bold 30px system-ui, sans-serif' },
     { id: 'rkRestart', label: '⟲ T−10', x: 206, y: 456, w: 118, h: 116, small: true, font: 'bold 26px system-ui, sans-serif' },
     ...SPEEDS.map((v, i) => ({ id: 'rkSpd' + i, label: SPEED_LABELS[i], x: 332 + i * 97, y: 456, w: 91, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', active: () => S.speed === v })),
     ...VIEWS.map((v, i) => ({ id: 'rkView' + i, label: v, x: 18 + i * 134, y: 588, w: 128, h: 116, small: true, font: 'bold 26px system-ui, sans-serif', active: () => S.view === i })),
-    { id: 'rkDusk', label: () => (S.dusk ? 'Zmierzch' : 'Dzień'), sub: 'pora startu', x: 554, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
-    { id: 'rkSound', label: () => (S.sound ? 'Dźwięk ✓' : 'Dźwięk'), sub: () => (S.sound ? 'włączony' : 'wyłączony'), x: 700, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
-    { id: 'rkOrbit', label: 'Na orbitę ▶', sub: () => (S.t >= EV.SECO ? 'jesteś na orbicie' : 'tryb „Orbita”'), x: 846, y: 588, w: 160, h: 116, small: true, font: 'bold 26px system-ui, sans-serif', subFont: '18px system-ui, sans-serif', active: () => S.t >= EV.SECO },
+    { id: 'rkDusk', label: () => (S.dusk ? $t('Zmierzch') : $t('Dzień')), sub: $t('pora startu'), x: 554, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
+    { id: 'rkSound', label: () => (S.sound ? $t('Dźwięk ✓') : $t('Dźwięk')), sub: () => (S.sound ? $t('włączony') : $t('wyłączony')), x: 700, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
+    { id: 'rkOrbit', label: $t('Na orbitę ▶'), sub: () => (S.t >= EV.SECO ? $t('jesteś na orbicie') : $t('tryb „Orbita”')), x: 846, y: 588, w: 160, h: 116, small: true, font: 'bold 26px system-ui, sans-serif', subFont: '18px system-ui, sans-serif', active: () => S.t >= EV.SECO },
   ];
   function onButton(id) {
     if (id === 'rkPlay') { if (S.t >= T_END) S.t = T_START; S.playing = !S.playing; }
@@ -810,12 +812,12 @@ void main() {
 
   return {
     group, buttons, menuH: 716,
-    hint: 'A: pauza · B: widok · prawa gałka ◀ ▶ przewiń, ▲▼ tempo',
+    hint: $t('A: pauza · B: widok · prawa gałka ◀ ▶ przewiń, ▲▼ tempo'),
     layout, update, onButton,
     focus() { orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.25); },
     status() {
       const rs = cur || rocketAt(S.t);
-      return `${fmtT(S.t)}  ·  ${fmt(Math.max(0, rs.h) / 1000, 1)} km  ·  ${VIEWS[S.view]}  ·  ${SPEED_LABELS[SPEEDS.indexOf(S.speed)]}${S.playing ? '' : '  ·  pauza'}`;
+      return `${fmtT(S.t)}  ·  ${fmt(Math.max(0, rs.h) / 1000, 1)} km  ·  ${VIEWS[S.view]}  ·  ${SPEED_LABELS[SPEEDS.indexOf(S.speed)]}${S.playing ? '' : $t('  ·  pauza')}`;
     },
     onControllerButton(hand, index, btn) {
       if (hand !== 'right') return;
