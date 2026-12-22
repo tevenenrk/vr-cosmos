@@ -183,8 +183,18 @@ const MODE3_SEA_LEVEL = 0.0;           // poziom morza w "wysokości" szumu: wi�
 const MODE3_MOUNTAIN_HEIGHT = 0.07;    // najwyższe góry jako ułamek promienia planety
 const MODE3_TREE_COUNT = 450;          // drzewka na lądzie (jedna "instancja" – tanie)
 const MODE3_VILLAGES = 3;              // wioski z domkami (tam mieszka większość ludzików)
-const MODE3_HOUSES_PER_VILLAGE = 9;
-const MODE3_VILLAGE_RADIUS_RAD = 0.09; // promień wioski (kąt na planecie)
+const MODE3_VILLAGE_RADIUS_RAD = 0.2;  // promień wioski (kąt na planecie; teren jest tam wyrównany)
+const MODE3_ROAD_RAD = 0.1;            // promień okrągłej ulicy w każdej wiosce (kąt)
+const MODE3_ROAD_WIDTH_RAD = 0.038;
+const MODE3_CAR_SPEED_MPS = 0.022;     // prędkość aut przy skali 1 [m/s]
+// Budynki: k = metrów na planecie na 1 m modelu, foot = szerokość modelu [m], h = wysokość modelu [m]
+const MODE3_BUILDINGS = {
+  dom_czerwony_dach: { k: 0.0026, foot: 13.6, h: 8, sink: 0.0011 }, dom_bajkowy: { k: 0.0025, foot: 13, h: 10 }, kosciol: { k: 0.0022, foot: 19, h: 18 },
+  biurowiec: { k: 0.0019, foot: 11, h: 24 }, blok_ceglany: { k: 0.002, foot: 8, h: 20 }, blok_z_balkonami: { k: 0.002, foot: 11, h: 20 },
+};
+// Auta: [wioska, model, kierunek jazdy, miejsce startu (kąt)]; ostatnia wioska to miasteczko
+const MODE3_CARS = [[0, 'radiowoz_policja', 1, 0], [0, 'auto_rajdowe_czerwone', -1, 2], [1, 'auto_rajdowe_zielone', 1, 1],
+  [2, 'auto_rumble', 1, 0], [2, 'radiowoz_policja', -1, 1.5], [2, 'auto_rajdowe_czerwone', 1, 3]];
 const MODE3_HOME_SHARE = 0.75;         // jaka część ludzików mieszka w wioskach (i wraca do nich)
 const MODE3_VOLCANO = true;            // wulkan z kraterem i dymem
 const MODE3_STORM = true;              // chmura burzowa z deszczem i błyskawicami
@@ -211,6 +221,9 @@ const PERSON_ANIMATION = 'walk';    // fragment nazwy animacji chodu w pliku lud
 const PERSON_IDLE_ANIMATION = 'idle'; // animacja "stania" (człowiek w Trybie 6)
 const PERSON_RUN_ANIMATION = 'run';   // animacja biegu
 const PERSON_MODEL_YAW_DEG = 0;     // obrót modelu ludzika, jeśli po wczytaniu "idzie bokiem"
+
+// Lekkie modele z teksturą (models/assets/*.glb) – wczytywane dopiero po wejściu w tryb, który ich używa
+const ASSET_PATH = 'assets/';
 
 // --- Tryb 3: planeta z ludzikami ---------------------------------------
 const MODE3_PLANET_DIAMETER_M = 1.0;   // średnica planety na starcie [m]
@@ -286,14 +299,14 @@ const SCALE_OBJECTS = [
   { id: 'glucose', name: 'Cząsteczka glukozy', sizeM: 9e-10, sizeText: 'ok. 1 nm', fact: 'Cukier, z którego komórki czerpią energię: 24 atomy.' },
   { id: 'dna', name: 'Podwójna helisa DNA', sizeM: 3.4e-9, sizeText: 'jeden skręt 3,4 nm', fact: 'DNA z jednej komórki rozciągnięte miałoby ok. 2 metrów.' },
   { id: 'ribosome', name: 'Rybosom', sizeM: 2.5e-8, sizeText: 'ok. 25 nm', fact: 'Komórkowa „fabryka” białek – w każdej komórce są ich miliony.' },
-  { id: 'virus', name: 'Wirus grypy', sizeM: 1.2e-7, sizeText: 'ok. 120 nm', fact: 'Jest ok. 15 razy mniejszy od bakterii.' },
+  { id: 'virus', name: 'Koronawirus', sizeM: 1.2e-7, sizeText: 'ok. 120 nm z kolcami', fact: 'Jest ok. 15 razy mniejszy od bakterii. Kolcami przyczepia się do komórek.' },
   { id: 'bacterium', name: 'Bakteria E. coli', sizeM: 2e-6, sizeText: 'długość 2 µm', fact: 'Na główce szpilki zmieściłoby się ich ok. pół miliona.' },
   { id: 'rbc', name: 'Czerwona krwinka', sizeM: 7.5e-6, sizeText: 'średnica 7,5 µm', fact: 'W jednej kropli krwi jest ich ok. 250 milionów.' },
   { id: 'pollen', name: 'Ziarno pyłku', sizeM: 3e-5, sizeText: 'ok. 30 µm', fact: 'Kolce pomagają mu przyczepić się do owadów.' },
   { id: 'hair', name: 'Włos ludzki', sizeM: 4.2e-4, sizeText: 'grubość 0,07 mm', fact: 'Rośnie ok. 1 cm na miesiąc. Pokrywają go łuski jak dachówki.' },
   { id: 'ant', name: 'Mrówka', sizeM: 5e-3, sizeText: 'długość 5 mm', fact: 'Potrafi unieść ciężar 10–50 razy większy od siebie.' },
   { id: 'coin', name: 'Moneta 1 zł', sizeM: 0.023, sizeText: 'średnica 23 mm', fact: 'Na jej średnicy zmieszczą się ok. 4 mrówki.' },
-  { id: 'hamster', name: 'Chomik', sizeM: 0.12, sizeText: 'długość 12 cm', fact: 'W torbach policzkowych przenosi jedzenie na zapas.' },
+  { id: 'mouse', name: 'Mysz', sizeM: 0.12, sizeText: 'ciało ok. 8 cm + ogon', fact: 'Przeciśnie się przez otwór szerokości ołówka.' },
   { id: 'human', name: 'Człowiek', sizeM: 1.75, sizeText: 'wzrost 1,75 m', fact: 'Składa się z ok. 30 bilionów komórek.' },
   { id: 'bus', name: 'Autobus', sizeM: 12, sizeText: 'długość 12 m', fact: 'Mieści ok. 100 pasażerów.' },
   { id: 'whale', name: 'Płetwal błękitny', sizeM: 30, sizeText: 'długość 30 m', fact: 'Największe zwierzę w historii Ziemi – większe od dinozaurów.' },
@@ -672,6 +685,35 @@ function loadGLB(file) {
       undefined,
       () => { clearTimeout(timer); console.info(`[modele] Brak pliku ${MODEL_PATH}${file} – używam kształtu z kodu.`); resolve(null); });
   });
+}
+// Lekki model z teksturą: { geo, mat, size, center } – siatka w metrach, podstawa na y = 0, przód = +Z.
+// Wczytywany raz; null, gdy pliku nie ma (wtedy zostaje kształt z kodu).
+const assetCache = new Map();
+let meshoptReady = null;
+function loadAsset(name) {
+  if (!assetCache.has(name)) assetCache.set(name, (async () => {
+    meshoptReady = meshoptReady || import('three/addons/libs/meshopt_decoder.module.js').then(m => { gltfLoader.setMeshoptDecoder(m.MeshoptDecoder); });
+    await meshoptReady;
+    const gltf = await loadGLB(ASSET_PATH + name + '.glb');
+    let mesh = null;
+    if (gltf) { gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (o.isMesh && !mesh) mesh = o; }); }
+    if (!mesh) { assetCache.delete(name); return null; }
+    const geo = new THREE.BufferGeometry(), src = mesh.geometry.attributes;
+    for (const k of ['position', 'normal']) {        // liczby skompresowane -> zwykłe (żeby dało się skalować i powielać)
+      const a = src[k], f = new Float32Array(a.count * 3);
+      for (let i = 0; i < a.count; i++) { f[i * 3] = a.getX(i); f[i * 3 + 1] = a.getY(i); f[i * 3 + 2] = a.getZ(i); }
+      geo.setAttribute(k, new THREE.BufferAttribute(f, 3));
+    }
+    if (src.uv) geo.setAttribute('uv', src.uv);
+    geo.setIndex(mesh.geometry.index);
+    geo.applyMatrix4(mesh.matrixWorld);
+    geo.computeBoundingBox();
+    const mat = mesh.material;
+    if (mat.map) mat.map.anisotropy = 4;
+    mat.forceSinglePass = true;
+    return { geo, mat, size: geo.boundingBox.getSize(new THREE.Vector3()), center: geo.boundingBox.getCenter(new THREE.Vector3()) };
+  })().catch(e => { console.warn('[modele] ' + name, e); assetCache.delete(name); return null; }));
+  return assetCache.get(name);
 }
 const loadingEl = document.getElementById('loading');
 if (loadingEl) loadingEl.style.display = 'block';
@@ -2594,17 +2636,28 @@ function planFeatures(baseHeight) {
   for (let v = 0; v < MODE3_VILLAGES; v++) {
     const d = find(dir => {
       const h = baseHeight(dir);
-      if (h < 0.05 || h > 0.16) return false;
+      if (h < 0.05 || h > 0.16 || Math.abs(dir.y) > 0.6) return false;      // nie przy lodach polarnych
       if (volcano && dir.angleTo(volcano) < 0.55) return false;
-      return villages.every(o => dir.angleTo(o) > 0.6);
+      if (!villages.every(o => dir.angleTo(o) > 0.7)) return false;
+      const t1 = new THREE.Vector3().crossVectors(dir, UP).normalize(), t2 = new THREE.Vector3().crossVectors(dir, t1);
+      for (let k = 0; k < 10; k++) {                   // cała wioska na lądzie
+        const a = k / 10 * Math.PI * 2, s = MODE3_VILLAGE_RADIUS_RAD * 1.1;
+        if (baseHeight(dir.clone().addScaledVector(t1, Math.cos(a) * s).addScaledVector(t2, Math.sin(a) * s).normalize()) < 0.015) return false;
+      }
+      return true;
     });
     if (d) villages.push(d);
   }
   const VR = 0.13, CR = 0.022;                       // promień wulkanu i krateru (kąt)
+  const VF0 = MODE3_VILLAGE_RADIUS_RAD * 1.05, VF1 = MODE3_VILLAGE_RADIUS_RAD * 1.55, villageH = villages.map(v => Math.max(0.06, baseHeight(v)));
   const features = { volcano, villages, volcanoRadius: VR, craterRadius: CR };
   return {
     features,
     bump(d) {
+      for (let i = 0; i < villages.length; i++) {        // teren wioski wyrównany (domy i ulica stoją równo)
+        const a = d.angleTo(villages[i]);
+        if (a < VF1) return (villageH[i] - baseHeight(d)) * (1 - THREE.MathUtils.smoothstep(a, VF0, VF1));
+      }
       if (!volcano) return 0;
       const a = d.angleTo(volcano);
       if (a > VR) return 0;
@@ -2619,7 +2672,11 @@ function planFeatures(baseHeight) {
         if (a < CR * 0.9) return 0xff5a1a;               // lawa
         if (a < VR * 0.75) return a < CR * 1.6 ? 0x2e2622 : 0x4a3e36;   // bazalt
       }
-      for (const v of villages) if (d.angleTo(v) < MODE3_VILLAGE_RADIUS_RAD * 0.8 && h > 0.02) return 0x8fb058;   // łąki wokół wiosek
+      for (let i = 0; i < villages.length; i++) {
+        const a = d.angleTo(villages[i]);
+        if (i === MODE3_VILLAGES - 1 && a < MODE3_ROAD_RAD * 0.85) return 0xb0aca2;                       // plac w miasteczku
+        if (a < MODE3_VILLAGE_RADIUS_RAD && h > 0.02) return 0x8fb058;                                  // łąki wokół domów
+      }
       return null;
     },
   };
@@ -2888,7 +2945,7 @@ const m3Clouds = new THREE.Group();
 
 // Atmosfera: niebieska poświata wokół planety i lekka mgiełka przy jej krawędzi (kolor zależy od temperatury)
 const m3Atmo = (() => {
-  const shared = { uColor: { value: new THREE.Color(0x6fa8ff) }, uStrength: { value: 1 }, uInside: { value: 0 } };
+  const shared = { uColor: { value: new THREE.Color(0x6fa8ff) }, uStrength: { value: 1 }, uInside: { value: 0 }, uRim: { value: 1 } };
   const vert = `
 #include <common>
 #include <logdepthbuf_pars_vertex>
@@ -2907,6 +2964,7 @@ void main() {
 uniform vec3 uColor;
 uniform float uStrength;
 uniform float uInside;
+uniform float uRim;
 varying vec3 vN;
 varying vec3 vP;
 void main() {
@@ -2915,7 +2973,7 @@ void main() {
   float i;
   ${back ? `if (uInside > 0.5) i = 0.18 + 0.3 * (1.0 - abs(d));          // z wnętrza: niebo, jaśniejsze przy horyzoncie
   else i = pow(clamp(-d / 0.42, 0.0, 1.0), 1.6);                        // z zewnątrz: poświata przy krawędzi planety`
-    : `i = pow(clamp(1.0 - d, 0.0, 1.0), 3.0) * 0.55;`}
+    : `i = pow(clamp(1.0 - d, 0.0, 1.0), 3.0) * 0.55 * uRim;                      // mgiełka przy krawędzi; z bliska znika (nie zasłania domów)`}
   gl_FragColor = vec4(uColor * i * uStrength, 1.0);
 }`;
   const make = (r, back) => {
@@ -2940,7 +2998,9 @@ function m3UpdateAtmosphere(dt) {
   const k = Math.min(1, dt * 1.2), sh = m3Atmo.shared;
   sh.uColor.value.lerp(m3Atmo.goal.color, k);
   sh.uStrength.value += (m3Atmo.goal.strength - sh.uStrength.value) * k;
-  sh.uInside.value = eyePos.distanceTo(m3Planet.position) < M3_R * 1.1 * m3Planet.scale.x ? 1 : 0;
+  const eyeR = eyePos.distanceTo(m3Planet.position) / (M3_R * m3Planet.scale.x);
+  sh.uInside.value = eyeR < 1.1 ? 1 : 0;
+  sh.uRim.value = THREE.MathUtils.smoothstep(eyeR, 1.12, 1.6);
 }
 
 // --- Wioski, wulkan, chmura burzowa, księżyc i satelita (wszystko jako część planety) ---
@@ -2950,36 +3010,73 @@ function surfaceMatrix(d, r, yaw, scale, out = new THREE.Matrix4()) {
   const q = new THREE.Quaternion().setFromUnitVectors(UP, d).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw));
   return out.compose(d.clone().multiplyScalar(r), q, new THREE.Vector3(scale, scale, scale));
 }
+// punkt wioski: kąt ang dookoła środka v, odległość rad (kąt na planecie)
+function m3VillageDir(v, ang, rad, out = new THREE.Vector3()) {
+  const t1 = _vil1.crossVectors(v, UP).normalize(), t2 = _vil2.crossVectors(v, t1), s = Math.sin(rad);
+  return out.copy(v).multiplyScalar(Math.cos(rad)).addScaledVector(t1, Math.cos(ang) * s).addScaledVector(t2, Math.sin(ang) * s).normalize();
+}
+// okrągłe ulice (jedna siatka na wszystkie wioski): asfalt, białe krawędzie, przerywana linia na środku
+function m3BuildRoads() {
+  const N = 120, pos = [], nor = [], uv = [], idx = [], d = new THREE.Vector3();
+  m3Features.villages.forEach((v, w) => {
+    const r = m3Proc.radiusAt(m3Proc.height(v)) + 0.0005, o = w * (N + 1) * 2;
+    for (let i = 0; i <= N; i++) for (let k = 0; k < 2; k++) {
+      m3VillageDir(v, i / N * Math.PI * 2, MODE3_ROAD_RAD + (k - 0.5) * MODE3_ROAD_WIDTH_RAD, d);
+      pos.push(d.x * r, d.y * r, d.z * r); nor.push(d.x, d.y, d.z); uv.push(i / N * 20, k);
+      if (i < N && k === 0) { const a = o + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  const [canvas, ctx] = makeCanvas(128, 128), rnd = seededRandom('road');
+  ctx.fillStyle = '#50535a'; ctx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 900; i++) { const g = 60 + rnd() * 50 | 0; ctx.fillStyle = `rgba(${g},${g},${g + 4},0.5)`; ctx.fillRect(rnd() * 128, rnd() * 128, 2, 2); }
+  ctx.fillStyle = '#d8d8d4'; ctx.fillRect(0, 5, 128, 4); ctx.fillRect(0, 119, 128, 4); ctx.fillRect(20, 61, 64, 6);
+  const tex = canvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 4;
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+}
+const _vil1 = new THREE.Vector3(), _vil2 = new THREE.Vector3();
 if (m3Proc) {
-  // domki: ściany + dach (2 instancje na wszystkie wioski)
+  // Plan wiosek: w środku kościół (w ostatniej – miasteczku – bloki i biurowiec), dookoła okrągła ulica, za nią domy.
+  // Na start proste bryły; po wejściu w tryb zastępują je modele z teksturą (loadMode3Assets).
   const rnd = seededRandom('houses');
-  const total = MODE3_VILLAGES * MODE3_HOUSES_PER_VILLAGE;
-  const wallGeo = new THREE.BoxGeometry(1, 0.75, 0.85).translate(0, 0.33, 0);
-  const roofGeo = new THREE.ConeGeometry(0.8, 0.55, 4).rotateY(Math.PI / 4).scale(1, 1, 0.85).translate(0, 0.98, 0);
-  const walls = new THREE.InstancedMesh(wallGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), total);
-  const roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), total);
+  m3Extras.buildings = [];                             // { name, m: macierz na planecie }
+  const place = (v, name, ang, rad, yawOut) => {        // yawOut: front na zewnątrz (true) albo do środka (false)
+    const B = MODE3_BUILDINGS[name];
+    const d = m3VillageDir(v, ang, rad), r = m3Proc.radiusAt(m3Proc.height(d));
+    const f = m3VillageDir(v, ang, rad + 0.01).sub(m3VillageDir(v, ang, rad - 0.01)).multiplyScalar(yawOut ? 1 : -1).normalize();
+    f.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d).invert());
+    const m = surfaceMatrix(d, r - (B.sink || 0.0006), Math.atan2(f.x, f.z), B.k);
+    m3Extras.buildings.push({ name, m, B });
+    m3Extras.houses.push({ d, rad: B.foot * B.k * 0.52 / M3_R });
+  };
+  const HOUSES = ['dom_czerwony_dach', 'dom_bajkowy'], TOWN = ['blok_z_balkonami', 'dom_bajkowy', 'blok_ceglany', 'dom_czerwony_dach', 'biurowiec', 'dom_bajkowy', 'blok_z_balkonami', 'dom_czerwony_dach'];
+  m3Features.villages.forEach((v, i) => {
+    const town = i === MODE3_VILLAGES - 1, a0 = rnd() * 6.3;
+    if (town) ['biurowiec', 'blok_ceglany', 'blok_z_balkonami', 'blok_ceglany'].forEach((n, k) => place(v, n, a0 + k * Math.PI / 2, 0.047, true));
+    else place(v, 'kosciol', a0, 0.004, true);
+    for (let k = 0; k < 8; k++) place(v, town ? TOWN[k] : HOUSES[(k + (k > 4 ? 1 : 0) + i) % 2], a0 + 0.2 + (k + (rnd() - 0.5) * 0.18) / 8 * Math.PI * 2, 0.164, false);
+  });
+  const n = m3Extras.buildings.length;
+  const wallGeo = new THREE.BoxGeometry(1, 0.62, 0.85).translate(0, 0.31, 0);
+  const roofGeo = new THREE.ConeGeometry(0.8, 0.4, 4).rotateY(Math.PI / 4).scale(1, 1, 0.85).translate(0, 0.8, 0);
+  const walls = new THREE.InstancedMesh(wallGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), n);
+  const roofs = new THREE.InstancedMesh(roofGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7 }), n);
   const wallColors = [0xf2ead8, 0xe8d8b8, 0xf6f0e6, 0xd8c8a8, 0xe0e8f0], roofColors = [0xb03a2a, 0x8a3a20, 0x6a4a3a, 0xc05a30];
   const col = new THREE.Color(), m = new THREE.Matrix4();
-  let n = 0;
-  for (const v of m3Features.villages) {
-    const t1 = new THREE.Vector3().crossVectors(v, UP).normalize(), t2 = new THREE.Vector3().crossVectors(v, t1);
-    for (let k = 0, tries = 0; k < MODE3_HOUSES_PER_VILLAGE && tries < 200; tries++) {
-      const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * MODE3_VILLAGE_RADIUS_RAD;
-      const d = v.clone().addScaledVector(t1, Math.cos(a) * r).addScaledVector(t2, Math.sin(a) * r).normalize();
-      const h = m3Proc.height(d);
-      if (h < 0.02 || m3Extras.houses.some(o => o.d.angleTo(d) < 0.035)) continue;
-      const sc = 0.016 + rnd() * 0.006;
-      surfaceMatrix(d, m3Proc.radiusAt(h) - 0.002, rnd() * 6.3, sc, m);
-      walls.setMatrixAt(n, m); roofs.setMatrixAt(n, m);
-      walls.setColorAt(n, col.setHex(wallColors[n % wallColors.length]));
-      roofs.setColorAt(n, col.setHex(roofColors[n % roofColors.length]));
-      m3Extras.houses.push({ d, rad: sc * 0.8 / M3_R });
-      n++; k++;
-    }
-  }
-  walls.count = roofs.count = n;
-  if (n) { walls.instanceColor.needsUpdate = true; roofs.instanceColor.needsUpdate = true; }
+  m3Extras.buildings.forEach((b, i) => {
+    m.copy(b.m).scale(new THREE.Vector3(b.B.foot * 0.8, b.B.h, b.B.foot * 0.8));
+    walls.setMatrixAt(i, m); roofs.setMatrixAt(i, m);
+    walls.setColorAt(i, col.setHex(wallColors[i % wallColors.length]));
+    roofs.setColorAt(i, col.setHex(roofColors[i % roofColors.length]));
+  });
+  m3Extras.boxes = [walls, roofs];
   m3Planet.add(walls, roofs);
+  m3Planet.add(m3BuildRoads());
 
   // wulkan: poświata lawy w kraterze + kłęby dymu
   const vd = m3Features.volcano;
@@ -3070,6 +3167,7 @@ if (MODE3_MOON) {
 }
 
 function updateMode3World(dt) {
+  updateMode3Traffic(dt);
   if (m3Extras.moon) m3Extras.moon.rotation.y += dt * 0.12;
   if (m3Extras.sat) m3Extras.sat.rotation.y += dt * 0.5;
   // dym z wulkanu: kłęby wznoszą się, rosną i znikają
@@ -3110,6 +3208,103 @@ function updateMode3World(dt) {
   }
 }
 
+// Modele z teksturą na planecie: budynki, auta, samoloty (raz, przy pierwszym wejściu w Tryb 3)
+let m3AssetsStarted = false;
+async function loadMode3Assets() {
+  if (m3AssetsStarted || !m3Proc) return;
+  m3AssetsStarted = true;
+  const names = [...new Set(m3Extras.buildings.map(b => b.name))];
+  const built = await Promise.all(names.map(loadAsset));
+  if (built.every(a => a)) {
+    const col = new THREE.Color(), rnd = seededRandom('tint');
+    names.forEach((name, j) => {
+      const list = m3Extras.buildings.filter(b => b.name === name);
+      const mesh = new THREE.InstancedMesh(built[j].geo, built[j].mat, list.length);
+      list.forEach((b, i) => { mesh.setMatrixAt(i, b.m); mesh.setColorAt(i, col.setScalar(0.88 + rnd() * 0.12)); });   // drobne różnice odcienia
+      m3Planet.add(mesh);
+    });
+    for (const b of m3Extras.boxes) { b.removeFromParent(); freeGpu(b); }
+  } else m3AssetsStarted = false;                      // brak plików: zostają proste domki (następne wejście spróbuje jeszcze raz)
+  if (m3Extras.cars) return;
+  m3Extras.cars = [];
+  const cars = await Promise.all(MODE3_CARS.map(c => loadAsset(c[1])));
+  MODE3_CARS.forEach(([w, name, dir, ang], i) => {
+    const v = m3Features.villages[w];
+    if (!v || !cars[i]) return;
+    const g = new THREE.Group(), car = new THREE.Mesh(cars[i].geo, cars[i].mat);
+    car.scale.setScalar(0.0036);
+    g.add(car);
+    g.matrixAutoUpdate = false;
+    const C = { g, v, dir, ang, r: m3Proc.radiusAt(m3Proc.height(v)) + 0.0006, rad: MODE3_ROAD_RAD + dir * MODE3_ROAD_WIDTH_RAD * 0.24, speed: 0, wait: 0, d: new THREE.Vector3(), beacon: null };
+    if (name === 'radiowoz_policja') {                   // niebieskie światło na dachu
+      C.beacon = makeGlowSprite(0x3070ff, 0.012, 0);
+      C.beacon.position.y = 0.0068;
+      g.add(C.beacon);
+    }
+    m3Planet.add(g);
+    m3Extras.cars.push(C);
+  });
+  // samoloty: odrzutowiec ze smugą i dwusilnikowy – każdy na swoim kręgu nad planetą
+  m3Extras.planes = [];
+  for (const [name, R, k, speed, rx, rz, trail] of [['odrzutowiec_retro', 1.24, 0.0032, 0.16, 0.5, 0.3, true], ['mysliwiec_brytyjski', 1.19, 0.0032, -0.09, -0.7, 0.9, false]]) {
+    const a = await loadAsset(name);
+    if (!a) continue;
+    const tilt = new THREE.Group(), pivot = new THREE.Group(), plane = new THREE.Mesh(a.geo, a.mat);
+    tilt.rotation.set(rx, 0, rz);
+    const f = speed > 0 ? -1 : 1;                        // lot w stronę f·z; góra = od planety (+x)
+    plane.matrix.makeBasis(new THREE.Vector3(0, -f, 0), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, f)).scale(new THREE.Vector3(k, k, k)).setPosition(M3_R * R, 0, 0);
+    plane.matrixAutoUpdate = false;
+    pivot.add(plane);
+    if (trail) pivot.add(m3Contrail(M3_R * R));
+    tilt.add(pivot);
+    m3Planet.add(tilt);
+    m3Extras.planes.push({ tilt, pivot, speed });
+  }
+}
+// smuga kondensacyjna: wąski łuk za samolotem, coraz bledszy
+function m3Contrail(r) {
+  const N = 40, pos = [], col = [], idx = [];
+  for (let i = 0; i <= N; i++) {
+    const a = 0.035 + i / N * 0.55, w = 0.0006 + 0.0014 * i / N;
+    for (const s of [-1, 1]) { pos.push(Math.cos(a) * r, s * w, Math.sin(a) * r); col.push(1, 1, 1, 0.55 * (1 - i / N)); }
+    if (i < N) { const o = i * 2; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  geo.setIndex(idx);
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+}
+const _car1 = new THREE.Vector3(), _car2 = new THREE.Vector3();
+function updateMode3Traffic(dt) {
+  const hot = m3W.T >= 80;                             // w upale nie do życia: auta stoją, samoloty nie latają
+  for (const p of m3Extras.planes || []) { p.tilt.visible = !hot; p.pivot.rotation.y += p.speed * dt; }
+  const cars = m3Extras.cars || [], k = MODE3_CAR_SPEED_MPS / (M3_R * Math.sin(MODE3_ROAD_RAD));
+  for (const C of cars) {
+    // ktoś na ulicy albo auto tuż przed maską? -> hamuj; po chwili pieszy schodzi z drogi
+    m3VillageDir(C.v, C.ang + C.dir * 0.3, C.rad, _car1);
+    let stop = hot;
+    for (const P of people) {
+      if (P.hidden || P.p.angleTo(_car1) > 0.022) continue;
+      stop = true;
+      if (C.wait > 2.5 && P.action !== 'run' && !P.goal) { startBehavior(P, 'walk', 4); faceToward(P, m3VillageDir(C.v, C.ang + C.dir * 0.3, C.rad + 0.2, _car2), 1); }
+    }
+    for (const D of cars) if (D !== C && D.v === C.v && D.dir === C.dir) {
+      const gap = ((D.ang - C.ang) * C.dir % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      if (gap < 0.55) stop = true;
+    }
+    C.wait = stop && !hot ? C.wait + dt : 0;
+    C.speed += THREE.MathUtils.clamp((stop ? 0 : 1) - C.speed, -dt * 4, dt * 0.8);
+    C.ang += C.dir * k * C.speed * dt;
+    m3VillageDir(C.v, C.ang, C.rad, C.d);
+    const fwd = m3VillageDir(C.v, C.ang + C.dir * 0.05, C.rad, _car1).sub(C.d);
+    fwd.addScaledVector(C.d, -fwd.dot(C.d)).normalize();
+    C.g.matrix.makeBasis(_car2.crossVectors(C.d, fwd), C.d, fwd).setPosition(C.d.x * C.r, C.d.y * C.r, C.d.z * C.r);
+    C.g.matrixWorldNeedsUpdate = true;
+    if (C.beacon) C.beacon.material.opacity = Math.sin(performance.now() / 90) > 0 ? 0.9 : 0.1;
+  }
+}
+
 // przeszkody: domki i krater wulkanu
 function isObstacle(d) {
   for (const h of m3Extras.houses) if (d.angleTo(h.d) < h.rad) return true;
@@ -3130,7 +3325,7 @@ const people = [];
     const home = villages.length && rnd() < MODE3_HOME_SHARE ? villages[i % villages.length] : null;
     const nearHome = () => {
       const t1 = new THREE.Vector3().crossVectors(home, UP).normalize(), t2 = new THREE.Vector3().crossVectors(home, t1);
-      const a = rnd() * 6.3, r = Math.sqrt(rnd()) * MODE3_VILLAGE_RADIUS_RAD * 1.3;
+      const a = rnd() * 6.3, r = Math.sqrt(rnd()) * MODE3_VILLAGE_RADIUS_RAD * 1.1;
       return home.clone().addScaledVector(t1, Math.cos(a) * r).addScaledVector(t2, Math.sin(a) * r).normalize();
     };
     const pick = home ? nearHome : randomDir;
@@ -3431,7 +3626,7 @@ function updatePeople(dt) {
       _ahead.copy(P.p).applyQuaternion(_q1);
       if (P.avoid <= 0 && !P.goal && (m3Surface.query(_ahead).water || isObstacle(_ahead))) { P.avoid = 0.8; P.turn = (Math.random() < 0.5 ? -1 : 1) * 3; }
       // daleko od domu? -> zawróć w stronę swojej wioski
-      if (P.home && P.avoid <= 0 && P.action === 'walk' && P.p.angleTo(P.home) > MODE3_VILLAGE_RADIUS_RAD * 2.2) faceToward(P, P.home, 0.5);
+      if (P.home && P.avoid <= 0 && P.action === 'walk' && P.p.angleTo(P.home) > MODE3_VILLAGE_RADIUS_RAD * 1.4) faceToward(P, P.home, 0.5);
     }
     if (P.avoid > 0) P.avoid -= dt;
     else P.turn = THREE.MathUtils.clamp(P.turn + (Math.random() - 0.5) * MODE3_TURN_NOISE * dt * 4, -1.2, 1.2) * (1 - 0.5 * dt);
@@ -3770,7 +3965,7 @@ const M3_SCENARIOS = {
     dur: 22,
     start(ev) {
       const vill = m3Features.villages;
-      const c = m3RandomDir(d => { const h = m3Proc.height(d); return h > 0.04 && h < 0.18 && vill.every(v => d.angleTo(v) > 0.3) && vill.some(v => d.angleTo(v) < 0.65) && (!m3Features.volcano || d.angleTo(m3Features.volcano) > 0.45); })
+      const c = m3RandomDir(d => { const h = m3Proc.height(d); return h > 0.04 && h < 0.18 && vill.every(v => d.angleTo(v) > 0.36) && vill.some(v => d.angleTo(v) < 0.75) && (!m3Features.volcano || d.angleTo(m3Features.volcano) > 0.45); })
         || m3RandomDir(d => m3Proc.height(d) > 0.03);
       const [t1, t2] = m3Tangents(c), a = Math.random() * Math.PI;
       const t = t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a));
@@ -3997,7 +4192,7 @@ const M3_SCENARIOS = {
     dur: 20,
     start(ev) {
       const vill = m3Features.villages;
-      const c = m3RandomDir(d => m3Proc.height(d) < -0.12 && vill.some(v => d.angleTo(v) > 0.2 && d.angleTo(v) < 0.45))
+      const c = m3RandomDir(d => m3Proc.height(d) < -0.12 && vill.some(v => d.angleTo(v) > 0.3 && d.angleTo(v) < 0.55))
         || m3RandomDir(d => m3Proc.height(d) < -0.1) || new THREE.Vector3(0, 0, 1);
       ev.c = c;
       const wp = m3W.waterPos0, n = wp.length / 3;
@@ -4085,6 +4280,14 @@ const M3_SCENARIOS = {
       ev.rock.add(new THREE.Mesh(new THREE.DodecahedronGeometry(0.008, 0), new THREE.MeshStandardMaterial({ color: 0x6a5e54, roughness: 1 })));
       ev.glow = makeGlowSprite(0xfff0c0, 0.03, 0.4);
       ev.rock.add(ev.glow);
+      loadAsset('meteor').then(a => {                     // prawdziwa skała z kraterami zamiast prostej bryły
+        if (!a) return;
+        const old = ev.rock.children[0], rock = new THREE.Mesh(a.geo, a.mat);
+        rock.scale.setScalar(0.02 / Math.max(a.size.x, a.size.y, a.size.z));
+        rock.position.copy(a.center).multiplyScalar(-rock.scale.x);
+        old.removeFromParent();
+        ev.rock.add(rock);
+      });
       // przewidywany tor (przerywana czerwona linia) i znacznik miejsca uderzenia
       const pts = [];
       for (let k = 0; k <= 40; k++) { const f = k / 40; pts.push(new THREE.Vector3().lerpVectors(ev.far, ev.from, f)); }
@@ -4195,7 +4398,7 @@ const M3_SCENARIOS = {
     dur: 27,
     start(ev) {
       const vill = m3Features.villages;
-      const c = m3RandomDir(d => { const h = m3Proc.height(d); return h > 0.02 && h < 0.12 && vill.some(v => d.angleTo(v) > 0.12 && d.angleTo(v) < 0.3) && (!m3Features.volcano || d.angleTo(m3Features.volcano) > 0.4) && !isObstacle(d); })
+      const c = m3RandomDir(d => { const h = m3Proc.height(d); return h > 0.02 && h < 0.12 && vill.every(v => d.angleTo(v) > 0.27) && vill.some(v => d.angleTo(v) < 0.42) && (!m3Features.volcano || d.angleTo(m3Features.volcano) > 0.4) && !isObstacle(d); })
         || m3RandomDir(d => m3Proc.height(d) > 0.02);
       ev.c = c;
       const [t1, t2] = m3Tangents(c), a = Math.random() * Math.PI * 2;
@@ -4245,7 +4448,7 @@ const M3_SCENARIOS = {
       // ludzie: przychodzą popatrzeć (z bezpiecznej odległości)
       if (!ev.gathered && T > 0.2) {
         ev.gathered = true;
-        for (const P of m3PeopleNear(c, 0.5)) {
+        for (const P of m3PeopleNear(c, 0.6)) {
           const axis = new THREE.Vector3().crossVectors(c, P.p);
           if (axis.lengthSq() < 1e-8) continue;
           const spot = c.clone().applyAxisAngle(axis.normalize(), 0.07 + Math.random() * 0.04);
@@ -4508,6 +4711,7 @@ function m3WorldReset() {
 }
 
 function updateM3World(dt) {
+  m3UpdateAtmosphere(dt);
   if (!m3W.ready) return;
   // płynna zmiana temperatury
   const tr = m3W.trans;
@@ -4531,8 +4735,6 @@ function updateM3World(dt) {
   const cm = m3W.cloudMat;
   cm.opacity += ((m3W.cloudGoal ?? 1) - cm.opacity) * Math.min(1, dt * 0.8);
   m3Clouds.children[0].visible = cm.opacity > 0.02;
-  // atmosfera
-  m3UpdateAtmosphere(dt);
   // para wodna nad oceanami przy 80°C
   const steamOn = m3W.T >= 80 && m3W.T < 300;
   for (const sp of m3W.steam) {
@@ -5045,9 +5247,9 @@ const SCALE_BUILDERS = {
     }
     return g;
   },
-  hamster() {
+  mouse() {
     const g = new THREE.Group();
-    const fur = stdMat(0xd8964e, { roughness: 0.9 }), belly = stdMat(0xf5e6d0, { roughness: 0.9 });
+    const fur = stdMat(0x8a7258, { roughness: 0.9 }), belly = stdMat(0xc8b49c, { roughness: 0.9 });
     const pink = stdMat(0xf0a0a8), black = stdMat(0x111111, { roughness: 0.2 });
     g.add(ellipsoid(fur, 0.32, 0.28, 0.42, 0, 0.29, -0.02), ellipsoid(belly, 0.26, 0.2, 0.34, 0, 0.22, 0.04),
       ellipsoid(fur, 0.24, 0.22, 0.22, 0, 0.36, 0.3));
@@ -5445,7 +5647,7 @@ const SCALE_BUILDERS = {
 
 const scaleItems = [];
 for (const def of SCALE_OBJECTS) {
-  const model = (SCALE_BUILDERS[def.id] || SCALE_BUILDERS.hamster)();
+  const model = (SCALE_BUILDERS[def.id] || SCALE_BUILDERS.mouse)();
   const holder = new THREE.Group();                  // pozycja i skala (zmieniają się przy zoomie)
   const turn = new THREE.Group();                    // powolny obrót
   turn.add(model);
@@ -5478,6 +5680,71 @@ for (const def of SCALE_OBJECTS) {
     def, holder, turn, mats, maxDim, height: box.max.y, label, info, alpha: -1,
     focusLog: Math.log10(extent / SCALE_FOCUS_SIZE_M), mixer: model.userData.mixer || null,
   });
+}
+// Modele z teksturą zamiast kształtów z kodu (Tryb 6 i Podróż); wczytywane po wejściu w tryb.
+// fit: który wymiar modelu ma długość 1 (jak w SCALE_BUILDERS), rot – ustawienie, stretch – proporcje prawdziwego obiektu
+const SCALE_ASSETS = {
+  mouse: { file: 'mysz' }, ant: { file: 'mrowka', fit: 'z' }, eiffel: { file: 'wieza_eiffla', fit: 'y' },
+  hair: { file: 'wlos_makro', fit: 'y', rot: [0, 0, 0.64] }, everest: { file: 'gora_sniezna', fit: 'y', stretch: [0.6, 1, 0.6], color: 0xfffaea, rocky: true },
+  virus: { file: 'wirus' }, dna: { file: 'dna', fit: 'y' },
+  phobos: { file: 'meteor', stretch: [1, 0.82, 0.72], color: 0xd8c8b8 }, amalthea: { file: 'meteoryt_skalny', rot: [0, 0, Math.PI / 2], stretch: [1, 0.85, 0.75], color: 0xd8704a },
+};
+// góra: u podnóża śnieg przechodzi w skały, a sam brzeg (fade) płynnie znika w gruncie
+function mountainGeometry(a, fade) {
+  const geo = a.geo.clone(), p = geo.attributes.position, col = new Float32Array(p.count * 4), y0 = geo.boundingBox.min.y;
+  for (let i = 0; i < p.count; i++) {
+    const h = (p.getY(i) - y0) / a.size.y, n = 0.05 * Math.sin(p.getX(i) * 9) * Math.sin(p.getZ(i) * 11 + 1);
+    const k = THREE.MathUtils.smoothstep(h + n, 0.08, 0.42);
+    col.set([0.5 + 0.5 * k, 0.43 + 0.57 * k, 0.33 + 0.67 * k, fade ? THREE.MathUtils.smoothstep(h, 0.015, 0.13) : 1], i * 4);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  return geo;
+}
+async function buildScaleAsset(id, onGround = false) {
+  const S = SCALE_ASSETS[id], a = await loadAsset(S.file);
+  if (!a) return null;
+  const mat = a.mat.clone();
+  if (S.color) mat.color.setHex(S.color);
+  if (S.rocky) { mat.vertexColors = true; mat.transparent = onGround; }
+  const mesh = new THREE.Mesh(S.rocky ? mountainGeometry(a, onGround) : a.geo, mat), rot = new THREE.Group(), g = new THREE.Group();
+  mesh.frustumCulled = false;
+  if (S.rot) rot.rotation.set(...S.rot);
+  rot.add(mesh); g.add(rot);
+  if (S.stretch) g.scale.set(...S.stretch);
+  const box = new THREE.Box3().setFromObject(g, true), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const k = 1 / (S.fit ? size[S.fit] : Math.max(size.x, size.y, size.z));
+  g.scale.multiplyScalar(k);
+  g.position.set(-c.x * k, -box.min.y * k, -c.z * k);
+  const out = new THREE.Group();
+  out.add(g);
+  return out;
+}
+let scaleAssetsBusy = false;
+async function loadScaleAssets() {
+  if (scaleAssetsBusy) return;
+  scaleAssetsBusy = true;
+  const L = state.scaleLog;
+  const list = scaleItems.filter(it => SCALE_ASSETS[it.def.id] && !it.asset).sort((a, b) => Math.abs(a.focusLog - L) - Math.abs(b.focusLog - L));   // najbliższe najpierw
+  for (const it of list) {
+    if (state.mode !== 6) break;                       // wyszedłeś z trybu – resztę wczytamy następnym razem
+    const model = await buildScaleAsset(it.def.id);
+    if (!model) continue;
+    const old = it.turn.children[0];
+    old.removeFromParent();
+    freeGpu(old);
+    const box = new THREE.Box3().setFromObject(model, true), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
+    model.position.sub(center);
+    it.turn.position.copy(center);
+    it.turn.add(model);
+    it.mats.length = 0;
+    model.traverse(o => { if (o.material) { o.material.userData.baseOpacity = 1; o.material.transparent = true; it.mats.push(o.material); } });
+    it.maxDim = Math.max(size.x, size.y, size.z);
+    it.height = box.max.y;
+    it.focusLog = Math.log10(it.def.sizeM * it.maxDim / SCALE_FOCUS_SIZE_M);
+    it.alpha = -1;                                     // przezroczystość ustawi najbliższa klatka
+    it.asset = true;
+  }
+  scaleAssetsBusy = false;
 }
 // Napis "1 m tutaj = ... naprawdę" (aktualizowany kilka razy na sekundę)
 const scaleRuler = (() => {
@@ -5669,7 +5936,10 @@ function updateScaleMode(dt) {
     if (it.mixer) it.mixer.update(dt);
     // etykieta: na przedniej krawędzi obiektu, nie wyżej niż trochę ponad oczami
     const anchor = _v1.copy(m6Origin).addScaledVector(_v3, Math.max(SCALE_DISTANCE_M, dist - extent * 0.5));
-    anchor.y = Math.min(SCALE_BASELINE_Y_M + it.height * d, eyePos.y + 0.3);
+    let topY = SCALE_BASELINE_Y_M + it.height * d;
+    // patrzysz z góry na niski obiekt: podpis wyżej, żeby go nie zasłaniał (linia wzroku do jego tylnej krawędzi)
+    if (topY < eyePos.y) topY = eyePos.y + (topY - eyePos.y) * Math.max(SCALE_DISTANCE_M, dist - extent * 0.5) / (dist + extent * 0.3);
+    anchor.y = Math.min(topY, eyePos.y + 0.3);
     if (it.label.visible) placeLabel(it.label, anchor, 0.02, LABEL_ANGLE_DEG * 1.2);
     if (it.info.visible) placeLabel(it.info, anchor, 0.02, INFO_LABEL_ANGLE_DEG * 0.8);
   });
@@ -6153,7 +6423,7 @@ const journey = (() => {
   const drop = d => J_EARTH_R * (Math.cos(d / J_EARTH_R) - 1);       // krzywizna: ile grunt opada na odległość d
   const put = (id, x, z, yaw = 0) => {
     const def = SCALE_OBJECTS.find(o => o.id === id);
-    const m = (SCALE_BUILDERS[id] || SCALE_BUILDERS.hamster)();
+    const m = (SCALE_BUILDERS[id] || SCALE_BUILDERS.mouse)();
     const g = new THREE.Group();
     g.add(m);
     m.traverse(o => { o.frustumCulled = false; });
@@ -6213,6 +6483,18 @@ const journey = (() => {
   return { ev: EV, layer, ground, groundMat, skyU, items, earth, earthWrap, earthLabel, atmo, atmoU, sun, sunCore, capW: CAP_W, capP: CAP_P, Qa: new THREE.Quaternion(), ready: false, bake: null,
     web, webLabels, mats, mwPosInWeb: new THREE.Vector3(0, -0.35, -0.7) };
 })();
+async function loadJourneyAssets() {
+  for (const it of journey.items) {
+    if (!SCALE_ASSETS[it.def.id] || it.asset) continue;
+    it.asset = true;
+    const model = await buildScaleAsset(it.def.id, true);
+    if (!model) { it.asset = false; continue; }
+    const old = it.g.children[0];
+    old.removeFromParent();
+    freeGpu(old);
+    it.g.add(model);
+  }
+}
 journey.layer.visible = journey.earthWrap.visible = journey.atmo.visible = journey.sun.visible = journey.sunCore.visible = false;
 // Tokio – największe miasto świata (37 mln ludzi): zabudowa ok. 100 km średnicy położona na gruncie obok człowieka
 // (obrazek rysowany w kodzie: kwartały, główne drogi, parki, Zatoka Tokijska od południa)
@@ -10647,6 +10929,9 @@ function setMode(mode) {
   if (mode === 5) jCosmosReset();                        // w przestrzeni międzygalaktycznej nie ma pobliskich gwiazd
   if (prev && prev !== mode) freeMode(prev, mode);
   if (mode === 0 && state.menuHidden) setMenuHidden(false);   // w menu głównym panel zawsze widoczny
+  if (mode === 3) loadMode3Assets();
+  if (mode === 6) setTimeout(loadScaleAssets, 0);      // po ułożeniu trybu (najpierw obiekty najbliżej środka)
+  if (mode === 10) loadJourneyAssets();
   if (EXT_MODES[mode] && !(ext && ext.mode === mode)) { loadExtMode(mode); return; }
   if (!state.placed[mode]) { layoutMode(mode); state.placed[mode] = true; }
   else if (!renderer.xr.isPresenting) focusOrbitOnMode(mode);

@@ -31,8 +31,10 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   rakiety; po locie wracasz na swoje miejsce), efekt cieplarniany (CO₂ zatrzymuje ciepło).
   Ludziki reagują: patrzą na zdarzenie, chowają się w domach, uciekają pod górę przed tsunami, przychodzą
   popatrzeć na start rakiety i machają.
-  Ludziki idą po rzeźbie terenu (góry, doliny) i omijają morza. Na planecie są 3 wioski z domkami (większość
-  ludzików w nich mieszka i do nich wraca), wulkan z lawą w kraterze i dymem, chmura burzowa z deszczem
+  Ludziki idą po rzeźbie terenu (góry, doliny) i omijają morza. Na planecie są 2 wioski (kościół, domy z dachówką)
+  i miasteczko (biurowce, bloki, domy) – większość ludzików tam mieszka i do nich wraca. Każda ma okrągłą ulicę,
+  po której jeżdżą auta (hamują przed ludzikami, radiowóz miga światłem), a nad planetą latają dwa samoloty.
+  Jest też wulkan z lawą w kraterze i dymem, chmura burzowa z deszczem
   i błyskawicami, a wokół krąży księżyc i sztuczny satelita (na sztywno związane z planetą).
   **Kamera za ludzikiem:** wybierz ludzika, a planeta ustawi się tak, że stoi on przed Tobą (powiększony),
   a świat kręci się pod jego stopami. Słońce i planety na niebie widać także wtedy (i zachodzi Słońce!).
@@ -64,7 +66,7 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   przesuwać, dodawać, usuwać, zmieniać ich siłę i długość oraz zapisać swoje ustawienie. Na środku widoku jest człowiek (aż widać całą Ziemię), potem Ziemia, a od
   Drogi Mlecznej – ona.
 - **Tryb 6 – Skala:** podróż przez 33 rzędy wielkości, od atomu (0,1 nm) przez DNA, wirusa, bakterię, włos,
-  mrówkę, człowieka, autobus, płetwala, wieżę Eiffla, Everest, księżyce, Ziemię, Jowisza, Słońce, Betelgezę,
+  mrówkę, mysz, człowieka, autobus, płetwala, wieżę Eiffla, Everest, księżyce, Ziemię, Jowisza, Słońce, Betelgezę,
   Układ Słoneczny, heliosferę, obłok Oorta, najbliższe gwiazdy, Plejady, Bąbel Lokalny i ramię Oriona po Drogę
   Mleczną i Grupę Lokalną galaktyk (39 obiektów). Kliknij obiekt – gałką obracasz się wokół niego i oglądasz
   inne skale „z jego perspektywy”; zoom działa dalej, ponowne kliknięcie wraca do zwykłego widoku.
@@ -507,7 +509,7 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 | `OBJECTS`, `MODE4_*`, `PULSAR_*`, `BLACK_HOLE_*` | Tryb 4: lista obiektów, rozmiary, animacje |
 | `GALAXY_*`, `WEB_*`, `WEB3D_*`, `MODE5_*` | Tryb 5 (Podróż), etap kosmosu: galaktyki, tło, trójwymiarowy fragment sieci, najmocniejsze oddalenie |
 | `MODE3_BEHAVIOR`, `MODE3_CLOUD_*`, `MODE3_MINI_COSMOS`, `MODE3_YEAR_S` | Tryb 3: czynności ludzików (szanse, czasy), chmurki, Słońce i planetki w tle, długość „roku” |
-| `MODE3_VILLAGES`, `MODE3_HOUSES_PER_VILLAGE`, `MODE3_HOME_SHARE`, `MODE3_VOLCANO`, `MODE3_STORM`, `MODE3_MOON` | Tryb 3: wioski z domkami, wulkan, burza, księżyc i satelita (`false` = wyłącz) |
+| `MODE3_VILLAGES`, `MODE3_VILLAGE_RADIUS_RAD`, `MODE3_ROAD_RAD`, `MODE3_BUILDINGS`, `MODE3_CARS`, `MODE3_CAR_SPEED_MPS`, `MODE3_HOME_SHARE`, `MODE3_VOLCANO`, `MODE3_STORM`, `MODE3_MOON` | Tryb 3: wioski (wielkość, ulica, budynki, auta i ich prędkość), wulkan, burza, księżyc i satelita (`false` = wyłącz) |
 | `MODE3_FOLLOW_SCALE`, `MODE3_FOLLOW_DISTANCE_M`, `MODE3_FOLLOW_DROP_M` | Tryb 3: kamera za ludzikiem (powiększenie, odległość ludzika od Ciebie) |
 | `MODE3_PLANET_DETAIL`, `MODE3_SEA_LEVEL`, `MODE3_MOUNTAIN_HEIGHT`, `MODE3_TREE_COUNT` | Tryb 3: wygląd planety generowanej w kodzie (`MODE3_USE_MODEL_PLANET_FILE = true` – planeta z pliku) |
 | `MW_*` | Tryb 5 (Podróż), etap Galaktyki: liczba gwiazd, pochylenie, prędkość zoomu (`MW_SPEED_MIN/MAX` – zakres suwaka), `MW_STAR_DENSITY` – gęstość gwiazd, `MW_NEAR_REAL_LY` – do jakiej odległości prawdziwa, `MW_NEAR_SLOPE` / `MW_NEAR_RADIUS_LY` – gęsty fragment ramienia (jak szybko rzednie i jak daleko sięga), `MW_NEAR_THIN` – jak szybko gwiazdy rzedną przy oddalaniu, `MW_NEAR_FADE_FROM/TO` – kiedy fragment znika, `MW_NEAR_GAIN` – jak ciemnieje, `MW_SKY_M` – sfera nieba, `MW_ECLIPTIC_TILT_DEG` – nachylenie orbit do dysku Galaktyki |
@@ -737,6 +739,9 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   w JS. Takich trybów można dodawać dowolnie wiele bez spowalniania aplikacji. Tryb dostaje od `main.js` kilka
   narzędzi (rysowanie menu, położenie oczu itd.) i oddaje obiekt z funkcjami `update`, `layout`, `dispose`,
   listą swoich przycisków i obsługą kontrolerów.
+- Modele z teksturą z `models/assets/` (budynki, auta, samoloty, wieża Eiffla, Everest, wirus itd.) wczytuje
+  `loadAsset()` dopiero po wejściu w tryb, który ich używa (Tryby 3, 5 i 6) – start strony się nie wydłuża.
+  Zanim się wczytają (albo gdy pliku brakuje), widać prostsze kształty z kodu.
 
 ## Struktura plików
 
@@ -748,14 +753,15 @@ modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-fli
                       wspólna dla Trybów 13–15), pad-ground.js (teren wokół wyrzutni, Tryby 13 i 15),
                       quantum.js (Tryb 16), quantum-wave.js (równanie Schrödingera na karcie graficznej),
                       moonland.js (Tryb 17), moon-flight.js (tor lądowania), moon-shaders.js (Księżyc, niebo, grunt)
-lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils), licencja MIT
-models/             – modele 3D .glb (patrz models/README.md)
+lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils, dekoder meshoptimizer), licencja MIT
+models/             – modele 3D .glb (patrz models/README.md); models/assets/ – lekkie modele do Trybów 3, 5 i 6
 textures/           – tekstury planet (patrz textures/README.md); textures/earth/ – Ziemia z bliska (Tryby 13–15)
 ```
 
 ## Źródła i licencje
 
 - **three.js** r170, licencja MIT (`lib/LICENSE-three.txt`).
+- **meshoptimizer** (dekoder skompresowanych modeli), licencja MIT, Arseny Kapoulkine.
 - **Tekstury:** Solar System Scope (<https://www.solarsystemscope.com/textures/>), licencja **CC BY 4.0**.
   Księżyc, Wenus, Mars, Jowisz i Neptun – tekstury przeliczone z modeli 3D dostarczonych przez autora projektu (pliki w `textures/`).
   Pluton: NASA/JHUAPL/SwRI (New Horizons), domena publiczna.
@@ -764,6 +770,6 @@ textures/           – tekstury planet (patrz textures/README.md); textures/ear
   na podstawie danych NASA); maska wody – z przykładów three.js (MIT).
   Plików tekstur nie ma w repozytorium. Jak je pobrać i nazwać, opisuje [`textures/README.md`](textures/README.md).
   Bez nich aplikacja działa na kolorowych teksturach zastępczych.
-- **Modele 3D:** Ziemia, mała planeta i ludzik (animacje Mixamo) wygenerowane w Meshy AI (pliki od autora projektu), uproszczone
+- **Modele 3D:** Ziemia, mała planeta, ludzik (animacje Mixamo) i modele w `models/assets/` wygenerowane w Meshy AI (pliki od autora projektu), uproszczone
   narzędziem gltf-transform.
 - **Dane planet:** NASA Planetary Fact Sheet (<https://nssdc.gsfc.nasa.gov/planetary/factsheet/>).
