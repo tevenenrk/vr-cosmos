@@ -13,6 +13,7 @@
 //  • użytkownik – grupa `anchor` w miejscu oczu; świat przesuwamy tak, żeby wybrany punkt widzenia wypadał w oczach.
 import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
+import { createVolClouds } from './volcloud.js';
 import { createEarth, REGIONS, FILM, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
 
 const DEG = Math.PI / 180;
@@ -121,7 +122,7 @@ const impact = {
     return t <= 0 ? 0 : t < t1 ? A * Math.pow(t, 0.4) : A * Math.pow(t1, 0.4) + 345 * (t - t1);
   },
   power: t => t <= 0 ? 0 : 5.4e20 * pulse(t / 3) + 2e19 * Math.exp(-t / 60) + 1e18 * Math.exp(-t / 600),
-  temp: t => 1300 + 8700 * Math.exp(-Math.max(0, t) / 25) + 600 * Math.exp(-Math.max(0, t) / 400),
+  temp: t => 900 + 8300 * Math.exp(-Math.max(0, t) / 11) + 900 * Math.exp(-Math.max(0, t) / 80),   // rozprężając się, para skalna szybko stygnie
   front: t => t < 300 ? 0 : Math.min(Math.PI, (1000e3 + 5000 * (t - 300)) / R_EARTH),   // czoło spadających sferul
 };
 
@@ -179,7 +180,7 @@ const SCEN = [
     region: REGIONS.tonga, fine: REGIONS.tongaisl,
     t0: -30, t1: 5400, tau: 600, speed: 30, night: false, clear: 60e3, sun: { day: [22, 248], night: [-35, 260] },
     expo: { day: 0.34, night: 3.4 }, look: 25e3,
-    views: { over: { d: 420e3, az: 300, h: H_ISS }, side: { d: 1500e3, az: 330, h: H_ISS }, low: { d: 260e3, az: 290, h: 11000, sub: $t('z samolotu') }, sat: { d: 900e3, az: 320, h: 4000e3 } },
+    views: { over: { d: 420e3, az: 300, h: H_ISS }, side: { d: 400e3, az: 330, h: 130e3 }, low: { d: 260e3, az: 290, h: 11000, sub: $t('z samolotu') }, sat: { d: 900e3, az: 320, h: 4000e3 } },
     events: [
       { t: -30, title: $t('Wulkan pod wodą'), text: $t('Hunga Tonga–Hunga Haʻapai to wulkan prawie całkiem pod wodą, ok. 65 km od stolicy Tonga. 15 stycznia 2022 o 17:14 czasu miejscowego nastąpił najsilniejszy wybuch od ponad stu lat.') },
       { t: 0, bar: $t('Wybuch'), title: $t('Wybuch'), text: $t('Magma zetknęła się z wodą morską. Woda zamienia się w parę w ułamku sekundy i rozrywa magmę na drobny popiół – energia wybuchu to kilkadziesiąt megaton.') },
@@ -195,9 +196,9 @@ const SCEN = [
     id: 'nuke1', name: $t('Wybuch 1 Mt'), short: $t('Bomba 1 Mt'), place: $t('nad zaśnieżoną, bezludną tajgą'), W: 1000,
     site: { lat: 58.5, lon: 98 }, pass: { lat: 51.5, lon: 94.5, asc: true }, tPass: 150,
     region: REGIONS.siberia,
-    t0: -20, t1: 1500, tau: 40, speed: 1, night: false, clear: 110e3, sun: { day: [34, 165], night: [-30, 340] },
+    t0: -20, t1: 1500, tau: 40, speed: 1, night: false, clear: 110e3, sun: { day: [27, 165], night: [-30, 340] },
     expo: { day: 0.34, night: 3.4 }, look: 10e3,
-    views: { over: { d: 200e3, az: 245, h: H_ISS }, side: { d: 900e3, az: 225, h: H_ISS }, low: { d: 110e3, az: 250, h: 10000, sub: $t('z samolotu') }, sat: { d: 400e3, az: 220, h: 2000e3 } },
+    views: { over: { d: 200e3, az: 245, h: H_ISS }, side: { d: 52e3, az: 215, h: 20e3 }, low: { d: 110e3, az: 250, h: 10000, sub: $t('z samolotu') }, sat: { d: 400e3, az: 220, h: 2000e3 } },
     events: [
       { t: -20, title: $t('Przed wybuchem'), text: $t('Próbny wybuch bomby o mocy 1 megatony (ok. 70 razy silniejszej niż w Hiroszimie) – w powietrzu, 2,4 km nad bezludną tajgą. Takiej mocy było wiele głowic z czasów zimnej wojny.') },
       { t: 0, bar: $t('Błysk'), title: $t('Błysk'), text: $t('W ułamku sekundy powstaje kula ognista gorętsza niż powierzchnia Słońca. Z orbity to oślepiający punkt; na chwilę rozjaśnia chmury i ziemię na setki kilometrów.') },
@@ -213,9 +214,9 @@ const SCEN = [
     id: 'nuke50', name: $t('Car-bomba 50 Mt'), short: $t('Car-bomba'), place: $t('nad zaśnieżoną, bezludną tajgą'), W: 50000,
     site: { lat: 58.5, lon: 98 }, pass: { lat: 51.5, lon: 94.5, asc: true }, tPass: 240,
     region: REGIONS.siberia,
-    t0: -20, t1: 1500, tau: 60, speed: 1, night: false, clear: 160e3, sun: { day: [34, 165], night: [-30, 340] },
+    t0: -20, t1: 1500, tau: 60, speed: 1, night: false, clear: 160e3, sun: { day: [27, 165], night: [-30, 340] },
     expo: { day: 0.34, night: 3.4 }, look: 30e3,
-    views: { over: { d: 350e3, az: 245, h: H_ISS }, side: { d: 1300e3, az: 225, h: H_ISS }, low: { d: 330e3, az: 250, h: 12000, sub: $t('z samolotu') }, sat: { d: 600e3, az: 220, h: 2500e3 } },
+    views: { over: { d: 350e3, az: 245, h: H_ISS }, side: { d: 170e3, az: 215, h: 70e3 }, low: { d: 330e3, az: 250, h: 12000, sub: $t('z samolotu') }, sat: { d: 600e3, az: 220, h: 2500e3 } },
     events: [
       { t: -20, title: $t('Przed wybuchem'), text: $t('Car-bomba (30 X 1961, Nowa Ziemia) – największy wybuch w historii: ok. 50 Mt, ok. 3300 razy więcej niż w Hiroszimie. Tu dla porównania – nad tą samą tajgą, na wysokości 4 km.') },
       { t: 0, bar: $t('Błysk'), title: $t('Błysk'), text: $t('Błysk był widoczny z odległości 1000 km. Z orbity przez kilka sekund jest jaśniejszy od Słońca.') },
@@ -230,9 +231,9 @@ const SCEN = [
     id: 'impact', name: $t('Planetoida Chicxulub'), short: $t('Planetoida'), place: $t('Jukatan, 66 mln lat temu'),
     site: { lat: 21.4, lon: -89.5 }, pass: { lat: 24.5, lon: -78.5, asc: false }, tPass: 50,
     region: REGIONS.atlantic, fine: REGIONS.yucatan,
-    t0: -45, t1: 7200, tau: 40, speed: 1, night: false, clear: 150e3, sun: { day: [48, 140], night: [-40, 300] },
+    t0: -45, t1: 7200, tau: 40, speed: 1, night: false, clear: 150e3, sun: { day: [32, 140], night: [-40, 300] },
     expo: { day: 0.34, night: 3.4 }, look: 60e3,
-    views: { over: { d: 1200e3, az: 120, h: H_ISS }, side: { d: 2600e3, az: 110, h: H_ISS }, low: { d: 800e3, az: 120, h: 11000, sub: $t('z samolotu') }, sat: { d: 2500e3, az: 120, h: 9000e3 } },
+    views: { over: { d: 1200e3, az: 120, h: H_ISS }, side: { d: 1300e3, az: 110, h: H_ISS }, low: { d: 800e3, az: 120, h: 11000, sub: $t('z samolotu') }, sat: { d: 2500e3, az: 120, h: 9000e3 } },
     events: [
       { t: -45, bar: $t('Nadlot'), title: $t('Nadlatuje'), text: $t('Ok. 66 mln lat temu. Kamień o średnicy ok. 10 km (wyższy niż Mount Everest) leci z prędkością ok. 20 km/s – z orbity widać go na tle Ziemi. Nadlatuje od północnego wschodu pod kątem ok. 60°.') },
       { t: -8, title: $t('Wejście w atmosferę'), text: $t('Przez całą atmosferę przechodzi w ok. 6 s. Sprężone i rozgrzane przed nim powietrze świeci jaśniej niż Słońce; za nim zostaje kanał rozrzedzonego, rozżarzonego powietrza.') },
@@ -457,42 +458,13 @@ export function create(ctx) {
     m.matrixWorldNeedsUpdate = true;
   }
 
-  const NP = 40;
-  // kula ognista -> kapelusz grzyba (profil od spodu do szczytu, jednostki: promień kapelusza / połowa wysokości)
-  const sphereProf = Array.from({ length: NP }, (_, i) => { const a = Math.PI * (1 - i / (NP - 1)); return [Math.sin(a), Math.cos(a)]; });
-  const capProf = resample([[0, -0.55], [0.2, -0.75], [0.33, -0.98], [0.55, -0.9], [0.78, -0.72], [0.95, -0.35], [1.0, 0.05], [0.92, 0.45], [0.72, 0.78], [0.4, 0.95], [0, 1.0]], NP);
-  const stemProf = Array.from({ length: 40 }, (_, i) => { const y = i / 39; return [0.8 + 0.35 * (1 - y) + 1.4 * Math.exp(-y / 0.04) + 1.1 * smooth(0.8, 1, y) * smooth(0.8, 1, y), y]; });
-  const columnProf = resample([[0.22, 0], [0.3, 0.1], [0.45, 0.35], [0.65, 0.62], [0.86, 0.84], [1.0, 0.93], [0.88, 0.99], [0.5, 1.03], [0, 1.045]], 36);
-  const lensProf = resample([[0, -1], [0.55, -0.92], [0.85, -0.65], [1.0, 0], [0.88, 0.55], [0.6, 0.85], [0.25, 0.98], [0, 1]], 30);
   const domeProf = Array.from({ length: 24 }, (_, i) => { const a = Math.PI / 2 * (1 - i / 23); return [Math.sin(a), Math.cos(a)]; });
 
-  // --- wybuch jądrowy
-  const nk = {
-    cap: addCloud(lathe(sphereProf, capProf, 96), cloudMat({ disp: 0.18, nf: 3.4, glowFres: 0.4, under: 0.4 }), 12),
-    stem: addCloud(lathe(stemProf, null, 48), cloudMat({ disp: 0.5, nf: 2.2, soft: 1, under: 0.6 }), 11),
-    collar: addCloud(lathe(lensProf, null, 64), cloudMat({ disp: 0.25, nf: 2.2, soft: 1 }), 11),
-  };
-  // --- wulkan
-  const vo = {
-    column: addCloud(lathe(columnProf, null, 72), cloudMat({ disp: 0.16, nf: 3.2, under: 0.5 }), 11),
-    umb: addCloud(lathe(lensProf, null, 128), cloudMat({ disp: 0.05, nf: 8, bend: 1, under: 0.5, waves: 0.12, soft: 0.6 }), 12),
-  };
+  // --- grzyb, erupcja, pióropusz i kurtyna wyrzutu: chmury objętościowe
+  const vol = createVolClouds(world);
   // --- planetoida
   const im = {
     rock: addCloud(new THREE.IcosahedronGeometry(1, 5), cloudMat({ disp: 0.22, nf: 1.4, soft: 0, under: 1 }), 13),
-    plume: addCloud(lathe(domeProf, null, 96), cloudMat({ disp: 0.2, nf: 4.2, bend: 1, side: THREE.DoubleSide, glowFres: 0.8, depthWrite: false, soft: 1 }), 14),
-    curtain: (() => {
-      // stożek ścięty: dolna krawędź na ziemi (r = 1), góra – uMorph steruje rozwarciem (patrz wyżej: r = 1 + v·m)
-      const g = new THREE.CylinderGeometry(1, 1, 1, 128, 10, true).translate(0, 0.5, 0);
-      const pos = g.attributes.position, p2 = pos.clone(), n2 = g.attributes.normal.clone();
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-        p2.setXYZ(i, x * (1 + y), y, z * (1 + y));
-        n2.setXYZ(i, x, -1, z);
-      }
-      g.setAttribute('aP2', p2); g.setAttribute('aN2', n2);
-      return addCloud(g, cloudMat({ disp: 0.05, nf: 6, bend: 1, side: THREE.DoubleSide, fadeTop: 0.85, depthWrite: false, under: 0.7 }), 13);
-    })(),
   };
   // the asteroid also needs a slightly irregular normal: the icosahedron has proper normals already
   im.rock.geometry.setAttribute('aP2', im.rock.geometry.attributes.position.clone());
@@ -954,7 +926,7 @@ void main() {
     U.uCut.value = o.cut ?? 2;
     if (o.flow) U.uFlow.value.set(...o.flow);
   }
-  function hideClouds() { for (const m of cloudParts) m.visible = false; flashGlow.visible = boltGlow.visible = rockGlow.visible = false; trail.m.visible = false; aurora.m.visible = false; mo.moon.visible = mo.sheet.visible = mo.pts.visible = false; }
+  function hideClouds() { for (const m of cloudParts) m.visible = false; for (const v of vol.list) v.m.visible = false; flashGlow.visible = boltGlow.visible = rockGlow.visible = false; trail.m.visible = false; aurora.m.visible = false; mo.moon.visible = mo.sheet.visible = mo.pts.visible = false; }
   function resetFx() {
     EU.uLI.value.set(0, 0, 0); EU.uScar.value.set(0, 0, 0, 0); EU.uRing.value.set(0, 1, 0, 0); EU.uWave.value.set(0, 1, 0, 0);
     EU.uOcc.value.set(0, 0, 0, 0); EU.uSkyFx.value.set(0, 0, 1, 0); EU.uCrater.value.set(0, 0, 0, 0);
@@ -968,31 +940,19 @@ void main() {
     const z = M.zc(t), rc = M.rc(t), hc = M.hc(t);
     const u = smooth(2 * M.tm, M.W > 5000 ? 160 : 100, t);
     const vis = t >= 0;
-    nk.cap.visible = vis;
     if (vis) {
       const r = Math.max(M.fb(t), 1), sx = r + (rc - r) * smooth(M.tm, 200, t), sy = t < 2 * M.tm ? r : r + (hc - r) * smooth(2 * M.tm, 240, t);
-      place(nk.cap, [0, z, 0], sx, sy);
-      const T = M.temp(t), col = kelvinRGB(T);
-      const glowK = glowL(T);
-      // kolor: rdzawy (NO₂) -> biały (skroplona para) w ciągu pierwszych minut; pod koniec szarawy od pyłu
-      const k = smooth(20, M.W > 5000 ? 260 : 180, t);
-      const alb = [0.5 + 0.38 * k, 0.32 + 0.52 * k, 0.22 + 0.58 * k];
-      setCloudLook(nk.cap, { alb, glow: col.map(c => c * glowK), morph: u, op: 1, flow: [0, -t * 0.0016, t * 0.0007] });
-      nk.cap.material.uniforms.uGlowFres.value = t < 3 * M.tm ? 0.1 : 0.6;
-      // trzon: pył zasysany z ziemi, rośnie od dołu
-      const capBot = z - sy * 0.75, stemTop = Math.max(0, Math.min(capBot, 130 * (t - 6 * Math.cbrt(M.W / 1000))));
-      nk.stem.visible = stemTop > 300;
-      if (nk.stem.visible) {
-        const sr = Math.max(rc * 0.11, 400);
-        place(nk.stem, [0, 0, 0], sr, capBot);
-        setCloudLook(nk.stem, { alb: [0.55, 0.49, 0.43], op: 0.92 * smooth(0, 2000, stemTop), cut: stemTop / capBot, flow: [0, -t * 0.004, 0] });
-      }
-      // kołnierz na tropopauzie (wielkie wybuchy): pierścień skroplonej pary wokół trzonu
-      nk.collar.visible = M.W > 5000 && t > 60;
-      if (nk.collar.visible) {
-        place(nk.collar, [0, 12000, 0], rc * 0.38 * smooth(60, 400, t) + 1000, 1500);
-        setCloudLook(nk.collar, { alb: [0.85, 0.85, 0.86], op: smooth(60, 160, t) });
-      }
+      const T = M.temp(t), col = kelvinRGB(T), gl = glowL(T);
+      // kolor: rdzawy (NO₂) -> biały (skroplona para) w ciągu pierwszych minut; trzon: pył zasysany z ziemi, rośnie od dołu
+      const k = smooth(20, M.W > 5000 ? 260 : 180, t), big = M.W > 5000;
+      const stemTop = Math.max(0, Math.min(z - sy * 0.3, 130 * (t - 6 * Math.cbrt(M.W / 1000)))), sr = Math.max(rc * 0.13, 400);
+      const coll = big ? smooth(60, 160, t) : 0;
+      vol.nuke.show({
+        r: Math.max(sx * 1.25, sr * 6), h: z + sy * 1.35, t, step: Math.max(sx * 0.045, 40), deep: smooth(2 * M.tm, 8 * M.tm, t),
+        A: [z, sx, sy, u], B: [stemTop, sr, Math.max(400, sr * 3.2 * smooth(5, 120, t)), 1.5 * (1 - Math.exp(-t / 150))],
+        C: [rc * 0.36 * smooth(60, 400, t) + 1000, 12000, 1700, coll],
+        alb: [0.5 + 0.4 * k, 0.32 + 0.55 * k, 0.22 + 0.64 * k], alb2: [0.55, 0.48, 0.41], glow: col.map(c => c * gl),
+      });
       // błysk widoczny z daleka (oko widzi jasny punkt nawet gdy kula ma ułamek piksela)
       flashGlow.visible = t < 40 * M.tm;
       flashGlow.position.set(0, z, 0);
@@ -1018,17 +978,11 @@ void main() {
   function fxVolcano(t) {
     const pr = S.press ? 0.5 : 0;
     const H = volcano.H(t), Ru = volcano.Ru(t);
-    vo.column.visible = H > 200;
-    if (vo.column.visible) {
-      const rt = Math.max(2500, 0.38 * H);
-      place(vo.column, [0, 0, 0], rt, H);
-      setCloudLook(vo.column, { alb: [0.48, 0.45, 0.42], op: 1, flow: [0, -t * 0.0025, 0] });
-    }
-    vo.umb.visible = Ru > 3000;
-    if (vo.umb.visible) {
-      place(vo.umb, [0, 31000, 0], Ru, 5000 + 2500 * smooth(0, 200e3, Ru));
-      setCloudLook(vo.umb, { alb: [0.74, 0.72, 0.7], op: smooth(3000, 15000, Ru), flow: [t * 0.00012, 0, -t * 0.0001] });
-    }
+    if (H > 200) vol.volcano.show({
+      r: Math.max(30e3, 0.4 * H * 1.4, Ru * 1.15), h: Math.max(H, 38e3) * 1.08, t, step: 900,
+      A: [H, Math.max(2500, 0.36 * Math.min(H, 48e3)), Ru, 31000], B: [2600 + 1700 * smooth(0, 200e3, Ru), 1500 * smooth(300, 1200, t) * (1 - 0.6 * smooth(3000, 5400, t)), 4000 + 14000 * smooth(20, 700, t), 1],
+      alb: [0.42, 0.38, 0.35], alb2: [0.76, 0.74, 0.72],
+    });
     const R = volcano.lamb(t);
     EU.uRing.value.set(ang(R), ang(9000 + 0.01 * R), 0.16 * Math.exp(-t / 1500) * smooth(0, 60, t), pr);
     EU.uWave.value.set(ang(volcano.tsunami(t)), ang(14000), S.press ? 0.4 : 0, 0);
@@ -1072,34 +1026,33 @@ void main() {
     } else rockGlow.visible = false;
     // kanał rozgrzanego powietrza: od 150 km nad ziemią do kamienia
     const tEnter = -150e3 / (impact.v * Math.sin(impact.elev * DEG));
-    trail.m.visible = t > tEnter && t < 240;
+    trail.m.visible = t > tEnter && t < 25;
     if (trail.m.visible) {
       const L = 150e3 / Math.sin(impact.elev * DEG);
-      const r = 2500 + 900 * Math.max(0, t);
+      const r = 2500 + 500 * Math.max(0, t);
       trail.m.position.set(...vmul(from, L / 2));
       trail.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...from));
       trail.m.scale.set(r, L, r);
       trail.U.uHead.value = t < 0 ? clamp(-t * impact.v / L, 0, 1) : 0;
-      trail.U.uI.value = 25 * Math.exp(-Math.max(0, t) / 8) + 2 * Math.exp(-Math.max(0, t) / 60);
+      trail.U.uI.value = 25 * Math.exp(-Math.max(0, t) / 4);
     }
     if (t >= 0) {
       // pióropusz
       const Rp = impact.plume(t);
-      im.plume.visible = Rp > 500 && t < 1000;
-      if (im.plume.visible) {
-        place(im.plume, [0, -2000, 0], Rp, Rp * 1.15);
-        const T = impact.temp(t), c = kelvinRGB(T), L = glowL(T);
-        // gęsty tylko na początku – rozszerzając się do tysięcy km staje się cienką, półprzezroczystą mgiełką
-        const op = 0.97 * Math.min(1, Math.pow(250e3 / Rp, 0.7)) * (1 - smooth(300, 1000, t));
-        setCloudLook(im.plume, { alb: [0.42, 0.35, 0.29], glow: c.map(x => x * L), op, flow: [0, -t * 0.0008, 0] });
-      }
-      // kurtyna wyrzutu: stożek pod 45° od miejsca, gdzie właśnie spada skała, do najszybszych okruchów
-      const rb = impact.base(t), rt = Math.max(rb, impact.vmax * t / Math.SQRT2), yt = rt - rb;
-      im.curtain.visible = yt > 3000 && t < 360;
-      if (im.curtain.visible) {
-        place(im.curtain, [0, 0, 0], rb, yt);
-        setCloudLook(im.curtain, { alb: [0.36, 0.3, 0.25], glow: [4 * Math.exp(-t / 60), 1.4 * Math.exp(-t / 60), 0.4 * Math.exp(-t / 60)], morph: (rt - rb) / rb, op: 0.9 * (1 - smooth(260, 360, t)) });
-      }
+      const T = impact.temp(t), c0 = kelvinRGB(T).map(x => x * x), lim = (2.2 + 40 * Math.exp(-t / 4)) / S.expo, gl = 1 / (1 / glowL(T) + 1 / lim);   // oko mruży się – widać fakturę żaru
+      // gęsty tylko na początku – rozszerzając się, szybko rzednie (ta sama ilość pary na coraz większej powierzchni)
+      const tauP = 14 * Math.min(1, Math.pow(260e3 / Math.max(Rp, 1), 1.5)) * (1 - smooth(120, 420, t));
+      const rb = impact.base(t), rt = Math.max(rb * 1.02 + 4000, impact.vmax * 1.25 * t / Math.SQRT2);
+      const curt = smooth(1, 6, t) * (1 - smooth(260, 420, t)), Rd = t > 40 ? Math.min(900e3, 40e3 + 1000 * (t - 40) / (1 + t / 1500)) : 0;
+      const plumeOn = tauP > 0.03, hot = 5 * Math.exp(-t / 90) + 0.5 * Math.exp(-t / 1500);
+      const rad = Math.max(plumeOn ? Rp * 1.2 : 0, curt > 0 ? Math.min(rt, 1.3e6) * 1.1 : 0, Rd * 1.3);
+      const Hd = Rd ? 12e3 + 58e3 * smooth(40, 500, t) * (1 - 0.35 * smooth(2000, 7200, t)) : 0;
+      if (rad > 500) vol.impact.show({
+        r: Math.min(rad, 5.5e6), h: Math.max(plumeOn ? Rp * 1.15 : 0, curt > 0 ? rt - rb : 0, Hd * 1.4, 2000), t,
+        step: Math.min(3000, Math.max(300, Rp * 0.03)),
+        A: [Rp, plumeOn ? tauP : 0, rb, rt], B: [t, Rd, Math.max(Hd, 1), curt],
+        alb: [0.42, 0.35, 0.29], alb2: [0.34, 0.28, 0.235], glow: c0.map(x => x * gl), glow2: [hot, hot * 0.34, hot * 0.08],
+      });
       const P = impact.power(t), irr = P / (4 * Math.PI * 1e10) * SUN_I / 1361 * visFrac(impact.temp(t)), c = kelvinRGB(impact.temp(t));
       FX.light = [0, Math.min(Rp * 0.4, 200e3), 0]; FX.lightI = c.map(x => x * irr);
       flashGlow.visible = t < 120;
@@ -1107,13 +1060,13 @@ void main() {
       flashGlow.material.color.setRGB(...c);
       flashGlow.material.opacity = Math.min(1, P / 5.4e20 * 3 + 0.2);
       FX.glowSize = Math.max(60e3, Rp * 2);
-    } else { im.plume.visible = im.curtain.visible = false; flashGlow.visible = false; }
+    } else flashGlow.visible = false;
     const rc = impact.crater(t), rb = impact.base(t), Rs = impact.shock(t);
     EU.uCrater.value.set(ang(rc), 3 * Math.exp(-Math.max(0, t) / 2500) + 0.4, 0, 0);
     EU.uScar.value.set(ang(Math.min(rb, 1.6e6)), 0.8 * smooth(5, 200, t), ang(Math.min(rb, 1.6e6) * 0.8), 2.2 * Math.exp(-Math.max(0, t) / 1500));
     EU.uScarCol.value.set(0.42, 0.33, 0.26);
-    EU.uRing.value.set(ang(Rs), ang(15000 + 0.03 * Rs), 0.9 * Math.exp(-t / 2400) * smooth(0, 5, t), pr);
-    EU.uClear.value.w = ang(Math.max(SCEN[S.sc].clear, rb, Rs * 0.7));
+    EU.uRing.value.set(ang(Rs), ang(15000 + 0.03 * Rs), 0.6 * Math.exp(-t / 700) * smooth(0, 5, t), pr);
+    EU.uClear.value.w = ang(Math.min(1.8e6, Math.max(SCEN[S.sc].clear, rb, Rs * 0.7)));
     EU.uWave.value.set(ang(60e3 + 150 * Math.max(0, t)), ang(12e3), 0.3 * smooth(30, 200, t) * Math.exp(-t / 5000), 0);
     const fr = impact.front(t);
     EU.uSkyFx.value.set(fr, 0.55 * smooth(300, 900, t) * (1 - 0.6 * smooth(4000, 7200, t)), 1.0, 0);
@@ -1254,6 +1207,14 @@ void main() {
       U.uAmb.value.set(SUN_I * 0.05 * day + 0.004, SUN_I * 0.07 * day + 0.005, SUN_I * 0.1 * day + 0.008);
       U.uCam.value.set(...camS); U.uExposure.value = expo; U.uTime.value = t;
       if (FX.light) { U.uLP.value.set(...FX.light); U.uLI.value.set(...FX.lightI); } else U.uLI.value.set(0, 0, 0);
+    }
+    for (const { m, U } of vol.list) {
+      if (!m.visible) continue;
+      const hC = U.uBox.value.z * 0.6, sC = sunC(hC, sunS), day = smooth(-0.1, 0.35, sunS[1]);
+      U.uSun.value.set(...sunS); U.uSunC.value.set(...sC); U.uCam.value.set(...camS); U.uCamH.value = eyeH; U.uExposure.value = expo;
+      U.uAmb.value.set(SUN_I * 0.05 * day + 0.004, SUN_I * 0.07 * day + 0.005, SUN_I * 0.1 * day + 0.008);
+      if (FX.light) { U.uLP.value.set(...FX.light); U.uLI.value.set(...FX.lightI); } else U.uLI.value.set(0, 0, 0);
+      U.uSteps.value = earth.level > 7 ? 56 : earth.level > 6 ? 42 : earth.level > 5 ? 34 : 26;
     }
     trail.U.uExposure.value = expo; mo.mU.uExposure.value = expo; mo.sU.uExposure.value = expo;
     if (aurora.m.visible) { aurora.U.uExposure.value = expo; aurora.U.uCam.value.set(...camS); aurora.U.uSunE.value.set(...sunE); }
@@ -1445,9 +1406,9 @@ void main() {
       void sc;
       drawMenu();
     },
-    debug: { S, SCEN, setScenario, seek, earth, world, anchor, nk, vo, im, mo, moonFall, aurora, cupola, setPass, get orbit() { return orbit; }, nukeModel, volcano, impact },
+    debug: { S, SCEN, setScenario, seek, earth, world, anchor, vol, im, mo, moonFall, aurora, cupola, setPass, get orbit() { return orbit; }, nukeModel, volcano, impact },
     dispose() {
-      earth.dispose();
+      earth.dispose(); vol.dispose();
       for (const d of disposables) d.dispose && d.dispose();
       group.traverse(o => {
         if (o.geometry) o.geometry.dispose();

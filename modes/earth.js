@@ -163,6 +163,37 @@ vec4 detail(vec3 P, vec3 n, float size, float px) {
   if (w.z > 0.02) c += w.z * textureLod(uDet, P.xy / size + 0.71, lod);
   return c;
 }
+// to samo szybciej (bez filtrowania kierunkowego) – do wielu próbek przy liczeniu wysokości i cieni; m = wielkość próbki na ziemi [m]
+float cloudFast(vec2 ll, float m) {
+  vec2 uv; float a = 0.0, left = 1.0, w = 0.0;
+  if (uHas.w > 0.0) {
+    w = rectW(uFineRect, ll, uHas.w, uv);
+    if (w > 0.0) { a = textureLod(uFine, uv, log2(m * 4096.0 / ((uFineRect.z - uFineRect.x) * RE))).a * w; left = 1.0 - w; }
+  }
+  if (left > 0.0 && uHas.z > 0.0) {
+    w = rectW(uRegRect, ll, uHas.z, uv);
+    if (w > 0.0) { a += textureLod(uReg, uv, log2(m * 4096.0 / ((uRegRect.z - uRegRect.x) * RE))).a * w * left; left *= 1.0 - w; }
+  }
+  if (left > 0.0) {
+    uv = ll * LL2UV + 0.5;
+    a += left * (uHas.y > 0.0 ? textureLod(uCloud, uv, log2(m / 4887.0)).r : textureLod(uAux, uv, log2(m / 9774.0)).g);
+  }
+  return a;
+}
+// wysokość wierzchołka chmury [m]: cienkie obłoki nisko, grube chmury burzowe do ok. 13 km
+float cloudTop(float a) { return 1300.0 + 11500.0 * a; }
+// ile Słońca zasłaniają chmury po drodze: start na wysokości h0, kilka próbek w stronę Słońca (s0 – przesunięcie na mapie na 1 m)
+float cloudShade(Spot s, vec2 s0, float h0, float tn, float ck) {
+  float sh = 0.0, m = max(gTexel * 0.6, s.px);
+  for (int i = 0; i < (EARTH_N > 7 ? 3 : EARTH_N > 6 ? 2 : 1); i++) {
+    float x = max((i == 0 ? (EARTH_N > 6 ? 0.13 : 0.3) : i == 1 ? 0.38 : 0.8) * (12500.0 - h0) / tn, m * float(i + 1));
+    float a = cloudFast(s.ll + s0 * x, m) * ck;
+    sh = max(sh, smoothstep(-300.0, 2200.0, cloudTop(a) - h0 - x * tn) * smoothstep(0.05, 0.4, a));
+  }
+  return sh;
+}
+// średnie zachmurzenie okolicy (ok. 25 km): zero = można pominąć całe liczenie chmur
+float cloudNear(vec3 n) { return cloudFast(vec2(atan(n.y, n.x), asin(clamp(n.z, -1.0, 1.0))), 25e3); }
 float clearSky(vec3 n) { return smoothstep(uClear.w, uClear.w * 2.5, acos(clamp(dot(n, uClear.xyz), -1.0, 1.0))); }
 // długość drogi promienia w cienkiej warstwie
 vec2 sphSeg(float r, float b, float hq, float tEnd) {
@@ -265,32 +296,60 @@ void main() {
   float depthT = -1.0, cloudA = 0.0;
   vec3 cloudL = vec3(0.0);
   // warstwa chmur (trafiona przed ziemią albo w górę z dołu); liczona pierwsza – pod grubą chmurą ziemi nie trzeba rysować
-  if (tC > 0.0) {
+  float near = 1.0;
+  if (tC > 0.0 && uH > 3e4) near = cloudNear(normalize(o + d * tC));
+  #ifdef EARTH_FX
+  if (uRing.z > 0.0) near = 1.0;
+  #endif
+  if (tC > 0.0 && near > 0.006) {
     vec3 P = o + d * tC;
     vec3 n = normalize(P);
     Spot sp = spotAt(n, d, tC, pa);
     float ct = max(abs(dot(d, n)), 0.05), cw = max(sqrt(n.x * n.x + n.y * n.y), 1e-3), ns = dot(n, uSun);
     vec3 E1 = vec3(-n.y, n.x, 0.0) / cw, N1 = cross(n, E1);
-    float a0 = cloudMap(sp);
-    // grubość chmur: grubsza chmura jest wyższa, więc przy patrzeniu z ukosa zasłania to, co za nią
-    if (EARTH_N > 7 && cC > 0.0 && ct < 0.8 && sp.px < 6e3) {
-      vec2 sh = vec2(dot(d, E1) / cw, dot(d, N1)) * (-(1600.0 + 0.6 * gTexel) * (a0 - 0.35) / ct / RE);
-      sp.ll += sh; a0 = mix(a0, cloudMap(sp), 0.75);
+    float a0 = cloudMap(sp), hc = HC, av = a0;
+    float relief = cC > 0.0 ? smoothstep(14e3, 30e3, uH) * smoothstep(9e3, 4e3, sp.px) : 0.0;
+    // chmury mają prawdziwą wysokość: promień schodzi od 12,8 km w dół, aż trafi w wierzchołek albo w bok chmury
+    if (EARTH_N > 5 && relief > 0.0 && ct < 0.985) {
+      vec2 dl = vec2(dot(d, E1) / cw, dot(d, N1)) / max(ct, 0.14) / RE * relief;
+      float sl = sqrt(1.0 - ct * ct) / max(ct, 0.14);
+      int N = int(clamp(11500.0 * sl / max(sp.px * 2.0, gTexel * 0.55) + 1.0, 2.0, EARTH_N > 7 ? 7.0 : EARTH_N > 6 ? 4.0 : 3.0));
+      float hm = max(sp.px, gTexel * 1.8);                                 // wysokość z wygładzonej mapy: kopuły zamiast szpiców
+      vec2 l0 = sp.ll; float hp = 12800.0, dp = -1e4, st = 11500.0 / float(N);
+      for (int i = 0; i <= N; i++) {
+        float hk = 12800.0 - st * float(i);
+        sp.ll = l0 + dl * (HC - hk);
+        av = cloudFast(sp.ll, hm);
+        float df = cloudTop(av) - hk;
+        if (df >= 0.0 || i == N) { float f = i == 0 ? 1.0 : clamp(-dp / max(df - dp, 1.0), 0.0, 1.0); hc = mix(hp, hk, f);
+          if (i > 0 && df >= 0.0) {                                            // jedno poprawienie: bez schodków na bokach
+            float dm = cloudTop(cloudFast(l0 + dl * (HC - hc), hm)) - hc;
+            hc = dm >= 0.0 ? mix(hp, hc, clamp(-dp / max(dm - dp, 1.0), 0.0, 1.0)) : mix(hc, hk, clamp(-dm / max(df - dm, 1.0), 0.0, 1.0));
+          }
+          break; }
+        hp = hk; dp = df;
+      }
+      sp.ll = l0 + dl * (HC - hc); a0 = cloudMap(sp); av = max(av, a0);
+      P += d * (HC - hc) / max(ct, 0.14) * relief;
     }
     vec4 dt = detail(P, n, 46e3, sp.px), dt2 = detail(P, n, 330e3, sp.px);
-    float ed = a0 * (1.0 - a0) * 4.0;                                       // drobna struktura najsilniejsza na brzegach
+    float ed = av * (1.0 - av) * 4.0;                                       // drobna struktura najsilniejsza na brzegach
     float nz = (dt.r - 0.5) * 0.75 + (dt2.r - 0.5) * 0.55;
     float ck = clearSky(n);
     if (uH < 80e3) nz += ((vnoise(P * 0.0009) - 0.5) * 0.65 + (vnoise(P * 0.0031) - 0.5) * 0.35) * (1.0 - smoothstep(30e3, 80e3, uH));
-    float a1 = clamp(a0 + nz * (0.06 + 0.34 * ed) * smoothstep(0.02, 0.12, a0), 0.0, 1.0);
+    float a1 = clamp(av + nz * (0.06 + mix(0.34, 0.75, smoothstep(1500.0, 4500.0, gTexel)) * ed) * smoothstep(0.02, 0.12, av), 0.0, 1.0);
     float a = clamp((a1 * ck - 0.03) * 1.12, 0.0, 1.0) * uCloudK;
     // cieniowanie: czy od strony Słońca jest wyższa chmura?
     vec3 ts = uSun - n * ns; ts /= max(length(ts), 1e-3);
     float stp = max(gTexel * 1.5, sp.px * 1.3) / RE;
     Spot ss = sp; ss.ll += vec2(dot(ts, E1) / cw, dot(ts, N1)) * stp;
     float low = 1.0 - smoothstep(0.15, 0.95, ns);                          // przy niskim Słońcu wypukłości widać mocniej
-    float rel = EARTH_N > 5 && a0 > 0.01 ? a0 + nz * 0.25 - cloudMap(ss) : nz * 0.3;
+    float rel = EARTH_N > 5 && a0 > 0.01 ? a0 + nz * 0.25 - cloudFast(ss.ll, sp.px) : nz * 0.3;
     float form = clamp(1.0 + rel * (1.1 + 2.2 * low), 0.42, 1.35) * (0.80 + 0.24 * a1);
+    if (EARTH_N > 5 && relief > 0.0 && ns > 0.02 && a > 0.02) {      // wyższe chmury rzucają cień na niższe
+      float tn = max(ns, 0.12) / sqrt(max(1.0 - ns * ns, 0.02));
+      form *= 1.0 - 0.62 * relief * cloudShade(sp, vec2(dot(ts, E1) / cw, dot(ts, N1)) / RE, max(hc, 1500.0) + 500.0, tn, 1.0);
+    }
     vec3 Tg = sunTrans(HC, ns);
     float below = cC < 0.0 ? 1.0 : 0.0;
     vec3 E = SUNI * Tg * mix((max(ns, 0.0) * 0.86 + 0.12 * smoothstep(-0.08, 0.2, ns)) * form, 0.35 * smoothstep(-0.1, 0.3, ns), below);
@@ -300,7 +359,7 @@ void main() {
     if (uRing.z > 0.0) {
       float fa = acos(clamp(dot(n, uFxC), -1.0, 1.0));
       float x = (fa - uRing.x) / uRing.y;
-      float band = exp(-x * x) * (0.55 + 0.45 * vnoise(P * 0.0004));
+      float band = exp(-x * x * (x > 0.0 ? 4.0 : 0.5)) * smoothstep(0.25, 0.75, 0.5 * dt2.r + 0.35 * dt.r + 0.3 * a0);    // ostre czoło, smuga za nim; tylko w wilgotnym powietrzu
       a = clamp(max(a * (1.0 - 0.6 * uRing.z * smoothstep(0.5, -2.0, x)), band * uRing.z), 0.0, 1.0);
     }
     #endif
@@ -335,12 +394,13 @@ void main() {
     vec3 Tg = sunTrans(0.0, ns);
     vec3 E = SUNI * Tg * max(ns, 0.0);
     // cień chmur na ziemi (przesunięty w stronę przeciwną do Słońca)
-    if (EARTH_N > 5 && ns > 0.0 && uH > 2e3) {
-      vec3 ts = uSun - n * ns; ts *= HC / max(ns, 0.12) / RE;
-      Spot ss = sp; float cl = max(sqrt(n.x * n.x + n.y * n.y), 1e-3);
-      ss.ll += vec2(dot(ts, vec3(-n.y, n.x, 0.0)) / (cl * cl), dot(ts, cross(n, vec3(-n.y, n.x, 0.0))) / cl);
-      ss.gx *= 1.5; ss.gy *= 1.5;
-      E *= 1.0 - 0.72 * smoothstep(0.08, 0.75, cloudMap(ss) * clearSky(n)) * uCloudK;
+    float gsh = 0.0;
+    if (EARTH_N > 5 && ns > 0.0 && uH > 2e3 && near > 0.006) {
+      vec3 ts = uSun - n * ns; ts /= max(length(ts), 1e-3);
+      float cl = max(sqrt(n.x * n.x + n.y * n.y), 1e-3), tn = max(ns, 0.12) / sqrt(max(1.0 - ns * ns, 0.02));
+      gTexel = uHas.w > 0.0 && rectW(uFineRect, sp.ll, 1e5, uv) > 0.5 ? 450.0 : uHas.z > 0.0 && rectW(uRegRect, sp.ll, 1e5, uv) > 0.5 ? 2200.0 : 4900.0;
+      gsh = cloudShade(sp, vec2(dot(ts, vec3(-n.y, n.x, 0.0)) / (cl * cl), dot(ts, cross(n, vec3(-n.y, n.x, 0.0))) / cl) / RE, 0.0, tn, clearSky(n)) * uCloudK;
+      E *= 1.0 - 0.86 * gsh;
     }
     vec3 sky = SUNI * vec3(0.05, 0.08, 0.14) * smoothstep(-0.15, 0.4, ns) * (1.0 - 0.45 * smoothstep(5e3, 1e5, uH));
     #ifdef EARTH_FX
@@ -354,6 +414,7 @@ void main() {
       day = mix(day, day * uScarCol, k * uScar.y);
       float gk = 1.0 - smoothstep(uScar.z * (0.65 + 0.3 * nz), uScar.z * (0.85 + 0.4 * nz), fxA);
       float spots = smoothstep(0.62, 0.9, vnoise(n * 6000.0 + 3.1)) * (0.6 + 0.4 * sin(uTime * 7.0 + nz * 40.0));
+      spots = mix(spots, 0.16, smoothstep(200.0, 900.0, sp.px));                    // z daleka pojedyncze pożary zlewają się w łunę
       emis += vec3(1.0, 0.36, 0.07) * uScar.w * gk * (0.12 + spots);
     }
     if (uCrater.x > 0.0 && fxA < uCrater.x * 1.6) {
@@ -390,8 +451,8 @@ void main() {
     float cl = tC > 0.0 ? 0.0 : aux.g * clearSky(n);
     col += night * dark * (1.0 - cl);
     col += (day * vec3(0.55, 0.75, 1.0) * 0.010 + water * vec3(0.0006, 0.0012, 0.0022)) * dark;              // słabe światło nocnego nieba
-    L = col * T + S;
-    depthT = tG;
+    L = col * T + S * (1.0 - 0.38 * gsh * smoothstep(3e4, 1.5e5, uH));          // powietrze pod chmurą też jest w cieniu
+    depthT = tG * 1.004 + 20.0;                                              // odrobinę głębiej: teren przy wyrzutni zawsze leży na wierzchu
   } else {
     L = S;
     // Słońce (tarcza) i gwiazdy
@@ -471,7 +532,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
     uDay: { value: blank }, uAux: { value: blankAux }, uReg: { value: blank }, uFine: { value: blank }, uLum: { value: blank }, uCloud: { value: blank },
     uDet: { value: detailTexture() }, uLut: { value: sunLut() },
     uRegRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uFineRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uHas: { value: new THREE.Vector4() },
-    uGlow: { value: 0.022 }, uClock: { value: 0 },
+    uGlow: { value: 0.016 }, uClock: { value: 0 },
     uClear: { value: new THREE.Vector4(0, 0, 1, 0) },
     uExposure: { value: 1.6 }, uStars: { value: 1 }, uCloudK: { value: 1 }, uNight: { value: 1 }, uTime: { value: 0 }, uNoDepthNear: { value: 0 },
   };
@@ -552,7 +613,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
   setRegion(region, fine);
   if (big) loadBig('cloud', 'uCloud', () => { U.uHas.value.y = 1; }).then(() => { if (!disposed) return loadBig('lum', 'uLum', () => { U.uHas.value.x = 1; }); });
   if (clear) { const [x, y, z] = ecef(clear.lat, clear.lon); U.uClear.value.set(x / R_EARTH, y / R_EARTH, z / R_EARTH, clear.radiusKm * 1000 / R_EARTH); }
-  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: true, depthTest: true, defines: Object.assign({ EARTH_DEPTH: 1, EARTH_N: 10 }, fx ? { EARTH_FX: 1 } : {}) });
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: true, depthTest: true, defines: Object.assign({ EARTH_DEPTH: 1, EARTH_N: /OculusBrowser|Quest|Android/.test(navigator.userAgent) ? 7 : 10 }, fx ? { EARTH_FX: 1 } : {}) });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(50000, 48, 24), mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -100;
@@ -578,6 +639,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
       mat.depthWrite = on;
       mat.needsUpdate = true;
     },
+    get level() { return mat.defines.EARTH_N; },          // 10 – pełna jakość (komputer), 7 – gogle, 6 i 5 – oszczędniej (5: bez wysokości i cieni chmur)
     // gdy gogle nie nadążają (średnio < 60 klatek/s przez kilka sekund): najpierw mniej próbek atmosfery i ostrość tylko
     // na środku widoku, potem także bez cieni i cieniowania chmur
     tune(dt) {
@@ -585,7 +647,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
       tn.avg = tn.avg ? tn.avg * 0.98 + dt * 0.02 : dt; tn.t += dt;
       if (tn.avg < 1 / 60 || tn.t < 5 || mat.defines.EARTH_N === 5) return;
       tn.t = 0; tn.avg = 0;
-      mat.defines.EARTH_N = mat.defines.EARTH_N === 10 ? 7 : 5; mat.needsUpdate = true;
+      mat.defines.EARTH_N = { 10: 7, 7: 6, 6: 5 }[mat.defines.EARTH_N]; mat.needsUpdate = true;
       renderer.xr.setFoveation(1);
     },
     dispose() {

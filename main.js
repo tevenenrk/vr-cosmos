@@ -21,6 +21,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createM3Fx } from './modes/m3fx.js';
 
 // =====================================================================
 //  KONFIGURACJA
@@ -970,6 +971,12 @@ function useTextureFile(material, fileName) {
   }
   entry.materials.add(material);
   if (entry.tex) material.map = entry.tex;
+}
+// kopia materiału, która też dostanie teksturę z pliku, gdy ta się wczyta
+function cloneWithTexture(material) {
+  const c = material.clone();
+  for (const e of fileTextures.values()) if (e.materials.has(material)) { e.materials.add(c); if (e.tex) c.map = e.tex; }
+  return c;
 }
 function forgetMaterial(material) {
   for (const e of fileTextures.values()) e.materials.delete(material);
@@ -3678,7 +3685,7 @@ const M3_TEMP_NOTES = {
   80: $t('Gorąco (80°C): oceany parują, rośliny usychają – ludzie schowali się w domach'),
   300: $t('Piekło (300°C, Wenus ma ok. 460°C): woda wyparowała, skały się rozgrzewają'),
 };
-const m3W = { ready: false, T: 15, trans: null, event: null, note: '', tempNote: '', shake: new THREE.Group(), peopleHidden: false, dry: false };
+const m3W = { ready: false, T: 15, trans: null, event: null, Tn: 15, seaRise: 0, note: '', tempNote: '', shake: new THREE.Group(), peopleHidden: false, dry: false };
 
 // przesunięcie gruntu (w górę +, w dół −) ze scenariuszy, w metrach przy skali 1
 function m3DynR(d) {
@@ -3709,24 +3716,28 @@ function m3WorldInit() {
   }
   m3W.vh = Float32Array.from(m3W.vh0);
   m3W.flood = new Float32Array(n);
+  m3W.heat = new Float32Array(n);                             // żar lawy i stopionej skały: 1 = świeża, 0 = zimna
+  geo.setAttribute('aHeat', new THREE.BufferAttribute(m3W.heat, 1));
+  const fx = m3W.fx = createM3Fx(M3_R, MODE3_MOUNTAIN_HEIGHT);
+  fx.patchLand(land.material);
+  if (water) fx.patchWater(water.material);
   if (water) {
-    m3W.waterBase = { color: water.material.color.clone(), opacity: water.material.opacity, rough: water.material.roughness };
+    m3W.waterBase = { color: water.material.color.clone(), opacity: water.material.opacity };
     m3W.waterPos0 = Float32Array.from(water.geometry.attributes.position.array);
   }
-  m3W.waterGoal = { color: m3W.waterBase.color.clone(), opacity: m3W.waterBase.opacity, rough: m3W.waterBase.rough, scale: 1 };
   if (m3Trees.trunks) m3W.treeMat0 = { t: Float32Array.from(m3Trees.trunks.instanceMatrix.array), c: Float32Array.from(m3Trees.crowns.instanceMatrix.array) };
   m3W.cloudMat = m3Clouds.children[0].material;
   m3W.cloudMat.transparent = true;
-  m3W.cloudGoal = 1;
   m3W.speedK = 1;
   // grupa, którą trzęsiemy przy trzęsieniu ziemi: wszystko, co jest na planecie
   const kids = [...m3Planet.children];
   m3Planet.add(m3W.shake);
   for (const c of kids) m3W.shake.add(c);
-  // para wodna nad oceanami (80°C)
+  m3W.shake.add(m3W.fx.snow);
+  // para wodna nad oceanami
   m3W.steam = [];
   const rnd = seededRandom('steam');
-  for (let k = 0; k < 40; k++) {
+  for (let k = 0; k < 70; k++) {
     let dd;
     for (let t = 0; t < 200; t++) { dd = new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize(); if (m3Proc.height(dd) < -0.1) break; }
     const sp = makeGlowSprite(0xf4f8ff, 0.03, 0, softGlowTexture);
@@ -3740,40 +3751,63 @@ function m3WorldInit() {
   return true;
 }
 
-// ---------- kolory zależne od temperatury
+// ---------- kolory terenu w pamięci: barwa podstawowa + zalanie wodą; śnieg, lód, suszę i żar dorysowuje shader (modes/m3fx.js)
 const _tc = new THREE.Color(), _tc2 = new THREE.Color();
-function m3TempColor(i, T, out) {
-  const b = m3W.baseCol, h = m3W.vh[i];
+function m3VertColor(i, out) {
+  const b = m3W.baseCol, f = m3W.flood[i];
   _tc.setRGB(b[i * 3], b[i * 3 + 1], b[i * 3 + 2]);
-  const snow = _tc.r > 0.75 && _tc.g > 0.75 && _tc.b > 0.75;
-  if (T <= -10) { if (h >= 0) _tc.lerp(_tc2.setHex(0xeef4fa), 0.85); }
-  else if (T >= 300) _tc.lerp(_tc2.setHex(h < -0.15 ? 0x7a2a12 : 0x3a2a24), 0.85);
-  else if (T >= 80) {
-    if (h < 0) _tc.lerp(_tc2.setHex(0xd8d0bc), h > -0.3 ? 0.85 : 0.4);     // odsłonięte dno – sól i piasek
-    else _tc.lerp(_tc2.setHex(snow ? 0x8a7f72 : 0xa8784a), 0.75);
-  } else if (T >= 40) { if (h >= 0) _tc.lerp(_tc2.setHex(snow ? 0x8a7f72 : 0xc8b060), snow ? 0.6 : 0.45); }
-  const f = m3W.flood[i];
   if (f > 0) _tc.lerp(_tc2.setHex(0x3a6aa8), 0.65 * f);                  // zalane przez tsunami
   out[i * 3] = _tc.r; out[i * 3 + 1] = _tc.g; out[i * 3 + 2] = _tc.b;
 }
 function m3ApplyColors(list = null) {
   const col = m3W.geo.attributes.color.array;
-  if (list) for (const i of list) m3TempColor(i, m3W.T, col);
-  else for (let i = 0; i < m3W.n; i++) m3TempColor(i, m3W.T, col);
+  if (list) for (const i of list) m3VertColor(i, col);
+  else for (let i = 0; i < m3W.n; i++) m3VertColor(i, col);
   m3W.geo.attributes.color.needsUpdate = true;
+}
+
+// oś temperatur do płynnych przejść: °C <-> położenie na osi
+const M3_AXIS = [[-30, 0], [0, 0.9], [15, 1.2], [40, 1.9], [80, 2.9], [120, 3.6], [300, 4.6]];
+function m3AxisMap(x, a, b) {
+  for (let k = 1; k < M3_AXIS.length; k++) if (x <= M3_AXIS[k][a] || k === M3_AXIS.length - 1) {
+    const p = M3_AXIS[k - 1], q = M3_AXIS[k];
+    return p[b] + (q[b] - p[b]) * THREE.MathUtils.clamp((x - p[a]) / (q[a] - p[a]), 0, 1);
+  }
+}
+const m3TempAxis = T => m3AxisMap(T, 0, 1);
+const m3Lerp3 = (x, pts) => { let k = 1; while (k < pts.length - 1 && x > pts[k][0]) k++; const [a, u] = pts[k - 1], [b, v] = pts[k]; return u + (v - u) * THREE.MathUtils.clamp((x - a) / (b - a), 0, 1); };
+// woda, chmury, drzewa i śnieg przy bieżącej temperaturze Tn
+const _dw = new THREE.Color();
+function m3ApplyClimate(dt) {
+  const T = m3W.Tn, U = m3W.fx.U, w = m3W.water, ss = THREE.MathUtils.smoothstep;
+  U.uTemp.value = T; U.uClock.value = (U.uClock.value + dt) % 3600;
+  if (w) {                                                    // woda paruje: poziom opada, odsłania się dno
+    w.material.color.copy(m3W.waterBase.color).lerp(_dw.setHex(0x3a8a80), 0.6 * ss(T, 55, 90));
+    w.material.opacity = m3W.waterBase.opacity * (1 - ss(T, 105, 190));
+    m3W.level = (m3W.level ?? 1) + ((1 + m3W.seaRise - 0.0055 * ss(T, 52, 82) - 0.022 * ss(T, 85, 170)) - (m3W.level ?? 1)) * Math.min(1, dt * 2);
+    w.scale.setScalar(m3W.level); w.visible = w.material.opacity > 0.02;
+  }
+  // para tworzy gęste chmury (80°C); przy 300°C zostaje rzadsza, żółtawa mgła jak na Wenus
+  const cm = m3W.cloudMat, hot = ss(T, 130, 260);
+  cm.opacity = m3Lerp3(T, [[-30, 0.65], [15, 1], [40, 0.8], [80, 0.95], [300, 0.45]]);
+  cm.color.setHex(0xffffff).lerp(_dw.setHex(0x9a7a5a), hot);
+  cm.emissive.setHex(0x3a4250).lerp(_dw.setHex(0x2a1a0a), hot);
+  if (m3Trees.crowns) {
+    const m = m3Trees.crowns.material;
+    m.color.setHex(0xffffff).lerp(_dw.setHex(0xd8c080), ss(T, 24, 40)).lerp(_dw.setHex(0x8a6040), ss(T, 50, 78)).lerp(_dw.setHex(0x1c1410), ss(T, 110, 190));
+    m.emissive.setHex(0x000000).lerp(_dw.setHex(0x8a96a8), 1 - ss(T, -16, 0));
+    m3Trees.trunks.visible = m3Trees.crowns.visible = T < 230;
+  }
+  const sn = m3W.fx.snow; sn.material.uniforms.uQ.value = 0.9 * (1 - ss(T, -14, 6)); sn.visible = T < 6;
 }
 
 function setM3Temperature(T) {
   if (!m3WorldInit()) return;
   m3W.T = T;
-  const col = m3W.geo.attributes.color.array, to = new Float32Array(col.length);
-  for (let i = 0; i < m3W.n; i++) m3TempColor(i, T, to);
-  m3W.trans = { from: Float32Array.from(col), to, t: 0 };
-  const wb = m3W.waterBase;
-  m3W.waterGoal = T <= -10 ? { color: new THREE.Color(0xdcecf8), opacity: 0.98, rough: 0.55, scale: 1 }
-    : T >= 300 ? { color: new THREE.Color(0x6a3a20), opacity: 0, rough: 0.9, scale: 0.97 }
-    : T >= 80 ? { color: new THREE.Color(0x3a8a80), opacity: 0.85, rough: 0.2, scale: 0.99 }
-    : { color: wb.color.clone(), opacity: wb.opacity, rough: wb.rough, scale: 1 };
+  // temperatura zmienia się stopniowo; najwolniej tam, gdzie najwięcej się dzieje (zamarzanie, parowanie)
+  const from = m3W.Tn, du = Math.abs(m3TempAxis(T) - m3TempAxis(from));
+  m3W.trans = du > 0.001 ? { from: m3TempAxis(from), to: m3TempAxis(T), t: 0, dur: 3 + 4 * du } : null;
+  m3W.seaRise = 0;
   m3Flags.dry = T >= 300;
   // ludzie: przy 80°C i więcej chowają się w domach, w mrozie trzymają się wiosek, w upale zwalniają
   const prevT = m3W.prevT === undefined ? 15 : m3W.prevT;
@@ -3784,19 +3818,9 @@ function setM3Temperature(T) {
     if (T <= -10) for (const P of people) if (P.home) m3Go(P, P.home, 'idle');
   }
   m3W.speedK = T <= -10 ? 0.6 : T >= 40 ? 0.8 : 1;
-  // chmury: w upale ich ubywa, przy 80°C i 300°C znikają (woda wyparowała); burza tylko w umiarkowanym klimacie
-  m3W.cloudGoal = { '-30': 0.85, 15: 1, 40: 0.5, 80: 0, 300: 0 }[T];
+  // burza tylko w umiarkowanym klimacie
   if (m3Extras.storm) m3Extras.storm.storm.visible = T === 15 || T === 40;
   m3SetAtmosphere(T);
-  if (m3Trees.crowns) {
-    m3Trees.trunks.visible = m3Trees.crowns.visible = T < 300;
-    const cm = m3Trees.crowns.material;
-    cm.color.setHex(T >= 80 ? 0x8a6040 : T >= 40 ? 0xd8c080 : 0xffffff);
-    cm.emissive.setHex(T <= -10 ? 0x8a96a8 : 0x000000);
-  }
-  m3W.cloudMat.color.setHex(T >= 300 ? 0x9a7a5a : 0xffffff);
-  m3W.cloudMat.emissive.setHex(T >= 300 ? 0x2a1a0a : 0x3a4250);
-  m3W.land.material.emissive.setHex(T >= 300 ? 0x2a0800 : 0x000000);
   m3W.tempNote = M3_TEMP_NOTES[T] || '';
   m3W.note = m3W.event ? m3W.note : m3W.tempNote;
   drawMenu();
@@ -3930,8 +3954,38 @@ function m3KillTrees(test) {
   });
   if (any) { m3Trees.trunks.instanceMatrix.needsUpdate = true; m3Trees.crowns.instanceMatrix.needsUpdate = true; }
 }
+// drzewa kładą się od podmuchu, wierzchołkami od miejsca wybuchu (jak w 1908 r. nad Tunguzką)
+const _tm = new THREE.Matrix4(), _tp = new THREE.Vector3(), _tq = new THREE.Quaternion(), _ts = new THREE.Vector3(), _tq2 = new THREE.Quaternion();
+function m3FellTrees(c, front, max, felled) {
+  if (!m3Trees.trunks) return;
+  let any = false;
+  m3Trees.dirs.forEach((d, i) => {
+    if (i >= m3Trees.trunks.count || felled.has(i)) return;
+    const a = d.angleTo(c);
+    if (a > front || a > max) return;
+    felled.add(i);
+    if (Math.random() < 0.6 * (a / max) ** 2) return;                                  // daleko od wybuchu część drzew stoi
+    m3Trees.trunks.getMatrixAt(i, _tm); _tm.decompose(_tp, _tq, _ts);
+    _tq2.setFromAxisAngle(_w1.crossVectors(c, d).normalize(), 1.35 + Math.random() * 0.15);
+    _tm.compose(_tp, _tq2.multiply(_tq), _ts);
+    m3Trees.trunks.setMatrixAt(i, _tm); m3Trees.crowns.setMatrixAt(i, _tm); any = true;
+  });
+  if (any) { m3Trees.trunks.instanceMatrix.needsUpdate = true; m3Trees.crowns.instanceMatrix.needsUpdate = true; }
+}
+// kłąb dymu: wiele miękkich kul, jaśniejszych od góry i ciemniejszych od spodu
+const m3SmokeTex = (() => {
+  const [cv, g] = makeCanvas(128, 128), rnd = seededRandom('dym');
+  for (let i = 0; i < 70; i++) {
+    const a = rnd() * 6.283, q = Math.sqrt(rnd()) * 34, x = 64 + Math.cos(a) * q, y = 64 + Math.sin(a) * q, r = 12 + rnd() * 14;
+    const l = Math.round(150 + 105 * THREE.MathUtils.clamp(0.5 + (64 - y) / 70 + (rnd() - 0.5) * 0.4, 0, 1)), gr = g.createRadialGradient(x, y - r * 0.25, 0, x, y, r);
+    gr.addColorStop(0, `rgba(${l},${l},${l},0.30)`); gr.addColorStop(0.6, `rgba(${l},${l},${l},0.16)`); gr.addColorStop(1, `rgba(${l},${l},${l},0)`);
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  return canvasTexture(cv);
+})();
 function m3Puff(color, size, opacity, additive = false) {
-  const sp = makeGlowSprite(color, size, opacity, softGlowTexture);
+  const sp = makeGlowSprite(color, size, opacity, additive ? softGlowTexture : m3SmokeTex);
+  sp.material.rotation = (Math.random() - 0.5) * 1.4;
   if (!additive) sp.material.blending = THREE.NormalBlending;
   return sp;
 }
@@ -3958,6 +4012,35 @@ function m3UpdateParts(ev, dt) {
 }
 // pole "rzeźby" scenariusza (k rośnie od 0 do 1)
 function m3AddField(fn) { const f = { fn, k: 0 }; m3DynFields.push(f); return f; }
+
+// droga lawy: najkrótszy czas dojścia od krateru po siatce terenu; w dół i w zagłębieniach płynie szybko, pod górę prawie wcale
+function m3LavaFlow(c, reg) {
+  const arr = new Float32Array(m3W.n).fill(Infinity), nb = new Map(), idx = m3W.index, D = m3W.dirs, P = m3W.geo.attributes.position.array, rnd = makeNoise3('lava' + Math.random());
+  const link = (a, b) => { let s = nb.get(a); if (!s) nb.set(a, s = new Set()); s.add(b); };
+  for (const t of reg.tris) for (let k = 0; k < 3; k++) { const a = idx[t + k], b = idx[t + (k + 1) % 3]; link(a, b); link(b, a); }
+  const rad = i => Math.hypot(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]), heap = [];
+  const push = (i, v) => { heap.push([v, i]); let k = heap.length - 1; while (k > 0) { const q = (k - 1) >> 1; if (heap[q][0] <= heap[k][0]) break; [heap[q], heap[k]] = [heap[k], heap[q]]; k = q; } };
+  const pop = () => { const top = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let k = 0; for (;;) { let m = k; for (const q of [2 * k + 1, 2 * k + 2]) if (q < heap.length && heap[q][0] < heap[m][0]) m = q; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  for (const i of reg.verts) if (Math.acos(Math.min(1, D[i * 3] * c.x + D[i * 3 + 1] * c.y + D[i * 3 + 2] * c.z)) < 0.03) { arr[i] = 0; push(i, 0); }
+  while (heap.length) {
+    const [v, i] = pop();
+    if (v > arr[i] || v > 12.5) continue;
+    const ri = rad(i);
+    for (const j of nb.get(i) || []) {
+      if (!reg.flag[j]) continue;
+      const len = Math.hypot(P[i * 3] - P[j * 3], P[i * 3 + 1] - P[j * 3 + 1], P[i * 3 + 2] - P[j * 3 + 2]), slope = (ri - rad(j)) / len;       // > 0: w dół
+      const n = 0.5 + rnd(D[j * 3] * 26, D[j * 3 + 1] * 26, D[j * 3 + 2] * 26, 2);                       // drobne przeszkody – lawa dzieli się na jęzory
+      const t = v + len / (0.0045 * Math.exp(Math.min(6 * slope, 1.6)) * (n > 0.5 ? 1 + 2.2 * (n - 0.5) : 0.28));
+      if (t < arr[j]) { arr[j] = t; push(j, t); }
+    }
+  }
+  return arr;
+}
+function m3NearVert(d, reg) {
+  const D = m3W.dirs; let b = -1, bc = Math.cos(0.012);
+  for (const i of reg.verts) { const c = D[i * 3] * d.x + D[i * 3 + 1] * d.y + D[i * 3 + 2] * d.z; if (c > bc) { bc = c; b = i; } }
+  return b;
+}
 
 // ---------- scenariusze
 const M3_SCENARIOS = {
@@ -4045,9 +4128,19 @@ const M3_SCENARIOS = {
         // po wstrząsie: uciekają z dala od domów, na otwartą przestrzeń, i patrzą w stronę epicentrum
         if (!ev.ran && T > 14.5) { ev.ran = true; for (const P of m3PeopleNear(c, 0.9)) m3Go(P, m3AwayPoint(P, c, 0.12), 'watch', true, c); }
         const q = T - 12;
-        ev.shake = 0.0035 * Math.exp(-q / 2.5);
+        ev.shake = 0.0016 * Math.exp(-q / 2.5);
+        const U = m3W.fx.U;                                // grunt naprawdę faluje: najpierw słaba fala P, potem silniejsza powierzchniowa
+        U.uSeis.value.set(c.x, c.y, c.z, q); U.uSeisK.value = 0.0042 * Math.min(1, q * 3) * Math.max(0, 1 - q / 8);
+        ev.dustT = (ev.dustT || 0) - dt;
+        if (q < 5 && ev.dustT <= 0) {                      // obrywy skalne: pył wzdłuż uskoku
+          ev.dustT = 0.07;
+          const s = (Math.random() - 0.5) * 0.9;
+          _w1.copy(c).multiplyScalar(Math.cos(s)).addScaledVector(t, Math.sin(s)).addScaledVector(nrm, (Math.random() - 0.5) * 0.09).normalize();
+          const up = _w1.clone();
+          m3AddPart(ev, m3Puff(0xa8967c, 0.008 + Math.random() * 0.008, 0.5), _w1.multiplyScalar(m3SurfR(_w1) + 0.002).clone(), up.multiplyScalar(0.012), 2.5 + Math.random() * 1.5, { drag: 0.8, grow: 3 });
+        }
         ev.rings.forEach((r, k) => {
-          const a = (q - k * 0.7) * 0.22;
+          const a = k === 0 ? q * 0.30 : (q - (k - 1) * 0.5) * 0.17;
           r.visible = a > 0.005 && a < 1.2;
           if (r.visible) { m3SetRing(r, c, a); r.material.opacity = 0.9 * (1 - a / 1.2); }
         });
@@ -4068,11 +4161,11 @@ const M3_SCENARIOS = {
       ev.c = vd;
       ev.top = m3Extras.volcanoTop.clone();
       ev.reg = m3Region(vd, 0.2);
-      ev.noise = makeNoise3('lava' + Math.random());
       ev.glow = makeGlowSprite(0xff7a20, 0.08, 0);
       ev.glow.position.copy(ev.top);
       ev.objs.add(ev.glow);
-      ev.lava = new Float32Array(m3W.n);              // 1 = świeża lawa, potem stygnie
+      ev.arr = m3LavaFlow(vd, ev.reg);                // kiedy lawa dotrze do danego miejsca (płynie w dół, dolinami)
+      ev.hot = true;
     },
     update(ev, dt) {
       const T = ev.time, up = ev.c;
@@ -4084,12 +4177,19 @@ const M3_SCENARIOS = {
       if (erupt && !ev.fled) { ev.fled = true; for (const P of m3PeopleNear(up, 0.6)) m3Go(P, m3AwayPoint(P, up, 0.3), 'watch', true, up); }
       ev.glow.material.opacity = erupt ? 0.7 + 0.3 * Math.sin(T * 9) : Math.max(0, ev.glow.material.opacity - dt);
       // popiół: ciemne kłęby wysoko w niebo, rozwiewane przez wiatr
+      // kolumna: gorący popiół wznosi się, aż zrówna się gęstością z powietrzem – wtedy rozpływa się na boki (parasol) i niesie go wiatr
       ev.ashT = (ev.ashT || 0) - dt;
       if ((T < 2 || erupt || T < 16) && ev.ashT <= 0) {
-        ev.ashT = erupt ? 0.06 : 0.25;
-        const dir = _w1.copy(up).multiplyScalar(0.05 + Math.random() * 0.03).addScaledVector(t1, (Math.random() - 0.5) * 0.012 + 0.006).addScaledVector(t2, (Math.random() - 0.5) * 0.012);
+        ev.ashT = erupt ? 0.05 : 0.25;
+        const dir = _w1.copy(up).multiplyScalar(erupt ? 0.075 + Math.random() * 0.03 : 0.03).addScaledVector(t1, (Math.random() - 0.5) * 0.010).addScaledVector(t2, (Math.random() - 0.5) * 0.010);
         const g = 0.25 + Math.random() * 0.15;
-        m3AddPart(ev, m3Puff(new THREE.Color(g * 0.9, g * 0.85, g * 0.8).getHex(), 0.02 + Math.random() * 0.015, 0.75), ev.top, dir, 5 + Math.random() * 3, { drag: 0.35, grow: 4 });
+        m3AddPart(ev, m3Puff(new THREE.Color(g * 0.9, g * 0.85, g * 0.8).getHex(), 0.022 + Math.random() * 0.014, 0.9), ev.top, dir, 6 + Math.random() * 3, { drag: 0.25, grow: 3.2, a: Math.random() * 6.3, fn: q => {
+          const lv = q.s.position.length() - ev.top.length(), k = THREE.MathUtils.smoothstep(lv, 0.055, 0.085);
+          if (k > 0) {                                                                  // poziom równowagi
+            q.v.addScaledVector(up, -q.v.dot(up) * Math.min(1, 5 * k * ev.dt));
+            q.v.addScaledVector(t1, (Math.cos(q.a) * 0.016 + 0.010) * k * ev.dt).addScaledVector(t2, Math.sin(q.a) * 0.016 * k * ev.dt);
+          }
+        } });
       }
       // bomby wulkaniczne: rozżarzone kawałki lawy lecące po łuku
       ev.bombT = (ev.bombT || 0) - dt;
@@ -4097,25 +4197,30 @@ const M3_SCENARIOS = {
         ev.bombT = 0.05;
         const a = Math.random() * Math.PI * 2, sp = 0.03 + Math.random() * 0.05;
         const v = _w1.copy(up).multiplyScalar(0.12 + Math.random() * 0.08).addScaledVector(t1, Math.cos(a) * sp).addScaledVector(t2, Math.sin(a) * sp);
-        m3AddPart(ev, makeGlowSprite(0xffa040, 0.008 + Math.random() * 0.006, 1), ev.top, v, 4, { g: 0.22, hit: true, fade: false });
+        m3AddPart(ev, makeGlowSprite(0xffa040, 0.008 + Math.random() * 0.006, 1), ev.top, v, 4, { g: 0.22, hit: true, fade: false, onDie: q => m3AddPart(ev, makeGlowSprite(0xff6a20, 0.012, 0.8), q.s.position.clone(), _w3.set(0, 0, 0), 0.5) });
       }
       // lawa spływa po zboczach (front z "jęzorami"), po wybuchu stygnie w czarną skałę
       if (T > 2.5) {
-        const front = 0.025 + 0.13 * smooth(THREE.MathUtils.clamp((T - 2.5) / 10, 0, 1));
-        const D = m3W.dirs, oc = m3W.origCol, cool = THREE.MathUtils.clamp((T - 14) / 6, 0, 1);
+        const run = Math.min(T, 15) - 2.5, D = m3W.dirs, oc = m3W.origCol, H = m3W.heat;
         for (const i of ev.reg.verts) {
+          const age = run - ev.arr[i];
+          if (!(age > 0)) continue;
+          const near = Math.exp(-ev.arr[i] / 5);                                       // blisko krateru wciąż dopływa świeża lawa
+          const a2 = T - 2.5 - ev.arr[i];
+          H[i] = Math.min(1, age * 2) * (T < 14 ? Math.max(0.25 + 0.6 * near, Math.exp(-a2 / 5)) : Math.max(0.25 + 0.6 * near, Math.exp(-11.5 / 5)) * Math.exp(-(T - 14) / 2.6));
           _w1.set(D[i * 3], D[i * 3 + 1], D[i * 3 + 2]);
-          const ang = _w1.angleTo(up), lim = front * (0.55 + 0.45 * (0.5 + 0.5 * ev.noise(_w1.x * 30, _w1.y * 30, _w1.z * 30, 2)));
-          if (ang < lim) ev.lava[i] = 1;
-          if (!ev.lava[i]) continue;
-          _tc.setHex(0xff5a1a).lerp(_tc2.setHex(0x2a2220), cool);
-          if (cool === 0) _tc.multiplyScalar(0.85 + 0.3 * Math.random());
+          _tc.setRGB(oc[i * 3], oc[i * 3 + 1], oc[i * 3 + 2]).lerp(_tc2.setHex(0x2a2220), Math.min(0.92, age * 2));
           m3W.baseCol[i * 3] = _tc.r; m3W.baseCol[i * 3 + 1] = _tc.g; m3W.baseCol[i * 3 + 2] = _tc.b;
         }
+        m3W.geo.attributes.aHeat.needsUpdate = true;
         m3ApplyColors(ev.reg.verts);
-        if (!ev.burnT || T - ev.burnT > 1) { ev.burnT = T; m3KillTrees(d => d.angleTo(up) < front); }
+        if (!ev.burnT || T - ev.burnT > 1) { ev.burnT = T; m3KillTrees(d => { const q = m3NearVert(d, ev.reg); return q >= 0 && ev.arr[q] < run; }); }
       }
-      m3W.land.material.emissive.setHex(T > 2.5 && T < 16 && m3W.T < 300 ? 0x120400 : (m3W.T >= 300 ? 0x2a0800 : 0));
+      // pioruny w chmurze popiołu: ziarna ocierają się o siebie i ładują elektrycznie
+      if (erupt && Math.random() < dt * 2.5) {
+        const b = _w2.copy(ev.top).multiplyScalar(1.12 + Math.random() * 0.12).addScaledVector(t1, (Math.random() - 0.3) * 0.03).addScaledVector(t2, (Math.random() - 0.5) * 0.03);
+        m3AddPart(ev, makeGlowSprite(0xcfe0ff, 0.03 + Math.random() * 0.02, 1), b, _w3.set(0, 0, 0), 0.14, { fade: false });
+      }
       return T < 2 ? $t('Wulkan się budzi: ziemia drży, z krateru bucha dym')
         : T < 14 ? $t('Erupcja! Lawa (ok. 1100°C) spływa po zboczach, popiół leci wysoko w niebo')
         : $t('Lawa stygnie i zamienia się w czarną skałę – wulkan zbudował nowy ląd');
@@ -4135,28 +4240,18 @@ const M3_SCENARIOS = {
       ev.p0 = v.clone().applyAxisAngle(side, -0.22).applyAxisAngle(fwd, 0.06).normalize();
       ev.axis = side.clone();                              // obrót po wielkim kole
       ev.c = v;
-      const [cv, cx] = makeCanvas(64, 256);
-      for (let y = 0; y < 256; y++) for (let x = 0; x < 64; x++) {
-        const k = 0.5 + 0.5 * Math.sin((x / 64) * Math.PI * 6 + y * 0.12);
-        cx.fillStyle = `rgba(${180 + k * 60},${175 + k * 55},${170 + k * 50},${0.25 + k * 0.5})`;
-        cx.fillRect(x, y, 1, 1);
-      }
-      const tex = canvasTexture(cv);
-      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      ev.tex = tex;
-      ev.funnel = new THREE.Group();
-      const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.003, 0.08, 32, 8, true).translate(0, 0.04, 0),
-        new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false }));
-      const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.002, 0.075, 24, 4, true).translate(0, 0.0375, 0),
-        new THREE.MeshBasicMaterial({ color: 0x6a6460, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
-      const cloud = new THREE.Mesh(new THREE.SphereGeometry(0.05, 16, 8).scale(1, 0.25, 1).translate(0, 0.085, 0),
+      ev.funnel = m3W.fx.funnel();
+      const cloud = new THREE.Mesh(new THREE.SphereGeometry(0.05, 40, 16).scale(1, 0.25, 1).translate(0, 0.088, 0),
         new THREE.MeshToonMaterial({ color: 0x3a3e46 }));
-      ev.funnel.add(cone, inner, cloud);
+      const cp = cloud.geometry.attributes.position, cn = makeNoise3('superkomorka');               // obracająca się chmura burzowa (superkomórka)
+      for (let i = 0; i < cp.count; i++) { const k = 1 + 0.55 * cn(cp.getX(i) * 40, cp.getY(i) * 70, cp.getZ(i) * 40, 3); cp.setXYZ(i, cp.getX(i) * k, 0.088 + (cp.getY(i) - 0.088) * k, cp.getZ(i) * k); }
+      cloud.geometry.computeVertexNormals(); ev.cloud = cloud;
+      ev.funnel.add(cloud);
       // wirujące śmieci
       ev.debris = [];
-      for (let k = 0; k < 40; k++) {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.002, 0.002), new THREE.MeshStandardMaterial({ color: k % 3 ? 0x6b4a2a : 0x4f8a3a }));
-        m.userData = { a: Math.random() * 6.3, h: Math.random() * 0.06, w: 4 + Math.random() * 4 };
+      for (let k = 0; k < 60; k++) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.0012 + Math.random() * 0.0014, 0.001, 0.001 + Math.random() * 0.002), new THREE.MeshStandardMaterial({ color: k % 3 ? 0x6b4a2a : 0x4f8a3a }));
+        m.userData = { a: Math.random() * 6.3, h: Math.random() * 0.06, w: 4 + Math.random() * 4, v: 0.012 + Math.random() * 0.02 };
         ev.funnel.add(m); ev.debris.push(m);
       }
       ev.objs.add(ev.funnel);
@@ -4168,16 +4263,28 @@ const M3_SCENARIOS = {
       ev.funnel.position.copy(d).multiplyScalar(m3SurfR(d));
       ev.funnel.quaternion.setFromUnitVectors(UP, d);
       ev.funnel.scale.set(grow, Math.max(0.01, grow), grow);
-      ev.tex.offset.x -= dt * 2.5;
-      ev.tex.offset.y -= dt * 0.4;
+      ev.funnel.userData.k.value = grow; ev.cloud.rotation.y += dt * 0.9;
       for (const m of ev.debris) {
         const u = m.userData;
-        u.a += u.w * dt;
-        m.position.set(Math.cos(u.a) * (0.006 + u.h * 0.2), u.h, Math.sin(u.a) * (0.006 + u.h * 0.2));
+        // śmieci wznoszą się po spirali, szerzej u góry, i na koniec wypadają z wiru
+        u.h += u.v * dt; if (u.h > 0.062) { u.h = 0; u.a = Math.random() * 6.3; }
+        const rr = 0.005 + u.h * 0.28 + 0.02 * THREE.MathUtils.smoothstep(u.h, 0.045, 0.062);
+        u.a += dt * 0.055 / (rr + 0.004);
+        m.position.set(Math.cos(u.a) * rr, u.h - 0.05 * THREE.MathUtils.smoothstep(u.h, 0.05, 0.062), Math.sin(u.a) * rr);
         m.rotation.x += dt * 5; m.rotation.y += dt * 3;
       }
       const here = d.clone();
       m3KillTrees(q => q.angleTo(here) < 0.03 * grow);
+      // zerwana trawa i ziemia: ślad przejścia zostaje
+      const D = m3W.dirs, oc = m3W.origCol, hit = [];
+      ev.reg = ev.reg || m3Region(ev.c, 0.42);
+      if (grow > 0.7) for (const i of ev.reg.verts) {
+        const cs = D[i * 3] * here.x + D[i * 3 + 1] * here.y + D[i * 3 + 2] * here.z;
+        if (cs < 0.99985 || m3W.vh[i] < 0) continue;
+        _tc.setRGB(m3W.baseCol[i * 3], m3W.baseCol[i * 3 + 1], m3W.baseCol[i * 3 + 2]).lerp(_tc2.setHex(0x7a6246), 0.12);
+        m3W.baseCol[i * 3] = _tc.r; m3W.baseCol[i * 3 + 1] = _tc.g; m3W.baseCol[i * 3 + 2] = _tc.b; hit.push(i);
+      }
+      if (hit.length) m3ApplyColors(hit);
       ev.panicT = (ev.panicT || 0) - dt;
       if (ev.panicT <= 0) {
         ev.panicT = 1;
@@ -4208,9 +4315,6 @@ const M3_SCENARIOS = {
         const a = _w1.angleTo(c);
         if (a < 0.75) { ev.coast.push(i); ev.coastAng.push(a); }
       }
-      ev.foam = m3Ring(0xffffff, 0.9);
-      ev.foam2 = m3Ring(0xbfe0ff, 0.5);
-      ev.objs.add(ev.foam, ev.foam2);
       ev.flash = makeGlowSprite(0x9fd0ff, 0.08, 0.9);
       ev.flash.position.copy(c).multiplyScalar(M3_R * 1.002);
       ev.objs.add(ev.flash);
@@ -4222,7 +4326,8 @@ const M3_SCENARIOS = {
       ev.flash.material.opacity = Math.max(0, 0.9 - T * 0.5);
       const front = Math.max(0, (T - 1.2) * 0.045);
       const amp = 0.006 * Math.min(1, (T - 1.2) / 1.5) * Math.max(0, Math.min(1, (17 - T) / 4));
-      const water = m3W.water;
+      const water = m3W.water, Uw = m3W.fx.U;
+      Uw.uWave.value.set(c.x, c.y, c.z, front); Uw.uWaveK.value = Math.max(0, amp / 0.006) * Math.min(1, 1.1 - 0.5 * front);
       if (water && amp > 0) {
         const p = water.geometry.attributes.position.array, wp = m3W.waterPos0, A = ev.wAng;
         for (let i = 0; i < A.length; i++) {
@@ -4232,12 +4337,6 @@ const M3_SCENARIOS = {
           p[i * 3] = wp[i * 3] * k; p[i * 3 + 1] = wp[i * 3 + 1] * k; p[i * 3 + 2] = wp[i * 3 + 2] * k;
         }
         water.geometry.attributes.position.needsUpdate = true;
-      }
-      ev.foam.visible = ev.foam2.visible = amp > 0.0005 && front < 1.0;
-      if (ev.foam.visible) {
-        m3SetRing(ev.foam, c, front, 0, M3_R + amp * 1.05);
-        m3SetRing(ev.foam2, c, Math.max(0.001, front - 0.05), 0, M3_R - amp * 0.2);
-        ev.foam.material.opacity = 0.9 * amp / 0.006;
       }
       // zalewanie wybrzeża, potem woda się cofa
       const recede = THREE.MathUtils.clamp((T - 13) / 6, 0, 1);
@@ -4297,17 +4396,18 @@ const M3_SCENARIOS = {
       ev.path.computeLineDistances();
       ev.path.frustumCulled = false;
       ev.markers = [m3Ring(0xff3030), m3Ring(0xff8080, 0.6)];
-      ev.trail = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-        new THREE.LineBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending }));
-      ev.trail.frustumCulled = false;
-      ev.trail.visible = false;
-      ev.objs.add(ev.rock, ev.trail, ev.path, ...ev.markers);
-      const CR = 0.045, DEPTH = 0.011;
+      ev.objs.add(ev.rock, ev.path, ...ev.markers);
+      const CR = 0.045, DEPTH = 0.012;
+      // krater: rosnący dół (R), głębokość (D), wał z wyrzuconej skały (W) i górka w środku (P) – wartości zmieniają się w czasie
+      const cr = ev.cr = { R: 0.2, D: 0, W: 0, P: 0 };
       ev.field = m3AddField(d => {
-        const a = d.angleTo(c);
-        if (a > CR * 2.2) return 0;
-        return (a < CR ? -DEPTH * (1 - (a / CR) ** 2) : 0) + 0.35 * DEPTH * Math.exp(-(((a - CR) / (0.3 * CR)) ** 2));
+        const a = d.angleTo(c), x = a / (CR * cr.R);
+        if (a > CR * 2.4) return 0;
+        const bowl = x < 1 ? -DEPTH * cr.D * (1 - x * x) * (cr.P > 0 ? 1 - 0.25 * cr.P * (1 - x * x) : 1) : 0;
+        const rim = DEPTH * 0.42 * cr.W * (x < 1 ? Math.exp(-(((x - 1) / 0.16) ** 2)) : Math.exp(-(x - 1) / 0.38));      // stromo od środka, łagodnie na zewnątrz
+        return bowl + rim + DEPTH * 0.55 * cr.P * Math.exp(-((x / 0.17) ** 2));
       });
+      ev.field.k = 1;
       ev.reg = m3Region(c, CR * 2.5);
       ev.CR = CR;
       ev.flash = makeGlowSprite(0xfff2d0, 0.25, 0);
@@ -4315,6 +4415,11 @@ const M3_SCENARIOS = {
       ev.objs.add(ev.flash);
       ev.rings = [0, 1, 2].map(() => { const r = m3Ring(0xffd8a0); r.visible = false; ev.objs.add(r); return r; });
       ev.noise = makeNoise3('ejecta' + Math.random());
+      const fwd = inc.clone().negate().addScaledVector(c, inc.dot(c)).normalize();                      // w tę stronę leciał
+      ev.ejecta = m3W.fx.ejecta({ c, t1, t2, r0: m3SurfR(c), crater: CR, tilt: fwd });
+      ev.ejecta.visible = false;
+      ev.objs.add(ev.ejecta);
+      ev.fires = []; ev.felled = new Set(); ev.fell = new Set(); ev.hot = true;
     },
     update(ev, dt) {
       const T = ev.time, c = ev.c, WARN = 5, HIT = 7;
@@ -4338,37 +4443,79 @@ const M3_SCENARIOS = {
       if (T < HIT) {
         const f = ((T - WARN) / (HIT - WARN)) ** 2;
         ev.rock.position.lerpVectors(ev.from, ev.to, f);
-        ev.glow.material.opacity = 1;
-        ev.glow.scale.setScalar(0.03 + 0.03 * f);
-        ev.trail.visible = true;
-        ev.trail.geometry.attributes.position.setXYZ(0, ev.rock.position.x, ev.rock.position.y, ev.rock.position.z);
-        _w1.lerpVectors(ev.from, ev.to, Math.max(0, f - 0.3));
-        ev.trail.geometry.attributes.position.setXYZ(1, _w1.x, _w1.y, _w1.z);
-        ev.trail.geometry.attributes.position.needsUpdate = true;
+        // świeci dopiero w atmosferze: sprężone powietrze przed skałą rozgrzewa się do tysięcy stopni, a za nią zostaje smuga
+        const heat = 1 - THREE.MathUtils.smoothstep(ev.rock.position.length(), M3_R * 1.12, M3_R * 1.7);
+        ev.glow.material.opacity = 0.3 + 0.7 * heat;
+        ev.glow.scale.setScalar(0.024 + 0.055 * heat);
+        const U = m3W.fx.U; U.uFlash.value.set(ev.rock.position.x, ev.rock.position.y, ev.rock.position.z, 0.35 * heat); U.uFlashC.value.setRGB(1, 0.8, 0.55);
+        if (heat > 0.05) {
+          const pp = ev.prevP || ev.rock.position.clone(), n = Math.min(10, 1 + Math.floor(pp.distanceTo(ev.rock.position) / 0.006));
+          for (let k = 0; k < n; k++) {
+            const q0 = _w2.copy(pp).lerp(ev.rock.position, (k + Math.random()) / n).clone(), jit = () => (Math.random() - 0.5) * 0.004;
+            m3AddPart(ev, makeGlowSprite(k % 2 ? 0xffb050 : 0xfff0c8, 0.02 * (0.4 + heat), 0.9 * heat), q0, _w3.set(jit(), jit(), jit()), 0.35 + 0.35 * Math.random(), { grow: -0.7 });
+            if (k % 2 === 0) m3AddPart(ev, m3Puff(0xb8b0a8, 0.008 + 0.006 * Math.random(), 0.45 * heat), q0, _w3.set(jit(), jit(), jit()), 5 + 3 * Math.random(), { grow: 3.5 });
+          }
+        }
+        ev.prevP = ev.rock.position.clone();
         ev.path.material.opacity = 0.9 * (1 - f);
         return $t('Meteoryt wpada w atmosferę z prędkością ok. 20 km/s i rozgrzewa się do białości');
       }
       if (!ev.hit) {
         ev.hit = true;
-        ev.rock.visible = ev.trail.visible = ev.path.visible = false;
+        m3W.holeN = ((m3W.holeN ?? -1) + 1) % 4; m3W.fx.U.uHole.value[m3W.holeN].set(c.x, c.y, c.z, ev.CR * 1.1);
+        ev.rock.visible = ev.path.visible = false; ev.ejecta.visible = true;
         for (const m of ev.markers) m.visible = false;
-        m3Panic(c, 0.7, 'fall');
-        m3KillTrees(d => d.angleTo(c) < ev.CR * 2.4);
+        m3KillTrees(d => d.angleTo(c) < ev.CR * 1.9);
         for (const P of people) if (P.hidden && P.p.angleTo(c) < ev.CR) P.hidden = false;
         const [t1, t2] = m3Tangents(c);
-        for (let k = 0; k < 26; k++) {             // pył wyrzucony w niebo
-          const a = Math.random() * Math.PI * 2, sp = 0.02 + Math.random() * 0.04;
-          const v = _w1.copy(c).multiplyScalar(0.03 + Math.random() * 0.05).addScaledVector(t1, Math.cos(a) * sp).addScaledVector(t2, Math.sin(a) * sp);
-          const g = 0.35 + Math.random() * 0.2;
-          m3AddPart(ev, m3Puff(new THREE.Color(g, g * 0.88, g * 0.75).getHex(), 0.02, 0.8), ev.to, v, 6 + Math.random() * 4, { drag: 0.5, grow: 5 });
+        for (let k = 0; k < 44; k++) {             // kula ognista: unosi się jak balon, stygnie i zamienia w grzyb pyłu
+          const a = Math.random() * Math.PI * 2, u = Math.random(), sp = 0.006 + 0.018 * Math.random();
+          const hot = k < 18, v = _w1.copy(c).multiplyScalar(hot ? 0.05 + 0.045 * u : 0.03 + 0.075 * u).addScaledVector(t1, Math.cos(a) * sp).addScaledVector(t2, Math.sin(a) * sp);
+          const g = 0.20 + Math.random() * 0.14;
+          const roll = q => {                      // na górze rozpływa się na boki i zawija w dół
+            const lv = q.s.position.length() - ev.to.length(), kk = THREE.MathUtils.smoothstep(lv, 0.05, 0.085);
+            if (kk > 0) q.v.addScaledVector(c, -q.v.dot(c) * Math.min(1, 4 * kk * ev.dt)).addScaledVector(t1, Math.cos(a) * 0.012 * kk * ev.dt).addScaledVector(t2, Math.sin(a) * 0.012 * kk * ev.dt);
+          };
+          if (hot) m3AddPart(ev, makeGlowSprite(k % 3 ? 0xff8a30 : 0xffd890, 0.026 + 0.02 * u, 0.95), ev.to, v, 1.6 + 1.6 * u, { drag: 0.5, grow: 1.6, fn: roll });
+          else m3AddPart(ev, m3Puff(new THREE.Color(g, g * 0.87, g * 0.74).getHex(), 0.030 + 0.018 * u, 0.9), ev.to, v, 6 + Math.random() * 4, { drag: 0.45, grow: 2.6, fn: roll });
+        }
+        for (let k = 0; k < 28; k++) {             // pył pędzący przy ziemi
+          const a = k / 28 * Math.PI * 2, v = _w1.copy(c).multiplyScalar(0.008).addScaledVector(t1, Math.cos(a) * 0.075).addScaledVector(t2, Math.sin(a) * 0.075);
+          m3AddPart(ev, m3Puff(0xa8967c, 0.014, 0.6), ev.to, v, 3 + Math.random(), { drag: 1.1, grow: 3 });
         }
       }
       const q = T - HIT;
       if (!ev.watched && q > 2.2) { ev.watched = true; for (const P of m3PeopleNear(c, 1.2)) m3Watch(P, c, 6); }   // wstają i patrzą na krater
       ev.flash.material.opacity = Math.max(0, 1 - q * 0.8);
-      ev.shake = 0.004 * Math.exp(-q / 1.5);
-      ev.field.k = Math.min(1, q / 0.5);
-      if (q < 0.8) {
+      ev.shake = 0.004 * Math.exp(-q / 1.2);
+      ev.ejecta.material.uniforms.uQ.value = q;
+      const U = m3W.fx.U, sh = 0.42 * Math.pow(q, 0.72);                 // fala uderzeniowa: najpierw naddźwiękowa, potem zwalnia
+      U.uFlash.value.set(ev.to.x * (1 + 0.12 * Math.min(1, q)), ev.to.y * (1 + 0.12 * Math.min(1, q)), ev.to.z * (1 + 0.12 * Math.min(1, q)), 3.2 * Math.exp(-q / 0.35) + 0.5 * Math.exp(-q / 1.8));
+      U.uFlashC.value.setRGB(1, 0.62 + 0.3 * Math.exp(-q), 0.35 + 0.5 * Math.exp(-q / 0.4));
+      U.uShock.value.set(c.x, c.y, c.z, sh); U.uShockK.value = 0.9 * Math.exp(-sh / 0.5) * Math.max(0, 1 - q / 7);
+      U.uSeis.value.set(c.x, c.y, c.z, q); U.uSeisK.value = 0.0032 * Math.min(1, q * 4) * Math.max(0, 1 - q / 6);
+      m3FellTrees(c, sh, 0.3, ev.felled);
+      for (const P of people) if (!P.hidden && !ev.fell.has(P)) { const a = P.p.angleTo(c); if (a < sh && a < 0.75) { ev.fell.add(P); startBehavior(P, 'squat', 1.5 + Math.random()); } }     // podmuch dociera do każdego w innej chwili
+      // las w okolicy płonie
+      if (!ev.lit && q > 0.7) {
+        ev.lit = true;
+        const cand = m3Trees.dirs.filter(d => { const a = d.angleTo(c); return a > ev.CR * 1.9 && a < 0.2; }).slice(0, 14);
+        for (const d of cand) { const f = makeGlowSprite(0xff7a28, 0.012, 0.9); f.position.copy(d).multiplyScalar(m3SurfR(d) + 0.005); f.userData = { p: Math.random() * 9 }; ev.objs.add(f); ev.fires.push(f); }
+      }
+      ev.smT = (ev.smT || 0) - dt;
+      for (const f of ev.fires) { f.material.opacity = Math.max(0, 0.65 + 0.35 * Math.sin(T * 13 + f.userData.p)) * (1 - THREE.MathUtils.smoothstep(q, 9, 14)); }
+      if (ev.fires.length && ev.smT <= 0 && q < 11) { ev.smT = 0.12; const f = ev.fires[Math.floor(Math.random() * ev.fires.length)]; m3AddPart(ev, m3Puff(0x3a3632, 0.007, 0.55), f.position, _w1.copy(f.position).normalize().multiplyScalar(0.02), 3, { drag: 0.3, grow: 3 }); }
+      // krater: dół rośnie, przez chwilę jest za głęboki, potem ściany się osuwają, a środek odbija w górę (tak jak w dużych kraterach)
+      const cr = ev.cr, ss = THREE.MathUtils.smoothstep;
+      cr.R = 0.25 + 0.75 * Math.pow(Math.min(1, q / 1.3), 0.45) + 0.12 * ss(q, 1.3, 2.6);
+      cr.D = 1.5 * Math.pow(Math.min(1, q / 0.9), 0.5) - 0.65 * ss(q, 1.2, 2.6);
+      cr.W = ss(q, 0.25, 1.5); cr.P = ss(q, 1.4, 2.4) * (1 + 0.5 * Math.exp(-Math.max(0, q - 2.4) * 2) * Math.cos((q - 2.4) * 6));
+      for (const i of ev.reg.verts) {              // stopiona skała na dnie krateru stygnie
+        const D = m3W.dirs, x = Math.acos(Math.min(1, D[i * 3] * c.x + D[i * 3 + 1] * c.y + D[i * 3 + 2] * c.z)) / (ev.CR * cr.R);
+        m3W.heat[i] = x < 1.05 ? Math.min(1, 1.25 * (1.05 - x) + 0.25) * Math.exp(-q / (3.2 + 2.5 * (1 - x))) : 0;
+      }
+      m3W.geo.attributes.aHeat.needsUpdate = true;
+      if (q < 5) {
         m3RegionGeometry(ev.reg);
         const D = m3W.dirs, oc = m3W.origCol;
         for (const i of ev.reg.verts) {
@@ -4382,7 +4529,7 @@ const M3_SCENARIOS = {
         m3ApplyColors(ev.reg.verts);
       }
       ev.rings.forEach((r, k) => {
-        const a = (q - k * 0.5) * 0.3;
+        const a = (q - k * 0.35) * 0.55;
         r.visible = a > 0.01 && a < 1.0;
         if (r.visible) { m3SetRing(r, c, a); r.material.opacity = 0.9 * (1 - a); }
       });
@@ -4548,7 +4695,7 @@ const M3_SCENARIOS = {
       const ppm = Math.round(280 + 720 * k), temp = Math.round(15 + 25 * k);
       ev.layer.material.opacity = 0.18 * k;
       if (!ev.hazed && T > 6) { ev.hazed = true; m3SetAtmosphere(40, 0xc8b890, 1.5); }
-      if (!ev.rise && T > 10) { ev.rise = true; m3W.waterGoal.scale = 1.003; }      // poziom mórz rośnie
+      if (!ev.rise && T > 10) { ev.rise = true; m3W.seaRise = 0.003; }      // poziom mórz rośnie
       if (!ev.shade && T > 15) { ev.shade = true; for (const P of people) if (Math.random() < 0.45) m3Shelter(P, 0.3); }
       // kierunek do Słońca (w układzie planety)
       const sunW = m3Helio.getWorldPosition(_w3);
@@ -4682,6 +4829,8 @@ function m3EndEvent() {
   ev.objs.removeFromParent();
   ev.objs.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
   m3W.event = null;
+  const U = m3W.fx.U; U.uSeisK.value = U.uShockK.value = U.uWaveK.value = U.uFlash.value.w = 0;
+  if (ev.hot) { m3W.heat.fill(0); m3W.geo.attributes.aHeat.needsUpdate = true; }
   m3W.shake.position.set(0, 0, 0);
   if (m3W.T < 80) m3UnhideAll();
   m3W.note = m3W.tempNote;
@@ -4704,11 +4853,12 @@ function m3WorldReset() {
     m3Trees.trunks.instanceMatrix.array.set(m3W.treeMat0.t); m3Trees.crowns.instanceMatrix.array.set(m3W.treeMat0.c);
     m3Trees.trunks.instanceMatrix.needsUpdate = m3Trees.crowns.instanceMatrix.needsUpdate = true;
   }
+  m3W.heat.fill(0); m3W.geo.attributes.aHeat.needsUpdate = true;
+  for (const h of m3W.fx.U.uHole.value) h.w = 0;
   setM3Temperature(15);
-  m3W.trans = null;
+  m3W.trans = null; m3W.Tn = 15; m3W.level = 1;
+  m3ApplyClimate(0);
   m3ApplyColors();
-  const w = m3W.water, g = m3W.waterGoal;
-  if (w) { w.material.color.copy(g.color); w.material.opacity = g.opacity; w.material.roughness = g.rough; w.scale.setScalar(1); w.visible = true; }
 }
 
 function updateM3World(dt) {
@@ -4717,41 +4867,30 @@ function updateM3World(dt) {
   // płynna zmiana temperatury
   const tr = m3W.trans;
   if (tr) {
-    tr.t = Math.min(1, tr.t + dt / (tr.dur || 2.5));
-    const e = smooth(tr.t), col = m3W.geo.attributes.color.array;
-    for (let i = 0; i < col.length; i++) col[i] = tr.from[i] + (tr.to[i] - tr.from[i]) * e;
-    m3W.geo.attributes.color.needsUpdate = true;
-    if (tr.t >= 1) m3W.trans = null;
+    tr.t = Math.min(1, tr.t + dt / tr.dur);
+    m3W.Tn = m3AxisMap(tr.from + (tr.to - tr.from) * (tr.dur > 15 ? tr.t : smooth(tr.t)), 1, 0);
+    if (tr.t >= 1) { m3W.Tn = m3W.T; m3W.trans = null; }
   }
-  const w = m3W.water, g = m3W.waterGoal;
-  if (w) {
-    const k = Math.min(1, dt * 1.5);
-    w.material.color.lerp(g.color, k);
-    w.material.opacity += (g.opacity - w.material.opacity) * k;
-    w.material.roughness += (g.rough - w.material.roughness) * k;
-    w.scale.setScalar(w.scale.x + (g.scale - w.scale.x) * k);
-    w.visible = w.material.opacity > 0.02;
-  }
-  // chmury
-  const cm = m3W.cloudMat;
-  cm.opacity += ((m3W.cloudGoal ?? 1) - cm.opacity) * Math.min(1, dt * 0.8);
-  m3Clouds.children[0].visible = cm.opacity > 0.02;
-  // para wodna nad oceanami przy 80°C
-  const steamOn = m3W.T >= 80 && m3W.T < 300;
-  for (const sp of m3W.steam) {
-    sp.visible = steamOn;
-    if (!steamOn) continue;
+  m3ApplyClimate(dt);
+  m3W.fx.setPixels(renderer.xr.isPresenting ? 1800 : renderer.domElement.height);
+  m3Clouds.children[0].visible = m3W.cloudMat.opacity > 0.02;
+  // para wodna nad oceanami: im cieplej, tym więcej – aż woda się skończy
+  const steam = THREE.MathUtils.smoothstep(m3W.Tn, 52, 80) * (1 - THREE.MathUtils.smoothstep(m3W.Tn, 150, 240));
+  m3W.steam.forEach((sp, k) => {
+    sp.visible = steam * m3W.steam.length > k;
+    if (!sp.visible) return;
     const u = sp.userData;
-    u.t = (u.t + dt * 0.25) % 1;
-    sp.position.copy(u.d).multiplyScalar(M3_R * (1.0 + u.t * 0.12));
-    sp.scale.setScalar(0.015 + u.t * 0.04);
+    u.t = (u.t + dt * 0.2) % 1;
+    sp.position.copy(u.d).multiplyScalar(M3_R * (1.0 + 0.085 * (1 - (1 - u.t) ** 2)));       // wznosi się coraz wolniej i rozpływa w chmurę
+    sp.scale.setScalar(0.012 + u.t * 0.055);
     sp.material.opacity = 0.5 * Math.sin(Math.PI * u.t);
-  }
+  });
   // scenariusz
   const ev = m3W.event;
   if (ev) {
     ev.time += dt;
     ev.shake = 0;
+    ev.dt = dt;
     const note = M3_SCENARIOS[ev.type].update(ev, dt);
     m3UpdateParts(ev, dt);
     if (note && note !== m3W.note) { m3W.note = note; }
@@ -5474,7 +5613,11 @@ const SCALE_BUILDERS = {
     const g = new THREE.Group(); g.add(m); return g;
   },
   enceladus() { return sphereVisual(MOONS.saturn.find(m => m.id === 'enceladus'), 0.5); },
-  moon() { return sphereVisual(MOONS.earth[0], 0.5); },
+  moon() {                                            // mapa Księżyca także jako wypukłości: widać kratery i góry
+    const g = sphereVisual(MOONS.earth[0], 0.5);
+    g.traverse(o => { if (o.material && o.material.isMeshStandardMaterial) { o.material.bumpMap = textureLoader.load(TEXTURE_PATH + MOONS.earth[0].texture); o.material.bumpScale = 2.5; o.material.roughness = 1; } });
+    return g;
+  },
   jupiter() { return sphereVisual(BODIES.find(b => b.id === 'jupiter'), 0.5); },
   sun() {
     const g = sphereVisual(BODIES.find(b => b.id === 'sun'), 0.5);
@@ -5663,7 +5806,7 @@ for (const def of SCALE_OBJECTS) {
   model.traverse(o => {
     if (!o.material) return;
     // własne kopie materiałów: znikanie nie może wpływać na inne tryby (np. ludziki z Trybu 3)
-    o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone();
+    o.material = Array.isArray(o.material) ? o.material.map(cloneWithTexture) : cloneWithTexture(o.material);
     for (const m of [].concat(o.material)) {
       m.userData.baseOpacity = m.opacity;
       m.transparent = true;                          // do płynnego znikania
@@ -11803,7 +11946,7 @@ window.solar = {
   shelf2, shelf4, m3Planet, people, universe, galaxies, cosmos, menuMesh, menuTab, floaters, controllers,
   setMode, startFocus, cutItem, glueAll, startGrab, endGrab, updateGrabs, grabs, zoomSystemAround,
   setKnife, updateKnife, tryKnifeCut, grabShelf, setMenuHidden, onPressStart, onPressEnd, startBehavior, startFollow, stopFollow, m3Extras, m3Features, setM3Zoom, rotateM3Planet, m3CosmosParts,
-  m3W, m3StartEvent, m3EndEvent, setM3Temperature, m3Atmo, mwSkyUniforms, mwPivot, jSlow, jSlowAction, jBarPress, jBarDrag, stars, makeGlobeSampler, mwQuatSol,
+  m3W, m3StartEvent, m3EndEvent, setM3Temperature, stepM3: updateM3World, m3Atmo, mwSkyUniforms, mwPivot, jSlow, jSlowAction, jBarPress, jBarDrag, stars, makeGlobeSampler, mwQuatSol,
   models, scaleItems, scaleJump, scaleZoom, m3Surface, layoutMode, mwGoTo, mwZoom, mw, stObjects, stRoot, toggleSheet, mwPath, stProbes, toggleProbes, toggleInside, sr, setSrSpeed, toggleSrShip, srShip, journey, layoutMode10, surfaceAction, atom, atomSet, hist, HIST, histSeek, histSetPlaying, t4, T4_SHAPES, t4Menu, t4SetW, m3Ride, enterSurface, exitSurface, scaleFocusClick, turnAroundFocus, pitchSystem,
   bh, bhInfo, bhSeek, bhMenu, bhTab, bhU, ext: () => ext,
   jWebInfo: () => jObs && jObs.levels.map(l => ({ k: l.k, cell: Math.round(l.cell), R: Math.round(l.R), nodes: l.nodes.length, points: l.pts.geometry.attributes.position.count, on: l.pts.visible, a: +l.mat.uniforms.uAlpha.value.toFixed(3) })),

@@ -619,7 +619,7 @@ void main() {
     earth.uniforms.uExposure.value = expo; tileU.uExposure.value = expo;
     earth.tune(dt);
     tileU.uEye.value.set(...eyePad);
-    tileU.uFade.value = 1 - smooth(5000, 22000, eyeH);
+    tileU.uFade.value = 1 - smooth(3000, 10500, eyeH);
     tile.visible = tileU.uFade.value > 0.001;
     earth.uniforms.uNoDepthNear.value = tile.visible ? 12500 : 0;
     pad.visible = eyeH < 60000;

@@ -37,6 +37,10 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   i stygnie), tornado, tsunami, meteoryt (najpierw kilka sekund ostrzeżenia: tor lotu i miejsce uderzenia),
   start rakiety (znacznik, odliczanie, orbita, ucieczka w kosmos), **Astronauta** (ten sam lot z wnętrza kabiny
   rakiety; po locie wracasz na swoje miejsce), efekt cieplarniany (CO₂ zatrzymuje ciepło).
+  Zjawiska są bliższe prawdy (`modes/m3fx.js`): meteoryt świeci w powietrzu, robi błysk, kulę ognia i grzyb, wyrzuca
+  skały po łukach, fala uderzeniowa kładzie drzewa, a krater ma wał, środkową górkę i stygnące stopione skały; lawa
+  płynie w dół po rzeźbie terenu i zastyga; przy zmianie temperatury śnieg i lód rosną od biegunów i gór, trawa żółknie,
+  morza parują i odsłaniają dno.
   Ludziki reagują: patrzą na zdarzenie, chowają się w domach, uciekają pod górę przed tsunami, przychodzą
   popatrzeć na start rakiety i machają.
   Ludziki idą po rzeźbie terenu (góry, doliny) i omijają morza. Na planecie są 2 wioski (kościół, domy z dachówką)
@@ -643,10 +647,11 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   (błękit), Mie (mgiełka i jasna poświata wokół Słońca) i ozon; 10 próbek wzdłuż promienia, a przepuszczanie
   światła słonecznego z funkcji Chapmana (przybliżenie Schülera, gotowa tabela) – stąd niebo ciemnieje z wysokością,
   zachody są czerwone, a z orbity widać cienki niebieski brzeg. Powierzchnia: mapa świata 8192 px i dokładniejsze
-  wycinki w rejonach pokazów (Floryda, Jukatan, Tonga, Syberia; do ok. 270 m na piksel). Chmury na wysokości 5,5 km
-  z prawdziwych zdjęć satelitów pogodowych: mają grubość, cień na ziemi i cieniowanie od strony Słońca. Do tego światła
+  wycinki w rejonach pokazów (Floryda, Jukatan, Tonga, Syberia; do ok. 270 m na piksel). Chmury
+  z prawdziwych zdjęć satelitów pogodowych mają wysokość (im grubsza chmura, tym wyższa: ok. 1,3–12,8 km, dobrane z jasności,
+  nie zmierzone), więc widać ich boki; rzucają cień na ziemię i na siebie nawzajem. Do tego światła
   miast i błyskawice nocą, odblask Słońca na falach (wzór Coxa–Munka), poświata nocnego nieba i gwiazdy. Gdy gogle
-  nie nadążają, program sam zmniejsza dokładność atmosfery. Ziemia zapisuje głębię, więc
+  nie nadążają, program sam zmniejsza dokładność atmosfery i chmur (najniższy stopień: bez wysokości i cieni chmur). Ziemia zapisuje głębię, więc
   przesłania to, co jest za horyzontem.
 - Przy wyrzutni leży dokładniejsza mapa 24 × 24 km rysowana w kodzie (ocean, plaża, laguny, drogi, stanowisko);
   zanika, gdy wznosisz się powyżej kilku km. Dym to kilkaset billboardów liczonych w shaderze z czasu
@@ -689,9 +694,9 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   fałdy i ich ruch – szum w shaderze. Barwa z wysokości: zieleń tlenu (557,7 nm) z ostrym dolnym brzegiem ok. 100 km,
   czerwień tlenu (630 nm) powyżej 200 km, fiolet azotu na dole w czasie burzy. Kurtyna jest cienka, więc świeci
   najmocniej oglądana z boku (droga w warstwie ∝ 1/cos).
-- **Chmury** (grzyb, kolumna, parasol, pióropusz, kurtyna) to bryły obrotowe pofałdowane szumem w shaderze,
-  z oświetleniem jak w chmurach (rozpraszanie z „zawinięciem”, ciemniejszy spód, jasny brzeg pod światło,
-  własne świecenie) i z krzywizną Ziemi dla chmur o rozmiarach setek km.
+- **Chmury** (grzyb, kolumna, parasol, pióropusz, kurtyna) są przestrzenne (`modes/volcloud.js`):
+  promień idzie krokami przez bryłę z kłębów (szum 3D), zbiera światło i zacienienie od strony Słońca oraz własny żar;
+  uwzględniona jest krzywizna Ziemi dla chmur o rozmiarach setek km.
 - **Oko**: ekspozycja dopasowuje się do jasności błysku – szybko się przymyka (0,1 s), powoli otwiera (ok. 2 s).
 
 ### Tryb 15 – Lądowanie
@@ -770,6 +775,7 @@ lang/               – języki (lang.js, en.js) i samouczek (help.js, help-view
 modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-flight.js (tor lotu), orbit.js (Tryb 14),
                       landing.js (Tryb 15), landing-flight.js (tor powrotu), earth.js (Ziemia z atmosferą,
                       wspólna dla Trybów 13–15), pad-ground.js (teren wokół wyrzutni, Tryby 13 i 15),
+                      volcloud.js (przestrzenne chmury katastrof, Tryb 14), m3fx.js (efekty Trybu 3),
                       quantum.js (Tryb 16), quantum-wave.js (równanie Schrödingera na karcie graficznej),
                       moonland.js (Tryb 17), moon-flight.js (tor lądowania), moon-shaders.js (Księżyc, niebo, grunt)
 lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils, dekoder meshoptimizer), licencja MIT
