@@ -8,7 +8,7 @@
 //  • statek – oś y = nos, +z = brzuch (czarna osłona termiczna), x = y × z; początek w środku dna.
 import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
-import { createEarth, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
+import { createEarth, REGIONS, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
 import { computeFlight, SITE, SHIP, CATCH_Y, CG_Y, PIN_Y, T0, DV } from './landing-flight.js';
 import { createPadGround } from './pad-ground.js';
 
@@ -143,7 +143,7 @@ export function create(ctx) {
   const group = new THREE.Group(); group.name = 'mode17';
   const anchor = new THREE.Group(); group.add(anchor);
   const world = new THREE.Group(); world.matrixAutoUpdate = false; anchor.add(world);
-  const earth = createEarth({ region: { file: 'earth_region_atlantic.jpg', lon0: -98, lon1: -8, lat0: 5, lat1: 50 }, clear: { lat: SITE.lat, lon: SITE.lon, radiusKm: 70 } });
+  const earth = createEarth({ renderer, region: REGIONS.atlantic, fine: REGIONS.florida, clear: { lat: SITE.lat, lon: SITE.lon, radiusKm: 70 } });
   group.add(earth.mesh);
   const disposables = [];
   const keep = x => { disposables.push(x); return x; };
@@ -724,13 +724,10 @@ void main() {
     const eyeR = Math.hypot(...eyeE), eyeH = eyeR - R_EARTH;
     // naświetlenie: w dzień „oko” przymyka się z wysoka, w nocy otwiera
     const muEye = vdot(eyeE, sunE) / eyeR, dipE = Math.sin(-Math.acos(R_EARTH / Math.max(eyeR, R_EARTH + 1)));
-    const dayE = 1.6 * (1 - 0.7 * smooth(15000, 90000, eyeH));
+    const dayE = 1.6 * (1 - 0.79 * smooth(9000, 55000, eyeH));
     const expo = dayE + (3.3 - dayE) * (1 - smooth(dipE - 0.12, dipE + 0.05, muEye));
     earth.uniforms.uExposure.value = expo; tileU.uExposure.value = expo;
-    if (renderer.xr.isPresenting && dt > 0) {
-      S.avgDt = S.avgDt ? S.avgDt * 0.98 + dt * 0.02 : dt;
-      if (S.avgDt > 1 / 60 && S.real > 6 && !S.lowQ) { S.lowQ = true; earth.setQuality(6); }
-    }
+    earth.tune(dt);
     tileU.uEye.value.set(...eyePad);
     tileU.uFade.value = 1 - smooth(5000, 22000, eyeH);
     tile.visible = tileU.uFade.value > 0.001;

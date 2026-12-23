@@ -641,10 +641,12 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 - **Ziemia** (`modes/earth.js`): dla każdego piksela promień od oka przecina kulę o promieniu 6371 km (wzór bez
   odejmowania wielkich liczb, więc działa i 2 m nad ziemią, i na orbicie). Atmosfera: rozpraszanie Rayleigha
   (błękit), Mie (mgiełka i jasna poświata wokół Słońca) i ozon; 10 próbek wzdłuż promienia, a przepuszczanie
-  światła słonecznego z funkcji Chapmana (przybliżenie Schülera) – stąd niebo ciemnieje z wysokością,
-  zachody są czerwone, a z orbity widać cienki niebieski brzeg. Dalej: tekstura dnia (Blue Marble), dokładniejszy
-  wycinek Florydy i Atlantyku, warstwa chmur na wysokości 5,5 km (widać ich spód z dołu i wierzch z góry), światła
-  miast po ciemnej stronie, odblask Słońca na wodzie i gwiazdy na czarnym niebie. Ziemia zapisuje głębię, więc
+  światła słonecznego z funkcji Chapmana (przybliżenie Schülera, gotowa tabela) – stąd niebo ciemnieje z wysokością,
+  zachody są czerwone, a z orbity widać cienki niebieski brzeg. Powierzchnia: mapa świata 8192 px i dokładniejsze
+  wycinki w rejonach pokazów (Floryda, Jukatan, Tonga, Syberia; do ok. 270 m na piksel). Chmury na wysokości 5,5 km
+  z prawdziwych zdjęć satelitów pogodowych: mają grubość, cień na ziemi i cieniowanie od strony Słońca. Do tego światła
+  miast i błyskawice nocą, odblask Słońca na falach (wzór Coxa–Munka), poświata nocnego nieba i gwiazdy. Gdy gogle
+  nie nadążają, program sam zmniejsza dokładność atmosfery. Ziemia zapisuje głębię, więc
   przesłania to, co jest za horyzontem.
 - Przy wyrzutni leży dokładniejsza mapa 24 × 24 km rysowana w kodzie (ocean, plaża, laguny, drogi, stanowisko);
   zanika, gdy wznosisz się powyżej kilku km. Dym to kilkaset billboardów liczonych w shaderze z czasu
@@ -782,9 +784,10 @@ textures/           – tekstury planet (patrz textures/README.md); textures/ear
 - **Tekstury:** Solar System Scope (<https://www.solarsystemscope.com/textures/>), licencja **CC BY 4.0**.
   Księżyc, Wenus, Mars, Jowisz i Neptun – tekstury przeliczone z modeli 3D dostarczonych przez autora projektu (pliki w `textures/`).
   Pluton: NASA/JHUAPL/SwRI (New Horizons), domena publiczna.
-  Ziemia z bliska (`textures/earth/`, w repozytorium): NASA Blue Marble Next Generation (topografia i batymetria,
-  grudzień 2004; NASA Earth Observatory, domena publiczna); światła nocne i chmury – Solar System Scope (CC BY 4.0,
-  na podstawie danych NASA); maska wody – z przykładów three.js (MIT).
+  Ziemia z bliska (`textures/earth/`, w repozytorium): NASA Blue Marble Next Generation (NASA Earth Observatory,
+  domena publiczna); chmury – satelity NOAA GOES-16/18 i JMA Himawari-9 (NOAA Open Data), uzupełnione z Solar System
+  Scope; wycinki – © ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA
+  WorldCover consortium (CC BY 4.0); światła nocne – Solar System Scope (CC BY 4.0); maska wody – three.js (MIT).
   Plików tekstur nie ma w repozytorium. Jak je pobrać i nazwać, opisuje [`textures/README.md`](textures/README.md).
   Bez nich aplikacja działa na kolorowych teksturach zastępczych.
 - **Modele 3D:** Ziemia, mała planeta, ludzik (animacje Mixamo) i modele w `models/assets/` wygenerowane w Meshy AI (pliki od autora projektu), uproszczone

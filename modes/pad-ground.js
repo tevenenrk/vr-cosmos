@@ -2,7 +2,7 @@
 // Wspólny dla trybów „Start rakiety” i „Lądowanie”. Kafel leży w układzie wyrzutni (x = wschód, y = góra, z = południe)
 // i jest wygięty zgodnie z krzywizną Ziemi; daleko od środka płynnie znika (dalej widać już kulę Ziemi z earth.js).
 import * as THREE from 'three';
-import { R_EARTH } from './earth.js';
+import { R_EARTH, FILM } from './earth.js';
 
 export function createPadGround({ makeCanvas, canvasTexture, keep, extra = null }) {
   // ---------------------------------------------------------------- teren przy wyrzutni (mapa z kodu, 24 × 24 km)
@@ -88,6 +88,7 @@ void main() { vUv = uv; vPos = position; gl_Position = projectionMatrix * modelV
       fragmentShader: `#include <common>
 #include <logdepthbuf_pars_fragment>
 uniform sampler2D uMap; uniform vec3 uE, uSky, uHaze, uSun, uEye; uniform float uFade, uExposure;
+${FILM}
 varying vec2 vUv; varying vec3 vPos;
 void main() {
   #include <logdepthbuf_fragment>
@@ -97,8 +98,7 @@ void main() {
   float d = distance(vPos, uEye);
   L = mix(L, uHaze, 1.0 - exp(-d / 26000.0));
   float a = (1.0 - smoothstep(8000.0, 11800.0, length(vPos.xz))) * uFade;
-  vec3 o = 1.0 - exp(-L * uExposure);
-  gl_FragColor = vec4(pow(o, vec3(1.0 / 2.2)), a);
+  gl_FragColor = vec4(film(L * uExposure), a);
 }`,
     });
     const m = new THREE.Mesh(geo, mat);

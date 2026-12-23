@@ -13,7 +13,7 @@
 //  • użytkownik – grupa `anchor` w miejscu oczu; świat przesuwamy tak, żeby wybrany punkt widzenia wypadał w oczach.
 import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
-import { createEarth, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
+import { createEarth, REGIONS, FILM, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
 
 const DEG = Math.PI / 180;
 const OMEGA_E = 7.2921159e-5;            // obrót Ziemi [rad/s]
@@ -161,7 +161,7 @@ const SCEN = [
     id: 'aurora', name: $t('Zorza polarna'), short: $t('Zorza'), place: $t('nad Kanadą, noc'),
     site: { lat: 55.5, lon: -96 }, pass: { lat: 51.2, lon: -98, asc: true }, tPass: 600,
     t0: 0, t1: 1500, tau: 1e6, speed: 5, night: true, clear: 1, sun: { day: [30, 160], night: [-48, 0] },
-    expo: { day: 0.5, night: 3.2 }, look: 160e3,
+    expo: { day: 0.34, night: 3.2 }, look: 160e3,
     views: { over: { d: 380e3, az: 190, h: H_ISS }, side: { d: 1500e3, az: 180, h: H_ISS }, low: { d: 330e3, az: 180, h: 2, sub: $t('z ziemi') }, sat: { d: 1700e3, az: 170, h: 4500e3, site: [63, -95] } },
     events: [
       { t: 0, bar: $t('Łuk'), title: $t('Spokojny łuk zorzy'), text: $t('Na północy świeci zielony łuk. Elektrony z wiatru słonecznego, prowadzone przez pole magnetyczne Ziemi, wpadają w atmosferę i na wysokości ok. 100 km pobudzają tlen – ten świeci na zielono (557,7 nm).') },
@@ -176,9 +176,9 @@ const SCEN = [
   {
     id: 'volcano', name: $t('Wulkan Hunga Tonga'), short: $t('Wulkan'), place: $t('Pacyfik, 15 I 2022, popołudnie'),
     site: { lat: -20.55, lon: -175.39 }, pass: { lat: -16.6, lon: -179.2, asc: true }, tPass: 1200,
-    region: { file: 'earth_region_tonga.jpg', lon0: -180, lon1: -160, lat0: -32, lat1: -10 },
+    region: REGIONS.tonga, fine: REGIONS.tongaisl,
     t0: -30, t1: 5400, tau: 600, speed: 30, night: false, clear: 60e3, sun: { day: [22, 248], night: [-35, 260] },
-    expo: { day: 0.5, night: 3.4 }, look: 25e3,
+    expo: { day: 0.34, night: 3.4 }, look: 25e3,
     views: { over: { d: 420e3, az: 300, h: H_ISS }, side: { d: 1500e3, az: 330, h: H_ISS }, low: { d: 260e3, az: 290, h: 11000, sub: $t('z samolotu') }, sat: { d: 900e3, az: 320, h: 4000e3 } },
     events: [
       { t: -30, title: $t('Wulkan pod wodą'), text: $t('Hunga Tonga–Hunga Haʻapai to wulkan prawie całkiem pod wodą, ok. 65 km od stolicy Tonga. 15 stycznia 2022 o 17:14 czasu miejscowego nastąpił najsilniejszy wybuch od ponad stu lat.') },
@@ -194,9 +194,9 @@ const SCEN = [
   {
     id: 'nuke1', name: $t('Wybuch 1 Mt'), short: $t('Bomba 1 Mt'), place: $t('nad zaśnieżoną, bezludną tajgą'), W: 1000,
     site: { lat: 58.5, lon: 98 }, pass: { lat: 51.5, lon: 94.5, asc: true }, tPass: 150,
-    region: { file: 'earth_region_siberia.jpg', lon0: 84, lon1: 114, lat0: 50, lat1: 66 },
+    region: REGIONS.siberia,
     t0: -20, t1: 1500, tau: 40, speed: 1, night: false, clear: 110e3, sun: { day: [34, 165], night: [-30, 340] },
-    expo: { day: 0.5, night: 3.4 }, look: 10e3,
+    expo: { day: 0.34, night: 3.4 }, look: 10e3,
     views: { over: { d: 200e3, az: 245, h: H_ISS }, side: { d: 900e3, az: 225, h: H_ISS }, low: { d: 110e3, az: 250, h: 10000, sub: $t('z samolotu') }, sat: { d: 400e3, az: 220, h: 2000e3 } },
     events: [
       { t: -20, title: $t('Przed wybuchem'), text: $t('Próbny wybuch bomby o mocy 1 megatony (ok. 70 razy silniejszej niż w Hiroszimie) – w powietrzu, 2,4 km nad bezludną tajgą. Takiej mocy było wiele głowic z czasów zimnej wojny.') },
@@ -212,9 +212,9 @@ const SCEN = [
   {
     id: 'nuke50', name: $t('Car-bomba 50 Mt'), short: $t('Car-bomba'), place: $t('nad zaśnieżoną, bezludną tajgą'), W: 50000,
     site: { lat: 58.5, lon: 98 }, pass: { lat: 51.5, lon: 94.5, asc: true }, tPass: 240,
-    region: { file: 'earth_region_siberia.jpg', lon0: 84, lon1: 114, lat0: 50, lat1: 66 },
+    region: REGIONS.siberia,
     t0: -20, t1: 1500, tau: 60, speed: 1, night: false, clear: 160e3, sun: { day: [34, 165], night: [-30, 340] },
-    expo: { day: 0.5, night: 3.4 }, look: 30e3,
+    expo: { day: 0.34, night: 3.4 }, look: 30e3,
     views: { over: { d: 350e3, az: 245, h: H_ISS }, side: { d: 1300e3, az: 225, h: H_ISS }, low: { d: 330e3, az: 250, h: 12000, sub: $t('z samolotu') }, sat: { d: 600e3, az: 220, h: 2500e3 } },
     events: [
       { t: -20, title: $t('Przed wybuchem'), text: $t('Car-bomba (30 X 1961, Nowa Ziemia) – największy wybuch w historii: ok. 50 Mt, ok. 3300 razy więcej niż w Hiroszimie. Tu dla porównania – nad tą samą tajgą, na wysokości 4 km.') },
@@ -229,9 +229,9 @@ const SCEN = [
   {
     id: 'impact', name: $t('Planetoida Chicxulub'), short: $t('Planetoida'), place: $t('Jukatan, 66 mln lat temu'),
     site: { lat: 21.4, lon: -89.5 }, pass: { lat: 24.5, lon: -78.5, asc: false }, tPass: 50,
-    region: { file: 'earth_region_atlantic.jpg', lon0: -98, lon1: -8, lat0: 5, lat1: 50 },
+    region: REGIONS.atlantic, fine: REGIONS.yucatan,
     t0: -45, t1: 7200, tau: 40, speed: 1, night: false, clear: 150e3, sun: { day: [48, 140], night: [-40, 300] },
-    expo: { day: 0.5, night: 3.4 }, look: 60e3,
+    expo: { day: 0.34, night: 3.4 }, look: 60e3,
     views: { over: { d: 1200e3, az: 120, h: H_ISS }, side: { d: 2600e3, az: 110, h: H_ISS }, low: { d: 800e3, az: 120, h: 11000, sub: $t('z samolotu') }, sat: { d: 2500e3, az: 120, h: 9000e3 } },
     events: [
       { t: -45, bar: $t('Nadlot'), title: $t('Nadlatuje'), text: $t('Ok. 66 mln lat temu. Kamień o średnicy ok. 10 km (wyższy niż Mount Everest) leci z prędkością ok. 20 km/s – z orbity widać go na tle Ziemi. Nadlatuje od północnego wschodu pod kątem ok. 60°.') },
@@ -249,7 +249,7 @@ const SCEN = [
     id: 'moon', name: $t('Księżyc spada na Ziemię'), short: $t('Księżyc'), place: $t('eksperyment myślowy, nad Afryką'),
     site: { lat: 12, lon: 20 }, pass: { lat: 32, lon: 27, asc: true }, tPass: -200, defView: 2,
     t0: -14400, t1: 14400, tau: 500, speed: 100, auto: [[-150, 10], [900, 100]], night: false, clear: 1, sun: { day: [38, 250], night: [-35, 80] },
-    expo: { day: 0.5, night: 3.4 }, look: 0,
+    expo: { day: 0.34, night: 3.4 }, look: 0,
     views: { over: { d: 4000e3, az: 200, h: 20000e3, sub: $t('20 tys. km') }, side: { d: 8500e3, az: 265, h: 30000e3, sub: $t('30 tys. km') }, low: { d: 3200e3, az: 200, h: 2, sub: $t('z ziemi') }, sat: { d: 6000e3, az: 300, h: 75000e3, sub: $t('75 tys. km') } },
     events: [
       { t: -14400, bar: $t('Spadek'), title: $t('Księżyc spada'), text: $t('Eksperyment myślowy: Księżyc nagle stracił prędkość na orbicie. Nic już nie „ucieka” w bok, więc spada prosto na Ziemię – cały upadek z 384 tys. km trwałby prawie 5 dni. Oglądamy ostatnie 4 godziny: Księżyc jest 71 tys. km od środka Ziemi i leci 3 km/s.') },
@@ -288,7 +288,8 @@ vec2 vor(vec3 p) {
   }
   return vec2(sqrt(d1), sqrt(d2));
 }`;
-const TONE = /* glsl */`vec4 tone(vec3 L, float e, float a) { return vec4(pow(1.0 - exp(-L * e), vec3(1.0 / 2.2)), a); }`;
+const TONE = /* glsl */`${FILM}
+vec4 tone(vec3 L, float e, float a) { return vec4(film(L * e), a); }`;
 
 // Chmura jako bryła z siatki: kształt (dwa warianty – przejście uMorph), pofałdowanie szumem, cieniowanie jak w chmurach:
 // światło Słońca z „zawinięciem” (rozpraszanie), ciemniejszy spód, jaśniejszy brzeg pod światło, własne świecenie (żar).
@@ -363,10 +364,9 @@ export function create(ctx) {
   const group = new THREE.Group(); group.name = 'mode16';
   const anchor = new THREE.Group(); group.add(anchor);
   const world = new THREE.Group(); world.matrixAutoUpdate = false; anchor.add(world);
-  const earth = createEarth({ fx: true });
+  const earth = createEarth({ renderer, fx: true });
   group.add(earth.mesh);
   const EU = earth.uniforms;
-  EU.uAirglow.value = 0.022;
 
   // ---------------------------------------------------------------- układ „miejsca” bieżącego scenariusza
   let F = null;                    // { E0, B, south, toS, dirS, fromS, m, sc }
@@ -924,7 +924,7 @@ void main() {
     orbit = makeOrbit(sc, S.tPass);
     if (!keepView) S.view = 0;
     if (sc.defView !== undefined) S.view = sc.defView;
-    if (sc.region) earth.setRegion(sc.region);
+    earth.setRegion(sc.region || null, sc.fine || null);
     const [x, y, z] = F.E0.map(v => v / R_EARTH);
     EU.uFxC.value.set(x, y, z);
     EU.uClear.value.set(x, y, z, ang(sc.clear || 1e-3));
@@ -1268,11 +1268,7 @@ void main() {
       const lit = 0.06 + 0.5 * smooth(-0.15, 0.3, vdot(vnorm(eyeE), sunE)) + Math.min(0.5, flashAtEye * 0.05);
       for (const m of cupola.mats) m.color.setScalar(Math.min(1, lit));
     }
-    // gdy gogle nie nadążają – mniej próbek atmosfery
-    if (renderer.xr.isPresenting && dt > 0) {
-      S.avgDt = S.avgDt ? S.avgDt * 0.98 + dt * 0.02 : dt;
-      if (S.avgDt > 1 / 60 && S.real > 6 && !S.lowQ) { S.lowQ = true; earth.setQuality(6); }
-    }
+    earth.tune(dt);
     screen.m.visible = S.info;
     S.hudT -= dt;
     if (S.info && S.hudT <= 0) { S.hudT = 0.25; drawScreen(); }

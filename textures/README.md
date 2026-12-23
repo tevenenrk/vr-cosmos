@@ -42,11 +42,17 @@ zapisz jako JPG i nazwij `2k_pluto.jpg`.
 Otwórz repozytorium na github.com, wejdź do folderu `textures`, kliknij **Add file → Upload files**,
 przeciągnij pliki i kliknij **Commit changes** (na tej samej gałęzi, z której działa GitHub Pages).
 
-## Ziemia z bliska – folder `earth/` (Tryby 13 i 14, już w repozytorium)
+## Ziemia z bliska – folder `earth/` (Tryby 13–15, już w repozytorium)
 | Plik | Zawartość | Źródło |
 |---|---|---|
-| `earth_day_4k.jpg` | Ziemia w dzień, 4096×2048 | NASA Blue Marble Next Generation (topografia + batymetria, grudzień 2004), domena publiczna |
-| `earth_region_atlantic.jpg` | dokładniejszy wycinek: dł. 98°W–8°W, szer. 5°N–50°N (Floryda, Atlantyk), ok. 2,4 km na piksel | jw. (z wersji 21600 px) |
-| `earth_region_siberia.jpg` | wycinek: dł. 84°E–114°E, szer. 50°N–66°N (tajga, Tryb 14 – wybuchy), ok. 2,4 km na piksel | jw. |
-| `earth_region_tonga.jpg` | wycinek: dł. 180°W–160°W, szer. 32°S–10°S (Tonga, Tryb 14 – wulkan), ok. 2,4 km na piksel | jw. |
-| `earth_aux_4k.jpg` | kanały: R = światła miast nocą, G = chmury, B = ląd (255) / woda (0) | Solar System Scope (CC BY 4.0) – noc i chmury; three.js (MIT) – maska wody |
+| `earth_lum8k_*.jpg` (8 kafelków) | jasność powierzchni, 8192×4096 | NASA Blue Marble Next Generation, domena publiczna (ocean przyciemniony, bez rysunku dna) |
+| `earth_color_2k.jpg` | kolor powierzchni, 2048×1024 | jw. |
+| `earth_cloud8k_*.jpg` (8 kafelków) | prawdziwe chmury z 20 IV 2023, 8192×4096 | satelity NOAA GOES-16, GOES-18 i JMA Himawari-9 (NOAA Open Data na AWS); Europa, Afryka i bieguny: Solar System Scope (CC BY 4.0). Nad Syberią chmury usunięte |
+| `earth_atlantic.webp` | wycinek 98°W–8°W, 5–50°N, ok. 2,4 km/piksel; kanał alfa = chmury | Blue Marble + GOES-16 |
+| `earth_florida.webp`, `earth_yucatan.webp` | ok. 430 m/piksel; alfa = chmury | Sentinel-2 (ESA WorldCover 2021, CC BY 4.0) + GOES-16 |
+| `earth_tongaisl.webp`, `earth_tonga.webp` | ok. 270 m i 1,1 km/piksel; alfa = chmury | jw., GOES-18 |
+| `earth_siberia.webp` | 66–114°E, 46–66°N, ok. 0,9 km/piksel, bez chmur | Sentinel-2 (jw.); śnieg na rzekach i polanach dodany obliczeniowo |
+| `earth_aux_4k.jpg` | kanały: R = światła miast nocą, G = chmury (zapas), B = ląd / woda | Solar System Scope (CC BY 4.0); three.js (MIT) – maska wody |
+| `earth_day_4k.jpg` | Ziemia w dzień, 4096×2048 (Tryb 17) | Blue Marble |
+
+Wymagany podpis: „© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium”.

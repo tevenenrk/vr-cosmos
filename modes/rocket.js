@@ -9,7 +9,7 @@
 //    widzenia (kabina, pościg, widz na ziemi, kamera na rakiecie) wypadał w Twoich oczach.
 import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
-import { createEarth, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
+import { createEarth, REGIONS, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
 import { computeFlight, LAUNCH, T_START, T_END, STEER } from './rocket-flight.js';
 import { createPadGround, mulberry } from './pad-ground.js';
 
@@ -138,7 +138,7 @@ export function create(ctx) {
   const group = new THREE.Group(); group.name = 'mode15';
   const anchor = new THREE.Group(); group.add(anchor);
   const world = new THREE.Group(); world.matrixAutoUpdate = false; anchor.add(world);
-  const earth = createEarth({ region: { file: 'earth_region_atlantic.jpg', lon0: -98, lon1: -8, lat0: 5, lat1: 50 }, clear: { lat: LAUNCH.lat, lon: LAUNCH.lon, radiusKm: 70 } });
+  const earth = createEarth({ renderer, region: REGIONS.atlantic, fine: REGIONS.florida, clear: { lat: LAUNCH.lat, lon: LAUNCH.lon, radiusKm: 70 } });
   group.add(earth.mesh);
   const disposables = [];
   const keep = x => { disposables.push(x); return x; };
@@ -615,13 +615,9 @@ void main() {
     earth.update(eyePos, eyeE, _w2e, sunE);
     const eyeH = Math.hypot(...eyeE) - R_EARTH;
     // z wysoka Ziemia w pełnym słońcu jest bardzo jasna – oko (i kamera) „przymyka się”
-    const expo = (S.dusk ? SKY_DUSK : SKY_DAY).exposure * (1 - 0.7 * smooth(15000, 90000, eyeH));
+    const expo = (S.dusk ? SKY_DUSK : SKY_DAY).exposure * (1 - 0.79 * smooth(9000, 55000, eyeH));
     earth.uniforms.uExposure.value = expo; tileU.uExposure.value = expo;
-    // gdy gogle nie nadążają (średnio < 60 klatek/s przez kilka sekund) – mniej próbek atmosfery
-    if (renderer.xr.isPresenting && dt > 0) {
-      S.avgDt = S.avgDt ? S.avgDt * 0.98 + dt * 0.02 : dt;
-      if (S.avgDt > 1 / 60 && S.real > 6 && !S.lowQ) { S.lowQ = true; earth.setQuality(6); }
-    }
+    earth.tune(dt);
     tileU.uEye.value.set(...eyePad);
     tileU.uFade.value = 1 - smooth(5000, 22000, eyeH);
     tile.visible = tileU.uFade.value > 0.001;

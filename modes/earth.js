@@ -2,6 +2,8 @@
 // Ziemia nie jest siatką trójkątów: dla każdego piksela liczymy promień od oka do kuli (analitycznie),
 // a potem światło rozproszone w atmosferze (Rayleigh = błękit nieba, Mie = mgiełka i poświata wokół Słońca).
 // Dzięki temu ta sama Ziemia wygląda dobrze z wyrzutni (niebo nad głową) i z orbity (cienki niebieski brzeg).
+// Powierzchnia: mapa świata 8192 px (jasność; kolor 2048 px), a w rejonach pokazów wycinki 4096 px (do ok. 270 m/piksel).
+// Chmury: prawdziwe, z satelitów pogodowych NOAA (20 IV 2023); mają grubość, rzucają cień i są cieniowane od strony Słońca.
 import * as THREE from 'three';
 
 export const R_EARTH = 6371000;
@@ -28,6 +30,19 @@ export function sunDir(latDeg, lonDeg, elevDeg, azDeg) {
   return [0, 1, 2].map(i => b.east[i] * c[0] + b.up[i] * c[1] + b.north[i] * c[2]);
 }
 
+// wspólna „klisza” (naświetlenie -> kolor na ekranie): lekko mocniejszy kontrast, jak na zdjęciach z orbity
+export const FILM = /* glsl */`vec3 film(vec3 x) { vec3 c = pow(1.0 - exp(-max(x, 0.0)), vec3(1.0 / 2.2)); return mix(c, c * c * (3.0 - 2.0 * c), 0.35); }`;
+
+// wycinki dokładniejszych map (kolor + chmury w kanale alfa); clouds: false = bezchmurnie (syberyjski wyż), z łagodnym przejściem do reszty świata
+export const REGIONS = {
+  atlantic: { file: 'earth_atlantic.webp', lon0: -98, lon1: -8, lat0: 5, lat1: 50 },
+  florida: { file: 'earth_florida.webp', lon0: -88, lon1: -72, lat0: 24, lat1: 32 },
+  yucatan: { file: 'earth_yucatan.webp', lon0: -98, lon1: -82, lat0: 17, lat1: 25 },
+  siberia: { file: 'earth_siberia.webp', lon0: 66, lon1: 114, lat0: 46, lat1: 66, clouds: false },
+  tonga: { file: 'earth_tonga.webp', lon0: -180, lon1: -160, lat0: -32, lat1: -10 },
+  tongaisl: { file: 'earth_tongaisl.webp', lon0: -180, lon1: -170, lat0: -23, lat1: -18 },
+};
+
 const VERT = /* glsl */`#include <common>
 #include <logdepthbuf_pars_vertex>
 varying vec3 vDir;
@@ -44,10 +59,11 @@ uniform mat3 uW2E;          // kierunek w scenie -> układ Ziemi (ECEF)
 uniform vec3 uUp;           // kierunek od środka Ziemi do oka (ECEF)
 uniform float uH;           // wysokość oka nad poziomem morza [m]
 uniform vec3 uSun;          // kierunek na Słońce (ECEF)
-uniform sampler2D uDay, uAux, uReg;
-uniform vec4 uRegRect;      // wycinek dokładniejszej mapy: dł0, szer0, dł1, szer1 [rad]
+uniform sampler2D uDay, uAux, uReg, uFine, uLum, uCloud, uDet, uLut;
+uniform vec4 uRegRect, uFineRect;      // wycinki dokładniejszych map: dł0, szer0, dł1, szer1 [rad]
+uniform vec4 uHas;          // czy wczytane: jasność 8k, chmury 8k; szerokość przejścia chmur z wycinka na mapę świata [m]: duży, mały (0 = nie wczytany)
 uniform vec4 uClear;        // rejon bez chmur (pogoda startowa): kierunek xyz, promień kątowy [rad]
-uniform float uExposure, uStars, uCloudK, uNight, uTime, uNoDepthNear;
+uniform float uExposure, uStars, uCloudK, uNight, uTime, uNoDepthNear, uGlow, uClock;
 #ifdef EARTH_FX
 // efekty scenariuszy z orbity (wybuch, wulkan, uderzenie planetoidy, zorza)
 uniform vec3 uFxC;          // środek zdarzenia (kierunek ECEF)
@@ -59,7 +75,6 @@ uniform vec4 uWave;         // fala na wodzie (tsunami): promień kątowy, szero
 uniform vec4 uOcc;          // cień płaskiej chmury nad zdarzeniem: wysokość [m], promień [m], krycie
 uniform vec4 uSkyFx;        // żarzące się niebo (powrót wyrzuconej skały): czoło [rad], jasność, szerokość zaniku [rad]
 uniform vec4 uCrater;       // krater: promień kątowy, jasność stopionej skały
-uniform float uAirglow;     // zielona poświata nocnego nieba (ok. 95 km)
 #endif
 varying vec3 vDir;
 
@@ -72,16 +87,9 @@ const float BMS = 3.996e-6, BME = 4.44e-6;
 const vec3 BO = vec3(0.65e-6, 1.881e-6, 0.085e-6);   // ozon (pochłania żółć – głębszy błękit, purpura o zmierzchu)
 const float SUNI = 22.0;
 
-// funkcja Chapmana (przybliżenie Schülera): grubość optyczna od wysokości h do kosmosu pod kątem (w jednostkach wys. skali)
-float chap(float X, float h, float c) {
-  float s = sqrt(X + h);
-  if (c >= 0.0) return s / (s * c + 1.0) * exp(-h);
-  float x0 = sqrt(max(0.0, 1.0 - c * c)) * (X + h);
-  return 2.0 * sqrt(x0) * exp(min(X - x0, 60.0)) - s / (1.0 - s * c) * exp(-h);
-}
+// światło Słońca po przejściu przez atmosferę do wysokości h, mu = cos kąta od pionu (gotowa tabela, liczona raz w JS)
 vec3 sunTrans(float h, float mu) {
-  float cr = chap(RE / HR, h / HR, mu), cm = chap(RE / HM, h / HM, mu);
-  return exp(-(BR + BO * 0.6) * HR * cr - BME * HM * cm);
+  return textureLod(uLut, vec2(sqrt(clamp((mu + 0.2) / 1.2, 0.0, 1.0)) * (255.0 / 256.0) + 0.5 / 256.0, sqrt(clamp(h / HA, 0.0, 1.0)) * (63.0 / 64.0) + 0.5 / 64.0), 0.0).rgb;
 }
 float hash13(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float vnoise(vec3 p) {
@@ -89,15 +97,74 @@ float vnoise(vec3 p) {
   return mix(mix(mix(hash13(i), hash13(i + vec3(1, 0, 0)), f.x), mix(hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), f.x), mix(hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-vec4 texLL(sampler2D t, vec2 uv) {        // próbkowanie mapy bez szwu na 180° długości
-  vec2 dx = dFdx(uv), dy = dFdy(uv);
-  vec2 u2 = vec2(fract(uv.x + 0.5), uv.y);
-  vec2 dx2 = dFdx(u2), dy2 = dFdy(u2);
-  if (abs(dx2.x) + abs(dy2.x) < abs(dx.x) + abs(dy.x)) { dx = dx2; dy = dy2; }
-  return textureGrad(t, uv, dx, dy);
+// Gdzie na mapie jest piksel i jak duży kawałek mapy zajmuje (liczone z geometrii – bez szwów i bez migotania na brzegach).
+struct Spot { vec2 ll, gx, gy; float px; };       // dł./szer. [rad], pochodne w dwóch kierunkach ekranu, wielkość piksela na ziemi [m]
+Spot spotAt(vec3 n, vec3 d, float t, float pa) {
+  float ct = max(-dot(d, n), 0.03), cl = max(sqrt(n.x * n.x + n.y * n.y), 1e-3);
+  vec3 E = vec3(-n.y, n.x, 0.0) / cl, N = cross(n, E);
+  vec3 v = d + n * ct; float lv = length(v); v = lv > 1e-3 ? v / lv : E;
+  float f = t * pa / RE;
+  vec2 va = vec2(dot(v, E) / cl, dot(v, N));
+  vec3 w = cross(n, v); vec2 vb = vec2(dot(w, E) / cl, dot(w, N));
+  Spot s; s.ll = vec2(atan(n.y, n.x), asin(clamp(n.z, -1.0, 1.0)));
+  s.gx = va * f / ct; s.gy = vb * f; s.px = t * pa / sqrt(ct);
+  return s;
 }
-#ifdef EARTH_FX
-// długość odcinka promienia [0, tEnd] wewnątrz kuli o promieniu RE+hq (r = |oko|, b = cos kąta od pionu)
+const vec2 LL2UV = vec2(0.15915494, 0.31830989);
+float rectW(vec4 rc, vec2 ll, float edge, out vec2 uv) {
+  uv = (ll - rc.xy) / (rc.zw - rc.xy);
+  vec2 e = min(uv, 1.0 - uv) * (rc.zw - rc.xy) * RE;
+  return smoothstep(0.0, edge, min(e.x, e.y));
+}
+vec3 srgb2lin(vec3 c) { return c * c * (0.75 + 0.25 * c); }
+vec3 groundMap(Spot s) {
+  vec2 uv; vec3 c = vec3(0.0); float left = 1.0;
+  float w = rectW(uFineRect, s.ll, 9e4, uv);
+  if (w > 0.0) { vec2 k = 1.0 / (uFineRect.zw - uFineRect.xy); c = srgb2lin(textureGrad(uFine, uv, s.gx * k, s.gy * k).rgb) * w; left = 1.0 - w; }
+  if (left > 0.0) {
+    w = rectW(uRegRect, s.ll, 9e4, uv);
+    if (w > 0.0) { vec2 k = 1.0 / (uRegRect.zw - uRegRect.xy); c += srgb2lin(textureGrad(uReg, uv, s.gx * k, s.gy * k).rgb) * w * left; left *= 1.0 - w; }
+    if (left > 0.0) {
+      uv = s.ll * LL2UV + 0.5;
+      vec3 g = textureGrad(uDay, uv, s.gx * LL2UV, s.gy * LL2UV).rgb;
+      if (uHas.x > 0.0) {                       // kolor z małej mapy, szczegóły (jasność) z dużej
+        float y = textureGrad(uLum, uv, s.gx * LL2UV, s.gy * LL2UV).r, yc = dot(g, vec3(0.299, 0.587, 0.114));
+        g = clamp(g * ((y + 0.01) / (yc + 0.01)), 0.0, 1.0);
+      }
+      c += srgb2lin(g) * left;
+    }
+  }
+  return c;
+}
+float gTexel;                                    // rozdzielczość ostatnio czytanej mapy chmur [m]
+float cloudMap(Spot s) {
+  vec2 uv; float a = 0.0, left = 1.0, w = 0.0; gTexel = 4900.0;
+  if (uHas.w > 0.0) {
+    w = rectW(uFineRect, s.ll, uHas.w, uv);
+    if (w > 0.0) { vec2 k = 1.0 / (uFineRect.zw - uFineRect.xy); a = textureGrad(uFine, uv, s.gx * k, s.gy * k).a * w; left = 1.0 - w; gTexel = mix(gTexel, 450.0, w); }
+  }
+  if (left > 0.0 && uHas.z > 0.0) {
+    w = rectW(uRegRect, s.ll, uHas.z, uv);
+    if (w > 0.0) { vec2 k = 1.0 / (uRegRect.zw - uRegRect.xy); a += textureGrad(uReg, uv, s.gx * k, s.gy * k).a * w * left; gTexel = mix(gTexel, 2200.0, w * left); left *= 1.0 - w; }
+  }
+  if (left > 0.0) {
+    uv = s.ll * LL2UV + 0.5;
+    a += left * (uHas.y > 0.0 ? textureGrad(uCloud, uv, s.gx * LL2UV, s.gy * LL2UV).r : textureGrad(uAux, uv, s.gx * LL2UV, s.gy * LL2UV).g);
+  }
+  return a;
+}
+// drobne szczegóły (kłęby, faktura lądu, zmarszczki na wodzie) z małej powtarzanej tekstury, rzutowanej z trzech stron
+vec4 detail(vec3 P, vec3 n, float size, float px) {
+  vec3 w = pow(abs(n), vec3(10.0)); w /= w.x + w.y + w.z;
+  float lod = log2(px * 512.0 / size);
+  vec4 c = vec4(0.0);
+  if (w.x > 0.02) c += w.x * textureLod(uDet, P.yz / size, lod);
+  if (w.y > 0.02) c += w.y * textureLod(uDet, P.zx / size + 0.37, lod);
+  if (w.z > 0.02) c += w.z * textureLod(uDet, P.xy / size + 0.71, lod);
+  return c;
+}
+float clearSky(vec3 n) { return smoothstep(uClear.w, uClear.w * 2.5, acos(clamp(dot(n, uClear.xyz), -1.0, 1.0))); }
+// długość drogi promienia w cienkiej warstwie
 vec2 sphSeg(float r, float b, float hq, float tEnd) {
   float c = (uH - hq) * (2.0 * RE + uH + hq);
   float disc = r * r * b * b - c;
@@ -110,6 +177,8 @@ float shellLen(float r, float b, float h1, float h2, float tEnd) {
   vec2 o = sphSeg(r, b, h2, tEnd), i = sphSeg(r, b, h1, tEnd);
   return (o.y - o.x) - (i.y - i.x);
 }
+${FILM}
+#ifdef EARTH_FX
 // cień płaskiej chmury (parasola / grzyba) nad punktem P powierzchni
 float occShadow(vec3 P, vec3 n, float hP) {
   if (uOcc.z <= 0.0) return 0.0;
@@ -126,13 +195,12 @@ vec3 flashE(vec3 P, vec3 n) {
   return uLI * (1e10 / d2) * max(dot(n, Lv * inversesqrt(d2)), 0.0);
 }
 #endif
-// odcięcie ostrych linii na mapach przy patrzeniu stycznie (piksele z niebem i z ziemią obok siebie)
-vec3 srgb2lin(vec3 c) { return c * c * (0.75 + 0.25 * c); }
 
 void main() {
   vec3 d = normalize(uW2E * normalize(vDir));
   float r = RE + uH;
   vec3 o = uUp * r;
+  float pa = 0.5 * (length(dFdx(d)) + length(dFdy(d)));       // wielkość kątowa piksela [rad]
   float b = dot(uUp, d);
   // ziemia: t² + 2·r·b·t + c = 0, c = h(2R + h) – bez odejmowania dużych liczb
   float cG = uH * (2.0 * RE + uH);
@@ -184,7 +252,8 @@ void main() {
       vec3 ext = (BR + BO) * dR + BME * dM;
       vec3 Ts = sunTrans(hs, dot(p, uSun) / lp);
       vec3 Tseg = exp(-ext * ds);
-      vec3 sc = (BR * dR * pR + BMS * dM * pM) * Ts;
+      float ms = smoothstep(-0.18, 0.35, dot(p, uSun) / lp);
+      vec3 sc = (BR * dR * pR + BMS * dM * pM) * Ts + (BR * dR + BMS * dM) * vec3(0.013, 0.017, 0.024) * ms;   // + światło rozproszone wiele razy
       S += T * sc * (1.0 - Tseg) / max(ext, vec3(1e-12));
       T *= Tseg;
       if (tC > 0.0 && t <= tC) { Sc = S; Tc = T; }
@@ -192,30 +261,88 @@ void main() {
   }
   S *= SUNI;
 
-  vec3 L;
-  float depthT = -1.0;
-  if (hitG) {
+  vec3 L = S;
+  float depthT = -1.0, cloudA = 0.0;
+  vec3 cloudL = vec3(0.0);
+  // warstwa chmur (trafiona przed ziemią albo w górę z dołu); liczona pierwsza – pod grubą chmurą ziemi nie trzeba rysować
+  if (tC > 0.0) {
+    vec3 P = o + d * tC;
+    vec3 n = normalize(P);
+    Spot sp = spotAt(n, d, tC, pa);
+    float ct = max(abs(dot(d, n)), 0.05), cw = max(sqrt(n.x * n.x + n.y * n.y), 1e-3), ns = dot(n, uSun);
+    vec3 E1 = vec3(-n.y, n.x, 0.0) / cw, N1 = cross(n, E1);
+    float a0 = cloudMap(sp);
+    // grubość chmur: grubsza chmura jest wyższa, więc przy patrzeniu z ukosa zasłania to, co za nią
+    if (EARTH_N > 7 && cC > 0.0 && ct < 0.8 && sp.px < 6e3) {
+      vec2 sh = vec2(dot(d, E1) / cw, dot(d, N1)) * (-(1600.0 + 0.6 * gTexel) * (a0 - 0.35) / ct / RE);
+      sp.ll += sh; a0 = mix(a0, cloudMap(sp), 0.75);
+    }
+    vec4 dt = detail(P, n, 46e3, sp.px), dt2 = detail(P, n, 330e3, sp.px);
+    float ed = a0 * (1.0 - a0) * 4.0;                                       // drobna struktura najsilniejsza na brzegach
+    float nz = (dt.r - 0.5) * 0.75 + (dt2.r - 0.5) * 0.55;
+    float ck = clearSky(n);
+    if (uH < 80e3) nz += ((vnoise(P * 0.0009) - 0.5) * 0.65 + (vnoise(P * 0.0031) - 0.5) * 0.35) * (1.0 - smoothstep(30e3, 80e3, uH));
+    float a1 = clamp(a0 + nz * (0.06 + 0.34 * ed) * smoothstep(0.02, 0.12, a0), 0.0, 1.0);
+    float a = clamp((a1 * ck - 0.03) * 1.12, 0.0, 1.0) * uCloudK;
+    // cieniowanie: czy od strony Słońca jest wyższa chmura?
+    vec3 ts = uSun - n * ns; ts /= max(length(ts), 1e-3);
+    float stp = max(gTexel * 1.5, sp.px * 1.3) / RE;
+    Spot ss = sp; ss.ll += vec2(dot(ts, E1) / cw, dot(ts, N1)) * stp;
+    float low = 1.0 - smoothstep(0.15, 0.95, ns);                          // przy niskim Słońcu wypukłości widać mocniej
+    float rel = EARTH_N > 5 && a0 > 0.01 ? a0 + nz * 0.25 - cloudMap(ss) : nz * 0.3;
+    float form = clamp(1.0 + rel * (1.1 + 2.2 * low), 0.42, 1.35) * (0.80 + 0.24 * a1);
+    vec3 Tg = sunTrans(HC, ns);
+    float below = cC < 0.0 ? 1.0 : 0.0;
+    vec3 E = SUNI * Tg * mix((max(ns, 0.0) * 0.86 + 0.12 * smoothstep(-0.08, 0.2, ns)) * form, 0.35 * smoothstep(-0.1, 0.3, ns), below);
+    #ifdef EARTH_FX
+    E *= 1.0 - occShadow(P, n, HC);
+    E += flashE(P, n);
+    if (uRing.z > 0.0) {
+      float fa = acos(clamp(dot(n, uFxC), -1.0, 1.0));
+      float x = (fa - uRing.x) / uRing.y;
+      float band = exp(-x * x) * (0.55 + 0.45 * vnoise(P * 0.0004));
+      a = clamp(max(a * (1.0 - 0.6 * uRing.z * smoothstep(0.5, -2.0, x)), band * uRing.z), 0.0, 1.0);
+    }
+    #endif
+    vec3 cc = vec3(0.86, 0.87, 0.88) * (E + SUNI * vec3(0.05, 0.07, 0.1) * smoothstep(-0.15, 0.3, ns)) / PI;
+    // nocą: błyskawice rozświetlające chmury burzowe od środka
+    if (ns < 0.0 && uNight > 0.0 && a0 > 0.45) {
+      vec3 cq = floor(P / 90e3); float tk = floor(uClock * 1.6 + hash13(cq) * 9.0), h1 = hash13(cq + tk * 0.131);
+      if (h1 > 0.965) {
+        vec3 cp = (cq + 0.5 + 0.4 * (vec3(hash13(cq + tk), hash13(cq + tk + 3.7), hash13(cq + tk + 8.1)) - 0.5)) * 90e3;
+        float fl = fract(uClock * 1.6 + hash13(cq) * 9.0), q = length(P - cp) / 11e3;
+        cc += vec3(0.62, 0.72, 1.0) * 0.45 * exp(-q * q) * exp(-fl * 7.0) * (0.6 + 0.4 * sin(fl * 60.0)) * a0 * (0.4 + 1.2 * dt.r) * smoothstep(0.0, -0.1, ns);
+      }
+    }
+    vec3 Lc = cc * Tc + Sc * SUNI;
+    cloudL = Lc; cloudA = a;
+  }
+
+
+  if (hitG && cloudA > 0.985) { depthT = tC; }
+  else if (hitG) {
     vec3 P = o + d * tG;
     vec3 n = normalize(P);
-    float lat = asin(clamp(n.z, -1.0, 1.0)), lon = atan(n.y, n.x);
-    vec2 uv = vec2(lon / (2.0 * PI) + 0.5, lat / PI + 0.5);
-    vec3 day = srgb2lin(texLL(uDay, uv).rgb);
-    vec4 aux = texLL(uAux, uv);
-    // dokładniejszy wycinek mapy (płynne przejście na brzegach)
-    vec2 ruv = vec2((lon - uRegRect.x) / (uRegRect.z - uRegRect.x), (lat - uRegRect.y) / (uRegRect.w - uRegRect.y));
-    vec2 ed = min(ruv, 1.0 - ruv);
-    float rw = smoothstep(0.0, 0.03, min(ed.x, ed.y));
-    if (rw > 0.0) day = mix(day, srgb2lin(textureGrad(uReg, ruv, dFdx(ruv), dFdy(ruv)).rgb), rw);
+    Spot sp = spotAt(n, d, tG, pa);
+    vec3 day = groundMap(sp);
+    vec2 uv = sp.ll * LL2UV + 0.5;
+    vec4 aux = textureGrad(uAux, uv, sp.gx * LL2UV, sp.gy * LL2UV);
     float water = 1.0 - aux.b;
-    // drobne szczegóły, gdy jesteśmy nisko (mapa ma ok. 2 km na piksel)
-    if (uH < 60e3) {
-      float dn = vnoise(P * 0.004) * 0.6 + vnoise(P * 0.0013) * 0.4;
-      day *= mix(1.0, 0.8 + 0.4 * dn, (1.0 - water) * (1.0 - smoothstep(20e3, 60e3, uH)));
-    }
+    water *= smoothstep(1.15, 1.6, (day.b + 0.002) / (day.r + 0.002)) * smoothstep(0.2, 0.08, day.g);      // brzeg z dokładniejszej mapy
+    vec4 dt = detail(P, n, 31e3, sp.px), dt2 = detail(P, n, 260e3, sp.px);
+    day *= mix(1.0, 0.72 + 0.56 * (dt.g * 0.55 + dt2.g * 0.45), 1.0 - water);                          // faktura lądu drobniejsza niż mapa
     float ns = dot(n, uSun);
     vec3 Tg = sunTrans(0.0, ns);
     vec3 E = SUNI * Tg * max(ns, 0.0);
-    vec3 sky = SUNI * vec3(0.05, 0.08, 0.14) * smoothstep(-0.15, 0.4, ns);
+    // cień chmur na ziemi (przesunięty w stronę przeciwną do Słońca)
+    if (EARTH_N > 5 && ns > 0.0 && uH > 2e3) {
+      vec3 ts = uSun - n * ns; ts *= HC / max(ns, 0.12) / RE;
+      Spot ss = sp; float cl = max(sqrt(n.x * n.x + n.y * n.y), 1e-3);
+      ss.ll += vec2(dot(ts, vec3(-n.y, n.x, 0.0)) / (cl * cl), dot(ts, cross(n, vec3(-n.y, n.x, 0.0))) / cl);
+      ss.gx *= 1.5; ss.gy *= 1.5;
+      E *= 1.0 - 0.72 * smoothstep(0.08, 0.75, cloudMap(ss) * clearSky(n)) * uCloudK;
+    }
+    vec3 sky = SUNI * vec3(0.05, 0.08, 0.14) * smoothstep(-0.15, 0.4, ns) * (1.0 - 0.45 * smoothstep(5e3, 1e5, uH));
     #ifdef EARTH_FX
     float fxA = acos(clamp(dot(n, uFxC), -1.0, 1.0));
     float shd = occShadow(P, n, 0.0);
@@ -240,9 +367,13 @@ void main() {
     #endif
     vec3 col = day * (E + sky) / PI;
     // odblask Słońca na wodzie
+    // (woda pofalowana wiatrem: rozkład nachyleń fal Coxa–Munka; smugi gładszej wody z tekstury szczegółów)
     vec3 hv = normalize(uSun - d);
-    float fres = 0.02 + 0.98 * pow(1.0 - max(dot(-d, n), 0.0), 5.0);
-    col += water * Tg * SUNI * (pow(max(dot(n, hv), 0.0), 900.0) * 6.0 + pow(max(dot(n, hv), 0.0), 60.0) * 0.12) * fres * step(0.0, ns) * 4.0;
+    float nh = max(dot(n, hv), 0.02), nv = max(-dot(d, n), 0.06), vh = max(dot(-d, hv), 0.0);
+    float s2 = 0.012 + 0.034 * (0.55 * dt2.b + 0.45 * dt.b);
+    float fresS = 0.02 + 0.98 * pow(1.0 - vh, 5.0), fres = 0.02 + 0.55 * pow(1.0 - nv, 5.0);
+    float glint = exp(-(1.0 - nh * nh) / (nh * nh * s2)) / (PI * s2 * nh * nh * nh * nh) * fresS / (4.0 * nv);
+    col += water * E * min(glint, 6.0) * smoothstep(0.0, 0.06, ns);
     col += water * fres * sky * 0.3;
     #ifdef EARTH_FX
     col += day * flashE(P, n) / PI + water * 0.05 * flashE(P, n);
@@ -254,12 +385,11 @@ void main() {
     #endif
     // światła miast nocą
     float dark = 1.0 - smoothstep(-0.12, 0.06, ns);
-    vec3 night = vec3(1.0, 0.72, 0.4) * pow(aux.r, 2.2) * 0.9 * uNight;
-    // chmury na mapie (gdy warstwa chmur jest w ogóle trafiona, rysujemy je osobno niżej)
-    float cl = aux.g;
-    float clearK = smoothstep(uClear.w, uClear.w * 2.5, acos(clamp(dot(n, uClear.xyz), -1.0, 1.0)));
-    cl *= clearK;
+    float nl = aux.r * aux.r * (1.0 - water) * mix(0.3, 1.7, smoothstep(0.045, 0.16, dot(day, vec3(0.4, 0.4, 0.2))));   // miasta są jaśniejsze od lasów i pól
+    vec3 night = mix(vec3(1.0, 0.58, 0.24), vec3(1.0, 0.86, 0.66), smoothstep(0.15, 0.8, nl)) * nl * (0.25 + 5.0 * dt.a * dt.a + 1.6 * dt2.a) * 0.85 * uNight;   // miasta: skupiska światełek
+    float cl = tC > 0.0 ? 0.0 : aux.g * clearSky(n);
     col += night * dark * (1.0 - cl);
+    col += (day * vec3(0.55, 0.75, 1.0) * 0.010 + water * vec3(0.0006, 0.0012, 0.0022)) * dark;              // słabe światło nocnego nieba
     L = col * T + S;
     depthT = tG;
   } else {
@@ -279,41 +409,16 @@ void main() {
     }
   }
 
-  // warstwa chmur (trafiona przed ziemią albo w górę z dołu)
-  if (tC > 0.0) {
-    vec3 P = o + d * tC;
-    vec3 n = normalize(P);
-    float lat = asin(clamp(n.z, -1.0, 1.0)), lon = atan(n.y, n.x);
-    vec2 uv = vec2(lon / (2.0 * PI) + 0.5, lat / PI + 0.5);
-    float cl = texLL(uAux, uv).g;
-    float clearK = smoothstep(uClear.w, uClear.w * 2.5, acos(clamp(dot(n, uClear.xyz), -1.0, 1.0)));
-    float det = uH < 80e3 ? vnoise(P * 0.0009) * 0.65 + vnoise(P * 0.0031) * 0.35 : 0.5;
-    float a = clamp((cl * clearK - 0.12 + (det - 0.5) * 0.5 * (1.0 - smoothstep(30e3, 80e3, uH))) * 1.6, 0.0, 1.0) * uCloudK;
-    float ns = dot(n, uSun);
-    vec3 Tg = sunTrans(HC, ns);
-    float below = cC < 0.0 ? 1.0 : 0.0;
-    vec3 E = SUNI * Tg * mix(max(ns, 0.0) * 0.8 + 0.2 * smoothstep(-0.1, 0.2, ns), 0.35 * smoothstep(-0.1, 0.3, ns), below);
-    #ifdef EARTH_FX
-    E *= 1.0 - occShadow(P, n, HC);
-    E += flashE(P, n);
-    if (uRing.z > 0.0) {
-      float fa = acos(clamp(dot(n, uFxC), -1.0, 1.0));
-      float x = (fa - uRing.x) / uRing.y;
-      float band = exp(-x * x) * (0.55 + 0.45 * vnoise(P * 0.0004));
-      a = clamp(max(a * (1.0 - 0.6 * uRing.z * smoothstep(0.5, -2.0, x)), band * uRing.z), 0.0, 1.0);
-    }
-    #endif
-    vec3 cc = vec3(0.92) * (E + SUNI * vec3(0.05, 0.07, 0.1) * smoothstep(-0.15, 0.3, ns)) / PI;
-    vec3 Lc = cc * Tc + Sc * SUNI;
-    L = mix(L, Lc, a);
-    if (a > 0.5 && (!hitG || tC < tG)) depthT = tC;
-  }
+  if (cloudA > 0.0) { L = mix(L, cloudL, cloudA); if (cloudA > 0.5 && (!hitG || tC < tG)) depthT = tC; }
 
+  // poświata nocnego nieba: cienka warstwa ok. 95 km, wyraźna tylko przy brzegu (długa droga w warstwie)
+  if (uGlow > 0.0 && !hitG) {
+    float dayS = smoothstep(-0.25, 0.05, dot(uUp, uSun));
+    L += vec3(0.32, 1.0, 0.42) * uGlow * (1.0 - 0.85 * dayS) * 1e-6 * max(shellLen(r, b, 90e3, 101e3, 1e9) - 4e4, 0.0) * T;
+  }
   #ifdef EARTH_FX
   {
     float tEnd = hitG ? tG : 1e9;
-    // poświata nocnego nieba: cienka warstwa ok. 95 km, wyraźna tylko przy brzegu (długa droga w warstwie)
-    if (uAirglow > 0.0) L += vec3(0.32, 1.0, 0.42) * uAirglow * 1e-6 * shellLen(r, b, 90e3, 101e3, tEnd) * T;
     // żarzące się niebo: skała wyrzucona przy uderzeniu wraca do atmosfery i rozgrzewa ją (50–90 km)
     if (uSkyFx.y > 0.0) {
       vec2 sg = sphSeg(r, b, 90e3, tEnd);
@@ -343,8 +448,7 @@ void main() {
     }
   }
   #endif
-  vec3 c = 1.0 - exp(-L * uExposure);
-  gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
+  gl_FragColor = vec4(film(L * uExposure) + (hash13(vec3(gl_FragCoord.xy, fract(uTime))) - 0.5) / 255.0, 1.0);   // ziarno: bez pasków na przejściach barw
   // głębia: obiekty za horyzontem / pod chmurami są zasłonięte
   #if defined( USE_LOGDEPTHBUF ) && defined( EARTH_DEPTH )
     if (depthT > uNoDepthNear) {
@@ -357,15 +461,17 @@ void main() {
 
 // uNoDepthNear: bliżej niż tyle metrów Ziemia nie zapisuje głębi (tam leży dokładniejszy teren z siatki)
 // Ziemia: siatka-kula wokół oka, rysowana jako pierwsza. Zwraca obiekt z metodą update().
-export function createEarth({ path = 'textures/earth/', region = null, clear = null, fx = false } = {}) {
+export function createEarth({ renderer, path = 'textures/earth/', region = null, fine = null, clear = null, fx = false } = {}) {
   const loader = new THREE.TextureLoader();
   const blank = new THREE.DataTexture(new Uint8Array([40, 60, 110, 255]), 1, 1); blank.needsUpdate = true;
   const blankAux = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blankAux.needsUpdate = true;
   const U = {
     uW2E: { value: new THREE.Matrix3() }, uUp: { value: new THREE.Vector3(0, 0, 1) }, uH: { value: 0 },
     uSun: { value: new THREE.Vector3(1, 0, 0) },
-    uDay: { value: blank }, uAux: { value: blankAux }, uReg: { value: blank },
-    uRegRect: { value: new THREE.Vector4(10, 10, 11, 11) },
+    uDay: { value: blank }, uAux: { value: blankAux }, uReg: { value: blank }, uFine: { value: blank }, uLum: { value: blank }, uCloud: { value: blank },
+    uDet: { value: detailTexture() }, uLut: { value: sunLut() },
+    uRegRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uFineRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uHas: { value: new THREE.Vector4() },
+    uGlow: { value: 0.022 }, uClock: { value: 0 },
     uClear: { value: new THREE.Vector4(0, 0, 1, 0) },
     uExposure: { value: 1.6 }, uStars: { value: 1 }, uCloudK: { value: 1 }, uNight: { value: 1 }, uTime: { value: 0 }, uNoDepthNear: { value: 0 },
   };
@@ -373,36 +479,85 @@ export function createEarth({ path = 'textures/earth/', region = null, clear = n
     uFxC: { value: new THREE.Vector3(1, 0, 0) }, uLP: { value: new THREE.Vector3() }, uLI: { value: new THREE.Vector3() },
     uScar: { value: new THREE.Vector4() }, uScarCol: { value: new THREE.Vector3(1, 1, 1) }, uRing: { value: new THREE.Vector4(0, 1, 0, 0) },
     uWave: { value: new THREE.Vector4(0, 1, 0, 0) }, uOcc: { value: new THREE.Vector4() }, uSkyFx: { value: new THREE.Vector4(0, 0, 1, 0) },
-    uCrater: { value: new THREE.Vector4() }, uAirglow: { value: 0 },
+    uCrater: { value: new THREE.Vector4() },
   });
   const textures = [];
   let disposed = false;
-  const load = (file, key, opts = {}) => loader.load(path + file, tex => {
-    if (disposed || (opts.cur && opts.cur !== regionFile)) { tex.dispose(); return; }   // w międzyczasie zmieniono wycinek / zamknięto tryb
-    tex.anisotropy = 4;
+  textures.push(U.uDet.value, U.uLut.value);
+  const gl = renderer.getContext(), aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy()), big = renderer.capabilities.maxTextureSize >= 8192;
+  // obraz dekodowany poza głównym wątkiem (bez zacięcia w goglach); wycinki mają chmury w kanale alfa, więc bez mnożenia przez alfę
+  const bitmap = async file => {
+    const res = await fetch(path + file);
+    if (!res.ok) throw new Error(file);
+    return createImageBitmap(await res.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  };
+  const load = (file, key, opts = {}) => bitmap(file).then(img => {
+    if (disposed || (opts.still && !opts.still())) { img.close(); return; }             // w międzyczasie zmieniono wycinek / zamknięto tryb
+    const tex = new THREE.Texture(img);
+    tex.flipY = false; tex.anisotropy = opts.aniso ?? aniso;
     tex.wrapS = opts.repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
     tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.onUpdate = () => { img.close(); tex.onUpdate = null; };                          // po wysłaniu na kartę graficzną kopia niepotrzebna
+    tex.needsUpdate = true;
     textures.push(tex);
-    if (opts.cur && U[key].value !== blank) { const old = U[key].value; textures.splice(textures.indexOf(old), 1); old.dispose(); }
+    const old = U[key].value;
     U[key].value = tex;
-  }, undefined, () => console.info(`[ziemia] brak pliku ${path}${file}`));
-  let regionFile = null;
-  function setRegion(rg) {
-    if (!rg || rg.file === regionFile) return;
-    regionFile = rg.file;
-    load(rg.file, 'uReg', { cur: rg.file });
-    U.uRegRect.value.set(rg.lon0 * DEG, rg.lat0 * DEG, rg.lon1 * DEG, rg.lat1 * DEG);
+    if (old !== blank && old !== blankAux) { textures.splice(textures.indexOf(old), 1); old.dispose(); }
+    if (opts.done) opts.done();
+  }).catch(() => console.info(`[ziemia] brak pliku ${path}${file}`));
+  // wielka mapa jednobarwna 8192 × 4096 z 8 kafelków (1 bajt na piksel), wysyłana po kawałku
+  const loadBig = async (name, key, done) => {
+    const t = gl.createTexture(), prev = () => gl.getParameter(gl.TEXTURE_BINDING_2D);
+    const use = f => { const p = prev(); gl.bindTexture(gl.TEXTURE_2D, t); f(); gl.bindTexture(gl.TEXTURE_2D, p); };
+    const tex = new THREE.Texture();
+    tex.dispose = () => gl.deleteTexture(t);
+    textures.push(tex);
+    use(() => {
+      gl.texStorage2D(gl.TEXTURE_2D, 14, gl.R8, 8192, 4096);
+      for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const e = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (e) gl.texParameterf(gl.TEXTURE_2D, e.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
+    });
+    try {
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 4; i++) {
+        const img = await bitmap(`earth_${name}8k_${i}${j}.jpg`);
+        if (disposed) { img.close(); return; }
+        use(() => {
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, i * 2048, (1 - j) * 2048, gl.RED, gl.UNSIGNED_BYTE, img);
+        });
+        img.close();
+      }
+    } catch (e) { console.info(`[ziemia] brak mapy ${name}8k`); return; }
+    if (disposed) return;
+    use(() => gl.generateMipmap(gl.TEXTURE_2D));
+    const pr = renderer.properties.get(tex);
+    pr.__webglTexture = t; pr.__webglInit = true;                                        // gotowa tekstura pod opieką three.js
+    U[key].value = tex; done();
+  };
+  const files = { uReg: null, uFine: null };
+  // duży wycinek (region) i mniejszy, najdokładniejszy (fine)
+  function setRect(key, rectKey, comp, rg) {
+    if (!rg) { files[key] = null; U[rectKey].value.set(10, 10, 11, 11); U.uHas.value[comp] = 0; return; }
+    if (rg.file === files[key]) return;
+    files[key] = rg.file;
+    U[rectKey].value.set(10, 10, 11, 11); U.uHas.value[comp] = 0;                         // dopóki się wczytuje – mapa świata
+    load(rg.file, key, { still: () => files[key] === rg.file, done() {
+      U[rectKey].value.set(rg.lon0 * DEG, rg.lat0 * DEG, rg.lon1 * DEG, rg.lat1 * DEG); U.uHas.value[comp] = rg.clouds === false ? 2.6e5 : 1.2e5;
+    } });
   }
-  load('earth_day_4k.jpg', 'uDay', { repeat: true });
+  function setRegion(rg, fn) { setRect('uReg', 'uRegRect', 'z', rg); setRect('uFine', 'uFineRect', 'w', fn); }
+  load('earth_color_2k.jpg', 'uDay', { repeat: true });
   load('earth_aux_4k.jpg', 'uAux', { repeat: true });
-  setRegion(region);
+  setRegion(region, fine);
+  if (big) loadBig('cloud', 'uCloud', () => { U.uHas.value.y = 1; }).then(() => { if (!disposed) return loadBig('lum', 'uLum', () => { U.uHas.value.x = 1; }); });
   if (clear) { const [x, y, z] = ecef(clear.lat, clear.lon); U.uClear.value.set(x / R_EARTH, y / R_EARTH, z / R_EARTH, clear.radiusKm * 1000 / R_EARTH); }
   const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: true, depthTest: true, defines: Object.assign({ EARTH_DEPTH: 1, EARTH_N: 10 }, fx ? { EARTH_FX: 1 } : {}) });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(50000, 48, 24), mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -100;
   mesh.name = 'earth';
-  const _m = new THREE.Matrix3();
+  const tn = { avg: 0, t: 0 }, fov0 = renderer.xr.getFoveation();
   return {
     mesh, uniforms: U, setRegion,
     // camEcef – położenie oka w układzie Ziemi [m] (liczby JS – podwójna precyzja), w2e – Matrix3: kierunek w scenie -> ECEF
@@ -412,6 +567,7 @@ export function createEarth({ path = 'textures/earth/', region = null, clear = n
       U.uH.value = len - R_EARTH;
       U.uUp.value.set(camEcef[0] / len, camEcef[1] / len, camEcef[2] / len);
       U.uW2E.value.copy(w2e);
+      U.uClock.value = (performance.now() / 1000) % 3600;
       if (sun) U.uSun.value.set(sun[0], sun[1], sun[2]).normalize();
     },
     // depth = false: Ziemia nie zapisuje głębi (np. z wnętrza kabiny – wtedy ściany rysowane wcześniej
@@ -422,15 +578,71 @@ export function createEarth({ path = 'textures/earth/', region = null, clear = n
       mat.depthWrite = on;
       mat.needsUpdate = true;
     },
-    // liczba próbek rozpraszania na piksel (mniej = szybciej, przy słabszym sprzęcie)
-    setQuality(n) { if (mat.defines.EARTH_N !== n) { mat.defines.EARTH_N = n; mat.needsUpdate = true; } },
+    // gdy gogle nie nadążają (średnio < 60 klatek/s przez kilka sekund): najpierw mniej próbek atmosfery i ostrość tylko
+    // na środku widoku, potem także bez cieni i cieniowania chmur
+    tune(dt) {
+      if (!renderer.xr.isPresenting || !(dt > 0) || dt > 0.25) return;
+      tn.avg = tn.avg ? tn.avg * 0.98 + dt * 0.02 : dt; tn.t += dt;
+      if (tn.avg < 1 / 60 || tn.t < 5 || mat.defines.EARTH_N === 5) return;
+      tn.t = 0; tn.avg = 0;
+      mat.defines.EARTH_N = mat.defines.EARTH_N === 10 ? 7 : 5; mat.needsUpdate = true;
+      renderer.xr.setFoveation(1);
+    },
     dispose() {
       disposed = true;
+      if (fov0 !== undefined) renderer.xr.setFoveation(fov0);
       for (const t of textures) t.dispose();
       blank.dispose(); blankAux.dispose();
       mesh.geometry.dispose(); mat.dispose();
     },
   };
+}
+
+// Tabela przepuszczania światła słonecznego: poziomo cos kąta Słońca, pionowo wysokość (0–100 km)
+function sunLut() {
+  const W = 256, H = 64, d = new Uint16Array(W * H * 4), half = THREE.DataUtils.toHalfFloat;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const mu = (i / (W - 1)) ** 2 * 1.2 - 0.2, h = (j / (H - 1)) ** 2 * 100e3, T = sunTransmittance(h, mu), k = (j * W + i) * 4;
+    for (let c = 0; c < 3; c++) d[k + c] = half(Number.isFinite(T[c]) ? T[c] : 0);
+    d[k + 3] = half(1);
+  }
+  const t = new THREE.DataTexture(d, W, H, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
+// Powtarzalna tekstura drobnych szczegółów 512 × 512: R kłęby chmur, G faktura lądu, B zmarszczki i smugi wody, A światełka miast
+function detailTexture() {
+  const N = 512, d = new Uint8Array(N * N * 4);
+  let sd = 1234567; const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const smooth = t => t * t * (3 - 2 * t);
+  const layer = n => { const g = new Float32Array(n * n).map(rnd); return (x, y) => {
+    const fx = x * n / N, fy = y * n / N, i = Math.floor(fx), j = Math.floor(fy), u = smooth(fx - i), v = smooth(fy - j), i1 = (i + 1) % n, j1 = (j + 1) % n;
+    return (g[j * n + i] * (1 - u) + g[j * n + i1] * u) * (1 - v) + (g[j1 * n + i] * (1 - u) + g[j1 * n + i1] * u) * v;
+  }; };
+  const worley = n => { const px = new Float32Array(n * n).map(rnd), py = new Float32Array(n * n).map(rnd); return (x, y) => {
+    const fx = x * n / N, fy = y * n / N, i = Math.floor(fx), j = Math.floor(fy); let m = 9;
+    for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) {
+      const k = ((j + b + n) % n) * n + (i + a + n) % n, dx = i + a + px[k] - fx, dy = j + b + py[k] - fy; m = Math.min(m, dx * dx + dy * dy);
+    }
+    return Math.min(1, Math.sqrt(m));
+  }; };
+  const oct = [8, 16, 32, 64, 128].map(layer), oc2 = [8, 16, 32, 64, 128].map(layer), W1 = worley(14), W2 = worley(34), W3 = worley(80), lp = layer(24);
+  const fbm = (o, x, y) => { let s = 0, a = 0.5; for (const f of o) { s += a * f(x, y); a *= 0.55; } return s / 0.95; };
+  const ch = [new Float32Array(N * N), new Float32Array(N * N), new Float32Array(N * N)];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const k = y * N + x, f = fbm(oct, x, y), g = fbm(oc2, x, y);
+    ch[0][k] = 0.55 * (1 - W1(x, y)) + 0.3 * (1 - W2(x, y)) + 0.15 * (1 - W3(x, y)) + 0.7 * f;
+    ch[1][k] = g + 0.35 * Math.abs(f - 0.5);
+    ch[2][k] = f * 0.6 + Math.abs(g - 0.5) * 1.4;
+  }
+  for (let c = 0; c < 3; c++) {                                 // wyrównanie: średnia 0,5, stały kontrast
+    let m = 0, v = 0; for (const q of ch[c]) m += q; m /= N * N; for (const q of ch[c]) v += (q - m) ** 2; v = Math.sqrt(v / (N * N));
+    for (let k = 0; k < N * N; k++) d[k * 4 + c] = Math.max(0, Math.min(255, 127.5 + (ch[c][k] - m) / v * 52));
+  }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const q = rnd() * (0.4 + 0.9 * lp(x, y)); d[(y * N + x) * 4 + 3] = q > 0.86 ? 255 : 110 * q * q; }
+  const t = new THREE.DataTexture(d, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
 }
 
 // To samo przepuszczanie światła słonecznego co w shaderze (do oświetlenia rakiety, terenu przy wyrzutni itp.)
