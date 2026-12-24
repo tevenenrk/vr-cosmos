@@ -1378,6 +1378,8 @@ export default {
   "{0} sond": "{0} probes",
   "{0} ton": "{0} tonnes",
   "Z mola": "From the pier",
+  "Klapa": "Flap",
+  "Dron": "Drone",
   "Z orbity": "From orbit",
   "Cała Ziemia": "Whole Earth",
   "Model": "Model",

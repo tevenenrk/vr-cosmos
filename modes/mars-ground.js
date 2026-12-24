@@ -40,44 +40,67 @@ vec3 airOver(vec3 L, vec3 d, float h1, float h2, float dist) { float t = exp(-uB
 vec3 toneM(vec3 L) { L *= uExp; return pow(1.0 - exp(-L * 1.35), vec3(1.0 / 2.2)); }
 `;
 
+// kafelek z kraterami (powtarzalny): r, g – nachylenie, b – jasność (jasne wały i wyrzucony pył, ciemne dna)
+function craterTexture() {
+  const n = 512, R = mulberry(77), H = new Float32Array(n * n), A = new Float32Array(n * n), d = new Uint8Array(n * n * 4);
+  for (let i = 0; i < 190; i++) {
+    const cx = R() * n, cy = R() * n, r = 3.2 + 46 * R() ** 6, dp = r * 0.17 * (0.45 + 0.75 * R()), m = Math.ceil(r * 2.4), ph = R() * 6.3;
+    for (let y = -m; y <= m; y++) for (let x = -m; x <= m; x++) {
+      const a = Math.atan2(y, x), q = Math.hypot(x, y) / r * (1 + 0.05 * Math.sin(3 * a + ph) + 0.03 * Math.sin(7 * a + 2 * ph)); if (q > 2.4) continue;
+      const k = ((Math.floor(cy + y) + n) % n) * n + (Math.floor(cx + x) + n) % n, h = q < 1 ? -1 + 1.35 * q ** 2.6 : 0.35 * Math.exp(-(q - 1) * 3.4) * smooth(2.4, 1.6, q); if (q < 1) H[k] *= 0.4 + 0.6 * q; H[k] += dp * h; A[k] += q < 0.75 ? -0.10 : (0.16 + 0.05 * Math.sin(a * 11 + ph)) * Math.exp(-(((q - 1.05) / 0.5) ** 2));
+    }
+  }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const k = y * n + x, gx = H[y * n + (x + 1) % n] - H[y * n + (x + n - 1) % n], gy = H[((y + 1) % n) * n + x] - H[((y + n - 1) % n) * n + x]; d.set([gx, gy, A[k] * 2].map((v, i) => Math.max(0, Math.min(255, 128 + v * (i < 2 ? 64 * 1.6 : 127)))), k * 4); d[k * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+
 export function createMarsGround({ world, keep, noiseTex, marsTex }) {
-  const U = { uSun: { value: new THREE.Vector3(0.5, 0.6, 0.6).normalize() }, uB: { value: new THREE.Vector2(2.7e-5, 0) }, uDir: { value: 1 }, uDay: { value: 1 }, uExp: { value: 1.25 }, uEye: { value: new THREE.Vector3() }, uN: { value: noiseTex }, uMars: { value: marsTex }, uTime: { value: 0 }, uAmb: { value: 0.3 } };
+  const U = { uSun: { value: new THREE.Vector3(0.5, 0.6, 0.6).normalize() }, uB: { value: new THREE.Vector2(2.7e-5, 0) }, uDir: { value: 1 }, uDay: { value: 1 }, uExp: { value: 1.25 }, uEye: { value: new THREE.Vector3() }, uN: { value: noiseTex }, uMars: { value: marsTex }, uTime: { value: 0 }, uAmb: { value: 0.3 }, uCr: { value: keep(craterTexture()) } };
   const VERT = /* glsl */`#include <common>
 #include <logdepthbuf_pars_vertex>
 varying vec3 vP, vNn; varying vec2 vQ; varying float vH;
 #ifdef SHADOW
 uniform mat4 uM; uniform vec4 uPl; uniform vec3 uSun;
 #else
-attribute vec2 q;
+attribute vec2 q; attribute vec4 mo; uniform vec3 uEye;
 #endif
 void main() {
 #ifdef SHADOW
   vec3 p = (uM * vec4(position, 1.0)).xyz; vec3 n = vec3(-uPl.x, 1.0, -uPl.z); float dd = p.y - uPl.y - uPl.x * (p.x) - uPl.z * (p.z);
   p -= uSun * max(dd, 0.0) / max(dot(n, uSun), 0.06); p.y = uPl.y + uPl.x * p.x + uPl.z * p.z + uPl.w; vQ = p.xz; vH = p.y; vNn = normalize(n);
 #else
-  vec3 p = position; vQ = q; vH = q.x == p.x ? p.y + dot(q, q) / 6779000.0 : p.y; vNn = normal;
+  vec3 p = position; vQ = q; vNn = normal;
+  if (mo.w > 0.0) { float k = smoothstep(mo.w * 0.55, mo.w * 0.97, length(vec3(uEye.x - p.x, max(uEye.y - 200.0, 0.0), uEye.z - p.z))); p.y += mo.x * k; vNn = normalize(mix(normal, normalize(vec3(mo.y, 1.0, mo.z)), k)); }
+  vH = q.x == p.x ? p.y + dot(q, q) / 6779000.0 : p.y;
 #endif
   vP = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
   #include <logdepthbuf_vertex>
 }`, FRAG = /* glsl */`#include <common>
 #include <logdepthbuf_pars_fragment>
 ${AIR}
-uniform sampler2D uN, uMars; uniform float uAmb; varying vec3 vP, vNn; varying vec2 vQ; varying float vH;
+uniform sampler2D uN, uMars, uCr; uniform float uAmb; varying vec3 vP, vNn; varying vec2 vQ; varying float vH;
 void main() {
   #include <logdepthbuf_fragment>
   vec3 V = vP - uEye; float D = length(V); vec3 d = V / D;
   const mat2 R1 = mat2(0.8, 0.6, -0.6, 0.8), R2 = mat2(0.28, 0.96, -0.96, 0.28);
   vec4 a = texture2D(uN, vQ / 1.9), b = texture2D(uN, R1 * vQ / 13.0), c = texture2D(uN, R2 * vQ / 97.0), e = texture2D(uN, R1 * vQ / 1150.0), f = texture2D(uN, R2 * vQ / 14500.0), h = texture2D(uN, vQ / 170000.0);
   float sand = smoothstep(0.42, 0.62, c.a * 0.6 + e.a * 0.5), near = 1.0 - smoothstep(20.0, 70.0, D);
-  float fb = 1.0 / (1.0 + D * D / 14000.0), fc = 1.0 / (1.0 + D * D / 4e5), fe = 1.0 / (1.0 + D * D / 1.2e8);   // z daleka drobne wzory znikają (nie widać powtórzeń)
+  float fb = 1.0 / (1.0 + D * D / 14000.0), fc = 1.0 / (1.0 + D * D / 9e4), fe = 1.0 / (1.0 + D * D / 1.2e8);   // z daleka drobne wzory znikają (nie widać powtórzeń)
   vec4 a2 = texture2D(uN, R2 * vQ / 0.47); a = mix(vec4(0.5), a * 0.6 + a2 * 0.4, 0.35 + 0.65 * near); b = mix(vec4(0.5), b, fb); c = mix(vec4(0.5), c, fc); e = mix(vec4(0.5), e, fe);
   vec4 e2 = texture2D(uN, R2 * vQ / 4300.0); e2 = mix(vec4(0.5), e2, 1.0 / (1.0 + D * D / 2e9)); vec2 g = (e2.yz - 0.5) * 0.3 + (a.yz - 0.5) * 0.75 + (b.yz - 0.5) * 0.5 + (c.yz - 0.5) * 0.36 + (e.yz - 0.5) * 0.3;
   if (near > 0.0) { float ph = dot(vQ, vec2(0.83, 0.56)) * 24.0 + b.x * 9.0 + c.x * 14.0; g = mix(g, vec2(0.83, 0.56) * cos(ph) * 0.26 + (b.yz - 0.5) * 0.2, near * sand); }          // drobne zmarszczki na piasku
+  // kratery z trzech kafelków różnej wielkości, obróconych względem siebie (z bliska teren ma własne, wyrzeźbione)
+  float kr = smoothstep(250.0, 900.0, D); vec3 cr = vec3(0.5);
+  if (kr > 0.0) {
+    vec3 k1 = texture2D(uCr, R1 * vQ / 5200.0).rgb, k2 = texture2D(uCr, R2 * vQ / 19000.0 + 0.31).rgb, k3 = texture2D(uCr, vQ / 87000.0 + 0.17).rgb;
+    float w1 = kr / (1.0 + D * D / 9e8); vec2 s1 = (k1.xy - 0.502) * mat2(0.8, -0.6, 0.6, 0.8), s2 = (k2.xy - 0.502) * mat2(0.28, -0.96, 0.96, 0.28);
+    g += (s1 * 1.1 * w1 + s2 * 1.25 * kr + (k3.xy - 0.502) * 1.0 * kr); cr = vec3((k1.z - 0.502) * w1 + (k2.z - 0.502) * kr + (k3.z - 0.502) * kr);
+  } else cr = vec3(0.0);
   float farN = smoothstep(4000.0, 60000.0, length(vQ)); g += farN * ((f.yz - 0.5) * 0.9 + (h.yz - 0.5) * 0.5);
   vec3 n = normalize(vNn - vec3(g.x, 0.0, g.y) + vec3(0.0));
   vec2 uv = vec2((${SITE.lon.toFixed(2)} + vQ.x / ${(RM * DEG * Math.cos(SITE.lat * DEG)).toFixed(1)}) / 360.0 + 0.5, (${SITE.lat.toFixed(2)} - vQ.y / ${(RM * DEG).toFixed(1)}) / 180.0 + 0.5);
   vec3 m = texture2D(uMars, uv).rgb; m *= m; vec3 alb = mix(vec3(0.37, 0.205, 0.115), m * 1.15, smoothstep(3000.0, 90000.0, length(vQ)));
-  alb *= max(0.25, 1.0 + 1.1 * (a.x - 0.5) + 0.7 * (b.x - 0.5) + 0.6 * (c.x - 0.5) + 0.5 * (e.x - 0.5) + 0.6 * (e2.x - 0.5) + farN * (f.x - 0.5) * 0.7); alb *= 0.82; alb = mix(alb, alb * vec3(0.72, 0.70, 0.72), (1.0 - sand) * 0.75); alb = mix(alb, alb * vec3(1.18, 1.1, 1.0), sand * 0.5);
+  alb *= max(0.25, 1.0 + 1.1 * (a.x - 0.5) + 0.7 * (b.x - 0.5) + 0.6 * (c.x - 0.5) + 0.5 * (e.x - 0.5) + 0.6 * (e2.x - 0.5) + farN * (f.x - 0.5) * 0.7); alb *= 0.82 * (1.0 + 1.5 * cr.x); alb = mix(alb, alb * vec3(0.72, 0.70, 0.72), (1.0 - sand) * 0.75); alb = mix(alb, alb * vec3(1.18, 1.1, 1.0), sand * 0.5);
   float rk = smoothstep(0.10, 0.45, 1.0 - vNn.y); alb = mix(alb, vec3(0.20, 0.115, 0.075) * (0.7 + 0.6 * e.x), rk * 0.8);
   float s = max(dot(n, uSun), 0.0) * smoothstep(-0.02, 0.03, uSun.y);
 #ifdef SHADOW
@@ -97,22 +120,51 @@ void main() {
     const g = gridOf(i, j), s = (u - i) * C + 1, t = (v - j) * C + 1, a = Math.floor(s), b = Math.floor(t), p = s - a, q = t - b, W = C + 3, h00 = g[b * W + a], h10 = g[b * W + a + 1], h01 = g[(b + 1) * W + a], h11 = g[(b + 1) * W + a + 1];
     return p + q < 1 ? h00 + (h10 - h00) * p + (h01 - h00) * q : h11 + (h01 - h11) * (1 - p) + (h10 - h11) * (1 - q);
   };
-  function geo(i, j, lod) {
-    const step = [1, 4, 16][lod], n = C / step, W = n + 3, P = new Float32Array(W * W * 3), Nn = new Float32Array(W * W * 3), Q = new Float32Array(W * W * 2), I = [], x0 = (i - N / 2) * SZ, z0 = (j - N / 2) * SZ, e = 4 * step;
-    const g = lod === 0 ? gridOf(i, j) : null, H = (a, b) => (g ? g[(b + 1) * (C + 3) + a + 1] : raw(x0 + a * e, z0 + b * e)), hh = []; for (let b = -1; b <= n + 1; b++) for (let a = -1; a <= n + 1; a++) hh.push(H(a, b));
-    for (let b = -1; b <= n + 1; b++) for (let a = -1; a <= n + 1; a++) {                       // skrajne rzędy = „spódnica” w dół (zakrywa szczeliny)
-      const ca = Math.max(0, Math.min(n, a)), cb = Math.max(0, Math.min(n, b)), k = (b + 1) * W + a + 1, kk = (cb + 1) * W + ca + 1, sk = a !== ca || b !== cb, x = x0 + ca * e, z = z0 + cb * e, h = hh[kk];
-      P.set([x, sk ? h - 6 * step : h, z], k * 3); Q.set([x, z], k * 2); const nx = (hh[kk - 1] - hh[kk + 1]) / (2 * e), nz = (hh[kk - W] - hh[kk + W]) / (2 * e), l = Math.hypot(nx, 1, nz); Nn.set([nx / l, 1 / l, nz / l], k * 3);
-    }
-    for (let b = 0; b < W - 1; b++) for (let a = 0; a < W - 1; a++) { const k = b * W + a; I.push(k, k + W, k + 1, k + 1, k + W, k + W + 1); }
-    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); G.setAttribute('q', new THREE.BufferAttribute(Q, 2)); G.setIndex(I); G.computeBoundingSphere(); return G;
+  // wysokości i nachylenia siatki jednego płata (z brzegiem na zapas)
+  const RANGE = [190, 900, 0], cost = () => performance.now();
+  function heights(c, lod) {
+    if (c.hh[lod]) return c.hh[lod];
+    const step = [1, 4, 16][lod], n = C / step, W = n + 3, e = 4 * step, x0 = (c.i - N / 2) * SZ, z0 = (c.j - N / 2) * SZ, g = lod === 0 ? gridOf(c.i, c.j) : null, h = g || new Float32Array(W * W), gx = new Float32Array(W * W), gz = new Float32Array(W * W);
+    if (!g) for (let b = -1; b <= n + 1; b++) for (let a = -1; a <= n + 1; a++) h[(b + 1) * W + a + 1] = raw(x0 + a * e, z0 + b * e);
+    for (let b = 1; b <= n + 1; b++) for (let a = 1; a <= n + 1; a++) { const k = b * W + a; gx[k] = (h[k - 1] - h[k + 1]) / (2 * e); gz[k] = (h[k - W] - h[k + W]) / (2 * e); }
+    return c.hh[lod] = { h, gx, gz, n, W, e };
   }
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) chunks.push({ i, j, x: (i - N / 2 + 0.5) * SZ, z: (j - N / 2 + 0.5) * SZ, g: [null, null, geo(i, j, 2)], m: null, lod: 2 });
-  for (const c of chunks) { c.m = new THREE.Mesh(c.g[2], mat); c.m.renderOrder = -100; world.add(c.m); }
-  function update(eye) {                                                       // najwyżej jeden nowy płat na klatkę
-    let best = null; const hi = Math.max(0, eye[1] - 200);
-    for (const c of chunks) { const d = Math.hypot(Math.max(0, Math.abs(eye[0] - c.x) - SZ / 2), Math.max(0, Math.abs(eye[2] - c.z) - SZ / 2), hi), want = d < 190 ? 0 : d < 900 ? 1 : 2; let l = want; while (l < 2 && !c.g[l]) l++; if (l !== want && (!best || d < best.d)) best = { c, want, d }; if (c.lod !== l) { c.lod = l; c.m.geometry = c.g[l]; } }
-    if (best) best.c.g[best.want] = geo(best.c.i, best.c.j, best.want); return !best;
+  // Płat w trzech dokładnościach. Każdy wierzchołek pamięta też, gdzie leżałby w siatce o stopień rzadszej: z daleka
+  // jest dokładnie tam, a w miarę zbliżania łagodnie przechodzi na swoje miejsce – teren nie „przeskakuje”.
+  function geo(c, lod) {
+    const { h, gx, gz, n, W, e } = heights(c, lod), co = lod < 2 ? heights(c, lod + 1) : null, V = W * W, step = e / 4, P = new Float32Array(V * 3), Nn = new Float32Array(V * 3), Q = new Float32Array(V * 2), M = new Float32Array(V * 4), I = new Uint16Array((W - 1) * (W - 1) * 6), x0 = (c.i - N / 2) * SZ, z0 = (c.j - N / 2) * SZ;
+    for (let b = -1; b <= n + 1; b++) for (let a = -1; a <= n + 1; a++) {                       // skrajne rzędy = „spódnica” w dół (zakrywa szczeliny)
+      const ca = Math.max(0, Math.min(n, a)), cb = Math.max(0, Math.min(n, b)), k = (b + 1) * W + a + 1, kk = (cb + 1) * W + ca + 1, sk = a !== ca || b !== cb, x = x0 + ca * e, z = z0 + cb * e, l = Math.hypot(gx[kk], 1, gz[kk]);
+      P[k * 3] = x; P[k * 3 + 1] = sk ? h[kk] - 6 * step : h[kk]; P[k * 3 + 2] = z; Q[k * 2] = x; Q[k * 2 + 1] = z; Nn[k * 3] = gx[kk] / l; Nn[k * 3 + 1] = 1 / l; Nn[k * 3 + 2] = gz[kk] / l;
+      if (co) {
+        const u = ca / 4, v = cb / 4, A = Math.min(co.n - 1, Math.floor(u)), B = Math.min(co.n - 1, Math.floor(v)), p = u - A, q = v - B, o = (B + 1) * co.W + A + 1, f = m => (p + q < 1 ? m[o] + (m[o + 1] - m[o]) * p + (m[o + co.W] - m[o]) * q : m[o + co.W + 1] + (m[o + co.W] - m[o + co.W + 1]) * (1 - p) + (m[o + 1] - m[o + co.W + 1]) * (1 - q));
+        M[k * 4] = f(co.h) - h[kk]; M[k * 4 + 1] = f(co.gx); M[k * 4 + 2] = f(co.gz); M[k * 4 + 3] = RANGE[lod];
+      }
+    }
+    let t = 0; for (let b = 0; b < W - 1; b++) for (let a = 0; a < W - 1; a++) { const k = b * W + a; I[t++] = k; I[t++] = k + W; I[t++] = k + 1; I[t++] = k + 1; I[t++] = k + W; I[t++] = k + W + 1; }
+    const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); G.setAttribute('q', new THREE.BufferAttribute(Q, 2)); G.setAttribute('mo', new THREE.BufferAttribute(M, 4)); G.setIndex(new THREE.BufferAttribute(I, 1)); G.computeBoundingSphere(); return G;
+  }
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) chunks.push({ i, j, x: (i - N / 2 + 0.5) * SZ, z: (j - N / 2 + 0.5) * SZ, g: [null, null, null], hh: [null, null, null], m: null, lod: 2 });
+  for (const c of chunks) { c.g[2] = geo(c, 2); c.m = new THREE.Mesh(c.g[2], mat); c.m.renderOrder = -100; world.add(c.m); }
+  // praca na zapas: po ok. 1,5 ms na klatkę, zawsze najbliższe brakujące płaty – gdy lądownik nadleci, wszystko już czeka
+  let part = null;
+  function ahead(eye) {
+    const t0 = cost(); 
+    while (cost() - t0 < 1.5) {
+      if (part) {
+        const { c, g } = part, x0 = (c.i - N / 2) * SZ - 4, z0 = (c.j - N / 2) * SZ - 4, W = C + 3; for (let e = Math.min(W, part.b + 4); part.b < e; part.b++) for (let a = 0; a < W; a++) g[part.b * W + a] = raw(x0 + a * 4, z0 + part.b * 4);
+        if (part.b >= W) { const key = c.i * 100 + c.j; if (!grids.has(key)) grids.set(key, g); part = null; } continue;
+      }
+      let best = null, bd = 1e9; for (const c of chunks) { const d = Math.hypot(eye[0] - c.x, eye[2] - c.z), l = !c.g[1] ? 1 : d < 560 && !c.g[0] ? 0 : -1; if (l >= 0 && d + (l ? 0 : 400) < bd) { bd = d + (l ? 0 : 400); best = { c, l }; } }
+      if (!best) return; const { c, l } = best;
+      if (l === 0 && !grids.has(c.i * 100 + c.j)) { part = { c, g: new Float32Array((C + 3) * (C + 3)), b: 0 }; continue; }
+      c.g[l] = geo(c, l); return;
+    }
+  }
+  function update(eye) {
+    let miss = null; const hi = Math.max(0, eye[1] - 200);
+    for (const c of chunks) { const d = Math.hypot(Math.max(0, Math.abs(eye[0] - c.x) - SZ / 2), Math.max(0, Math.abs(eye[2] - c.z) - SZ / 2), hi), want = d < RANGE[0] ? 0 : d < RANGE[1] ? 1 : 2; let l = want; while (l < 2 && !c.g[l]) l++; if (l !== want && (!miss || d < miss.d)) miss = { c, want, d }; if (c.lod !== l) { c.lod = l; c.m.geometry = c.g[l]; } }
+    if (miss) miss.c.g[miss.want] = geo(miss.c, miss.want); else ahead(eye); return !miss;
   }
 
   // ---- daleki teren: pierścienie od 1,3 km aż za horyzont z orbity

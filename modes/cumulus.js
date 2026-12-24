@@ -99,7 +99,7 @@ void main() {
   vec2 q = vQ;
   vec4 a = mix(pick(vSel.x, vSel.z, q), pick(vSel.y, vSel.z, q), vMix.x), b = mix(pick(vSel.x, vSel.w, q), pick(vSel.y, vSel.w, q), vMix.x), t = mix(a, b, vMix.y);
   t.rg /= max(t.a, 1e-3);
-  float al = t.a * uK * vNear; if (al < 0.004) discard;
+  float al = smoothstep(0.08, 0.90, t.a) * uK * vNear; if (al < 0.004) discard;
   float sun = t.r * t.r * 1.5 * mix(1.0, 0.5, vFlip), day = smoothstep(-0.12, 0.02, uSun.y);
   vec3 E = uE + vec3(1.6, 0.62, 0.34) * smoothstep(-0.16, -0.06, uSun.y) * (1.0 - smoothstep(-0.05, 0.03, uSun.y));     // o zmierzchu chmury różowieją
   vec3 L = vec3(0.90, 0.91, 0.93) * (E * sun * 0.95 + uSky * t.g * 1.25 * mix(1.0, 0.72, vFlip)) / PI;

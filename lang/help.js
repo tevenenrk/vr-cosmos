@@ -162,13 +162,13 @@ export const HELP = {
   },
   17: {
     pl: { about: 'Powrót statku z orbity pod Kołobrzeg: rozżarzona plazma za oknem, spadanie „na brzuchu” i złapanie przez ramiona wieży.',
-      try: ['Naciśnij „Skok ⏭”, żeby od razu znaleźć się w plazmie.', 'W kabinie spójrz w okna: poświata zmienia kolor z różowego na pomarańczowy.', 'Ostatnią minutę obejrzyj w widoku „Z ziemi”.', 'Tempo „Auto” samo przyspiesza nudne chwile i zwalnia przy ciekawych.'],
+      try: ['Naciśnij „Skok ⏭”, żeby od razu znaleźć się w plazmie.', 'W kabinie spójrz w okna: poświata zmienia kolor z różowego na pomarańczowy.', 'Ostatnią minutę obejrzyj z różnych kamer: „Z wieży”, „Dron”, „Silniki”, „Klapa” albo „Z mola”.', 'Tempo „Auto” samo przyspiesza nudne chwile i zwalnia przy ciekawych.'],
       vr: [['A', 'Pauza / dalej'], ['B', 'Następny widok'], ['stickR lr', 'Przewijanie'], ['stickR ud', 'Tempo'], ['menu', '„Skok ⏭”, widoki, dzień / noc, dźwięk']],
-      pc: [['Spacja', 'pauza'], ['← →', 'przewiń'], [', / .', 'tempo'], ['K', 'skok do ważnej chwili'], ['V, 1–4', 'widok'], ['N', 'dzień / noc'], ['Home', 'od początku']] },
+      pc: [['Spacja', 'pauza'], ['← →', 'przewiń'], [', / .', 'tempo'], ['K', 'skok do ważnej chwili'], ['V, 1–9, 0', 'widok'], ['N', 'dzień / noc'], ['Home', 'od początku']] },
     en: { about: 'A ship returns from orbit to Kołobrzeg in Poland: glowing plasma outside the window, falling “belly first” and being caught by the arms of a tower.',
-      try: ['Press “Skip ⏭” to jump straight into the plasma.', 'In the cabin look out of the windows: the glow changes from pink to orange.', 'Watch the last minute in the “From ground” view.', 'The “Auto” speed hurries through quiet parts and slows down for exciting ones.'],
+      try: ['Press “Skip ⏭” to jump straight into the plasma.', 'In the cabin look out of the windows: the glow changes from pink to orange.', 'Watch the last minute from different cameras: “From tower”, “Drone”, “Engines”, “Flap” or “From the pier”.', 'The “Auto” speed hurries through quiet parts and slows down for exciting ones.'],
       vr: [['A', 'Pause / play'], ['B', 'Next view'], ['stickR lr', 'Rewind / forward'], ['stickR ud', 'Speed'], ['menu', '“Skip ⏭”, views, day / night, sound']],
-      pc: [['Space', 'pause'], ['← →', 'rewind / forward'], [', / .', 'speed'], ['K', 'skip to the next key moment'], ['V, 1–4', 'view'], ['N', 'day / night'], ['Home', 'from the start']] },
+      pc: [['Space', 'pause'], ['← →', 'rewind / forward'], [', / .', 'speed'], ['K', 'skip to the next key moment'], ['V, 1–9, 0', 'view'], ['N', 'day / night'], ['Home', 'from the start']] },
   },
   18: {
     pl: { about: 'Sześć doświadczeń ze świata kwantów. Cząstki zachowują się tu jak fale, przechodzą przez ściany i są ze sobą dziwnie połączone.',

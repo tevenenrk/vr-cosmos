@@ -3,6 +3,8 @@
 // las i linia brzegowa z ESA WorldCover. Samo startowisko (stół, wieże, hale) jest wymyślone.
 // Układ wyrzutni: x = wschód, y = góra, z = południe [m]; y = 0 to płyta startowa (4 m nad morzem).
 // Z daleka teren wygląda jak zdjęcie, a z bliska jest zbudowany z brył: drzewa, domy, fale, molo, latarnia.
+import { buildMolo, PIER, PIER_H } from './molo.js';
+export { PIER, PIER_H };
 import * as THREE from 'three';
 import { R_EARTH, FILM, SUN_I, sunTransmittance, detailTexture } from './earth.js';
 import { mulberry } from './pad-ground.js';
@@ -200,11 +202,21 @@ void main() {
     c = mix(c, vec3(0.035, 0.045, 0.06), win);
   }
   vec3 E = uE * cloudSh(vPos) * max(dot(n, uSun), 0.0), S = uSky * (0.62 + 0.38 * n.y) + uE * max(uSun.y, 0.0) * 0.045 * (1.0 - n.y);   // + światło odbite od ziemi
+  if (vK > 3.5 && vK < 4.5) {                                        // płyty chodnikowe
+    vec2 q = vPos.xz / vec2(1.2, 0.6); q.x += 0.5 * mod(floor(q.y), 2.0); vec2 f = abs(fract(q) - 0.5); float aa = d * 0.0011, j = smoothstep(0.5 - 0.02 - aa, 0.5 - 0.005, max(f.x, f.y)) * smoothstep(0.35, 0.05, aa);
+    c *= (0.84 + 0.30 * h21(floor(q)) * smoothstep(0.5, 0.05, aa)) * (1.0 - 0.45 * j);
+  } else if (vK > 4.5 && vK < 5.5) {                                 // hotel: balkony na całej ścianie
+    vec2 q = vW / vec2(3.6, 3.0), f = fract(q), id = floor(q); float aa = d * 0.0011 / 3.0, k = smoothstep(0.7, 0.2, aa), par = smoothstep(0.36 + aa, 0.36 - aa, f.y), dv = smoothstep(0.045 + aa, 0.045, min(f.x, 1.0 - f.x));
+    float hs = h21(id + 3.0); win = (1.0 - par) * (1.0 - dv) * step(0.0, vW.y) * mix(0.55, 1.0, k); on = mix(0.35, step(0.62, hs), k);
+    c = mix(c, vec3(0.05, 0.06, 0.075) + 0.05 * step(0.8, h21(id + 9.0)), win * 0.85); c *= mix(1.0, 0.80, par * smoothstep(0.30, 0.36, f.y) * k);
+  } else if (vK > 5.5) {                                             // szklana ściana ze słupkami co 1,5 m
+    float f = fract(vW.x / 1.5), aa = d * 0.0011 / 1.5; win = smoothstep(0.03, 0.05 + aa, min(f, 1.0 - f)); on = 0.8; c = mix(vec3(0.5), vec3(0.03, 0.045, 0.05), win);
+  }
   float ao = mix(0.62, 1.0, smoothstep(0.0, 4.0, vW.y)); if (vK > 1.5) ao = 1.0;
   vec3 L = c * (E + S * ao) / PI;
   vec3 r = reflect(-V, n); L += win * uSky / PI * 0.45 * (0.3 + 0.7 * max(r.y, 0.0));
   L += win * on * uDark * vec3(1.0, 0.68, 0.34) * 0.11;
-  if (vK > 2.5) L += lin(vC) * mix(0.0, 0.5, uDark);                   // lampy
+  if (vK > 2.5 && vK < 3.5) L += lin(vC) * mix(0.0, 0.5, uDark);                   // lampy
   L += c * vec3(0.55, 0.75, 1.0) * 0.012 * uDark;
   gl_FragColor = vec4(film(air(L, vPos) * uExposure), 1.0);
 }`,
@@ -252,12 +264,13 @@ void main() {
     };
     return o;
   }
+  let molo = null;
   const chunks = [];                                                  // {m, x, z, far}
   const next = () => new Promise(r => setTimeout(r, 0));
   async function buildTown(buf) {
     const d = new DataView(buf), nG = d.getUint32(0, true), nF = d.getUint32(4, true), S = 3000, key = (x, z) => Math.floor((x + HALF) / S) + Math.floor((z + HALF) / S) * 10, A = new Map(), B = new Map();
     const put = (M, k, i) => { let l = M.get(k); if (!l) M.set(k, l = []); l.push(i); };
-    const skip = (x, z) => Math.hypot(x + 9434, z - 1647) < 25 || Math.hypot(x + 7966, z - 2806) < 45;    // tu stoją dokładniejsze modele
+    const skip = (x, z) => (Math.abs(x + 8765) < 45 && z < 1650) || Math.hypot(x + 9434, z - 1647) < 25 || Math.hypot(x + 7966, z - 2806) < 45;    // tu stoją dokładniejsze modele
     let o = 8;
     for (let i = 0; i < nG; i++, o += 18) { const x = d.getInt16(o, true) / 2, z = d.getInt16(o + 2, true) / 2; if (!skip(x, z)) put(A, key(x, z), o); }
     for (let i = 0; i < nF; i++) { const n = d.getUint16(o, true), x = d.getInt16(o + 10, true) / 2, z = d.getInt16(o + 12, true) / 2; if (!skip(x, z)) put(B, key(x, z), o); o += 10 + n * 4; }
@@ -280,7 +293,7 @@ void main() {
       for (const o of l) {
         const n = d.getUint16(o, true), h = d.getUint16(o + 2, true) / 10, roof = tame([d.getUint8(o + 6), d.getUint8(o + 7), d.getUint8(o + 8)]), q = [];
         for (let i = 0; i < n; i++) q.push(new THREE.Vector2(d.getInt16(o + 10 + i * 4, true) / 2, d.getInt16(o + 12 + i * 4, true) / 2));
-        const y0 = d.getInt16(o + 4, true) / 20 + SEA_Y - curv(q[0].x, q[0].y), cw = THREE.ShapeUtils.area(q) > 0 ? 1 : -1, wl = walls[(o * 5 + (o >> 4)) % walls.length], kind = h > 3.2 ? 1 : 2;
+        const y0 = d.getInt16(o + 4, true) / 20 + SEA_Y - curv(q[0].x, q[0].y), cw = THREE.ShapeUtils.area(q) > 0 ? 1 : -1, wl = walls[(o * 5 + (o >> 4)) % walls.length], kind = q[0].x < -6500 && q[0].y < 2060 && h > 13 ? 5 : h > 3.2 ? 1 : 2;
         for (let i = 0; i < n; i++) {
           let e = q[i], f = q[(i + 1) % n]; if (cw > 0) [e, f] = [f, e];
           const l2 = Math.hypot(f.x - e.x, f.y - e.y); if (l2 < 0.3) continue;
@@ -308,16 +321,6 @@ void main() {
       [bx, bz] = at(-19, 0); M.box(bx, y - 2, bz, 14, 48, 36, brick2, 2, a); M.gable(bx, y + 46, bz, 36, 14, a + Math.PI / 2, 1, 15, brick2, [120, 62, 48], 2);
       M.cyl(bx, y + 60, bz, 2.4, 0.1, 15, [96, 120, 106], 8);
     }
-    { // molo: 220 m w morze
-      const x0 = -8836, z0 = 1575, n = 24;
-      for (let i = 0; i < n; i++) { const z = z0 - i * 10, x = x0; for (const u of [-3.8, 3.8]) M.cyl(x + u, SEA_Y - 3 - curv(x, z), z, 0.45, 0.45, 7.4, grey, 8, 2, false); }
-      const y = SEA_Y + 4.4 - curv(x0, z0); M.box(x0, y, z0 - 112, 9.5, 0.7, 236, [198, 192, 180], 2); M.box(x0, y, z0 - 240, 34, 0.7, 22, [198, 192, 180], 2);
-      for (const u of [-4.6, 4.6]) { M.box(x0 + u, y + 1.7, z0 - 108, 0.08, 0.09, 226, white); M.box(x0 + u, y + 1.2, z0 - 108, 0.05, 0.05, 226, white); for (let i = 0; i < 57; i++) M.box(x0 + u, y + 0.7, z0 + 4 - i * 4, 0.08, 1.05, 0.08, white); }
-      // poręcz dookoła głowicy mola (tu stoi widz)
-      for (const q of [1.2, 1.7]) { for (const u of [-16.7, 16.7]) M.box(x0 + u, y + q, z0 - 240, 0.07, 0.07, 21.4, white); M.box(x0, y + q, z0 - 250.7, 33.4, 0.07, 0.07, white); for (const u of [-10.7, 10.7]) M.box(x0 + u, y + q, z0 - 229.3, 12, 0.07, 0.07, white); }
-      for (let i = 0; i <= 8; i++) { for (const u of [-16.7, 16.7]) M.box(x0 + u, y + 0.7, z0 - 229.3 - i * 2.67, 0.08, 1.05, 0.08, white); M.box(x0 - 16.7 + i * 4.17, y + 0.7, z0 - 250.7, 0.08, 1.05, 0.08, white); }
-      for (let i = 0; i < 9; i++) { M.cyl(x0 - 4.3, y + 0.7, z0 - i * 25, 0.09, 0.06, 5, white, 6); M.box(x0 - 4.3, y + 5.7, z0 - i * 25, 0.5, 0.25, 0.5, [255, 236, 190], 3); }
-    }
     { const [x, h, z] = LOOKOUT, y = heightAt(x, z), wood = [142, 122, 100], wood2 = [112, 94, 76];
       for (const [u, v] of [[-3, -3], [3, -3], [3, 3], [-3, 3]]) { M.box(x + u, y - 1, z + v, 0.38, h + 0.9, 0.38, wood2); }
       for (let k = 0; k < 5; k++) { const yy = y + k * 5.2; M.box(x, yy + 5, z - 3, 6, 0.2, 0.2, wood2); M.box(x, yy + 5, z + 3, 6, 0.2, 0.2, wood2); M.box(x - 3, yy + 5, z, 0.2, 0.2, 6, wood2); M.box(x + 3, yy + 5, z, 0.2, 0.2, 6, wood2); if (k < 4) M.box(x, yy + 5, z, 5.6, 0.14, 5.6, wood); }
@@ -334,6 +337,7 @@ void main() {
       for (const [x, z] of [[-30, 420], [30, 300], [-30, 180], [330, 420], [-210, 600]]) { const h = heightAt(x, z); M.cyl(x, h, z, 0.2, 0.12, 13, grey, 6); M.box(x, h + 13, z, 1.8, 0.4, 0.6, [255, 244, 214], 3); }
     }
     chunks.push({ m: M.mesh(), far: 16000 });
+    molo = buildMolo({ collector, heightAt, curv, SEA_Y, U, keep, FLOG, VLOG, AIR }); for (const c of molo.meshes) chunks.push(c); group.add(molo.gulls);
   }
 
   // ---------------------------------------------------------------- las: drzewa stojące osobno (blisko) i kępy (dalej)
@@ -407,6 +411,7 @@ void main() {
       if (op !== opaque) { opaque = op; inner.transparent = !op; inner.needsUpdate = true; ground.renderOrder = op ? -150 : -50; }
       const hi = eyeH < 9000;
       for (const c of chunks) { const s = c.m.geometry.boundingSphere, d = Math.hypot(s.center.x - eye[0], s.center.y - eye[1], s.center.z - eye[2]) - s.radius; c.m.visible = hi && d < c.far; }
+      if (molo) { molo.gulls.visible = hi && Math.hypot(eye[0] - PIER[0], eye[2] - PIER[2]) < 900; molo.update(); }
       for (const t of treeMats) t.m.visible = eyeH < t.far;
       return op && eyeH < 3000;
     },

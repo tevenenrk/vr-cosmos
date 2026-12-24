@@ -3,20 +3,20 @@
 import * as THREE from 'three';
 import { $t } from '../lang/lang.js';
 import { createEarth, REGIONS, R_EARTH, enu, ecef, sunDir, sunTransmittance } from './earth.js';
-import { createKolobrzeg, SEA_Y } from './kolobrzeg.js';
+import { createKolobrzeg, SEA_Y, PIER, PIER_H } from './kolobrzeg.js';
 import { createCumulus } from './cumulus.js';
 import { createSound } from './sound.js';
 import { createShell, drawTimeline } from './shell.js';
 import { DEG, clamp, smooth, fmt, vadd, vsub, vmul, vdot, vcross, vnorm, vlen, lookQuat, row, drawInfo } from './kit.js';
 
-const LAT = 54.2013, LON = 15.697, PIER = [-8822, 0, 1335], RS = 0.2666 * DEG, RMOON = 1737400, DM = 359.0e6, VS = 720;   // odległość Księżyca i szybkość cienia
+const LAT = 54.2013, LON = 15.697, RS = 0.2666 * DEG, RMOON = 1737400, DM = 359.0e6, VS = 720;   // odległość Księżyca i szybkość cienia
 const T0 = -4500, T1 = 4500;
 export function create(ctx) {
   const { state, renderer, makeCanvas, canvasTexture, roundRect, drawMenu, eyePos } = ctx, sh = createShell(ctx), { world, keep, anchor, group } = sh, snd = createSound();
   const VIEWS = [$t('Z mola'), $t('Z orbity'), $t('Cała Ziemia'), $t('Model')], SPEEDS = [0, 1, 20, 100], SPL = ['Auto', '×1', '×20', '×100'], S = { t: -900, playing: true, speed: 0, view: 0, scope: false, filter: false, miss: 0, menuT: 0, real: 0, expo: 1, prev: 1, modelA: 0 };
   const b = enu(LAT, LON), P0 = ecef(LAT, LON, 4), toE = v => vadd(vadd(vmul(b.east, v[0]), vmul(b.up, v[1])), vmul(b.north, -v[2])), toP = v => [vdot(v, b.east), vdot(v, b.up), -vdot(v, b.north)], posE = p => vadd(P0, toE(p));
   const mPad = new THREE.Matrix3().set(b.east[0], b.up[0], -b.north[0], b.east[1], b.up[1], -b.north[1], b.east[2], b.up[2], -b.north[2]);
-  const sunE = sunDir(LAT, LON, 34, 232), sunP = toP(sunE), eyePier = [PIER[0], SEA_Y + 5.1 + 1.7 - (PIER[0] ** 2 + PIER[2] ** 2) / (2 * R_EARTH), PIER[2]];
+  const sunE = sunDir(LAT, LON, 34, 232), sunP = toP(sunE), eyePier = [PIER[0], SEA_Y + PIER_H + 1.7 - (PIER[0] ** 2 + PIER[2] ** 2) / (2 * R_EARTH), PIER[2]];
   // cień biegnie na północny wschód; w chwili t = 0 jego środek trafia w molo
   const track = vadd(vmul(b.east, Math.sin(68 * DEG)), vmul(b.north, Math.cos(68 * DEG))), w = vnorm(vsub(track, vmul(sunE, vdot(track, sunE)))), side = vcross(sunE, w), C0 = posE(eyePier);
   const moonAt = t => vadd(vadd(C0, vmul(sunE, DM)), vadd(vmul(w, VS * t), vmul(side, S.miss)));

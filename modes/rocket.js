@@ -13,13 +13,12 @@ import { createSound, soundOn, setSound } from './sound.js';
 import { createEarth, REGIONS, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
 import { computeFlight, LAUNCH, T_START, T_END, T_ORB, OMEGA_E, STEER } from './rocket-flight.js';
 import { mulberry } from './pad-ground.js';
-import { createKolobrzeg, SEA_Y } from './kolobrzeg.js';
+import { createKolobrzeg, SEA_Y, PIER, PIER_H } from './kolobrzeg.js';
 import { createCumulus } from './cumulus.js';
 import { createRocketModel, buildPad } from './rocket-model.js';
 
 const DEG = Math.PI / 180, CLEAR_W = 28000 / R_EARTH;
 const VIEWS = [$t('Kabina'), $t('Pościg'), $t('Z wieży'), $t('Z mola'), $t('Silniki'), $t('Kadłub'), $t('Znad nosa'), $t('Dookoła')];
-const PIER = [-8822, 0, 1335];              // widz na molo w Kołobrzegu, 9 km od startu
 const SPEEDS = [0.25, 0.5, 1, 2, 5, 10, 30, 100];
 const SPEED_LABELS = ['×¼', '×½', '×1', '×2', '×5', '×10', '×30', '×100'];
 const MOUNT_H = 6;                         // wysokość stołu startowego (podstawa silników nad płytą) [m]
@@ -279,12 +278,12 @@ void main() {
       return keep(new THREE.CanvasTexture(cv));
     })();
     const U = { uT: { value: 0 }, uPuff: { value: puff }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
-      uAmb: { value: new THREE.Color(0.4, 0.45, 0.55) }, uGlowP: { value: new THREE.Vector3() }, uGlowI: { value: 0 }, uWind: { value: new THREE.Vector3(2.5, 0, -1.2) } };
+      uAmb: { value: new THREE.Color(0.4, 0.45, 0.55) }, uGlowP: { value: new THREE.Vector3() }, uGlowI: { value: 0 }, uWind: { value: new THREE.Vector3(2.5, 0, -1.2) }, uEyeY: { value: 0 }, uBack: { value: 0 } };
     const mat = new THREE.ShaderMaterial({
       uniforms: U, transparent: true, depthWrite: false,
       vertexShader: `#include <common>
 #include <logdepthbuf_pars_vertex>
-uniform float uT; uniform vec3 uSun, uWind, uGlowP; uniform float uGlowI; uniform vec3 uSunCol, uAmb;
+uniform float uT, uEyeY, uBack; uniform vec3 uSun, uWind, uGlowP; uniform float uGlowI; uniform vec3 uSunCol, uAmb;
 attribute vec3 aP0, aV; attribute vec4 aT; attribute vec3 aS;
 varying vec2 vUv; varying float vA; varying vec3 vCol;
 void main() {
@@ -295,6 +294,9 @@ void main() {
     return; }
   const float tau = 5.0;
   vec3 p = aP0 + aV * tau * (1.0 - exp(-age / tau)) + vec3(0.0, aT.z * age, 0.0) + uWind * age;
+  if (step((uEyeY - 1500.0) * (p.y - 1500.0), 0.0) != uBack) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); vA = 0.0; vCol = vec3(0.0);
+    #include <logdepthbuf_vertex>
+    return; }
   float size = aS.x + aS.y * sqrt(age);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float rot = aT.w * 6.2832 + age * 0.03;
@@ -318,14 +320,17 @@ void main() {
   #include <logdepthbuf_fragment>
   float a = texture2D(uPuff, vUv).a * vA * 2.2;
   if (a < 0.004) discard;
-  gl_FragColor = vec4(min(vCol, vec3(1.0)), min(a, 1.0));
+  float t = texture2D(uPuff, vUv * 0.6 + 0.2).a;                       // kłęby: jaśniejsze środki, ciemniejsze zagłębienia
+  gl_FragColor = vec4(min(vCol * (0.80 + 0.34 * t), vec3(1.0)), min(a, 1.0));
 }`,
     });
     const m = new THREE.Mesh(geo, mat);
     m.frustumCulled = false; m.renderOrder = 5;
-    return { m, U };
+    // ten sam dym drugi raz, przed chmurami w kolejności: część po drugiej stronie warstwy chmur niż oko
+    const mat2 = mat.clone(); mat2.uniforms = { ...U, uBack: { value: 1 } }; const m2 = new THREE.Mesh(geo, mat2); m2.frustumCulled = false; m2.renderOrder = -12;
+    return { m, m2, U };
   })();
-  world.add(smoke.m);
+  world.add(smoke.m, smoke.m2);
 
   // ---------------------------------------------------------------- kabina (układ użytkownika: −z = nos rakiety, −y = „brzuch”)
   const cabin = new THREE.Group(); anchor.add(cabin);
@@ -462,6 +467,8 @@ void main() {
   const _w2e = new THREE.Matrix3(), _rot = new THREE.Matrix3();
   const V3 = a => new THREE.Vector3(a[0], a[1], a[2]);
   function quatFromBasis(x, y, z, out = new THREE.Quaternion()) { _m4b.makeBasis(V3(x), V3(y), V3(z)); return out.setFromRotationMatrix(_m4b); }
+  const behindClouds = (a, b) => (a - 1500) * (b - 1500) < 0;             // warstwa chmur kłębiastych jest między a i b (wysokości)
+  for (const pl of plumes) pl.ro = pl.m.renderOrder; for (const g of [glow1, glow2, glowB]) g.userData.ro = g.renderOrder;
   let cur = null;
   const dbg = { S, F, EV, rocketAt, booster, earth, world, anchor, land, seek: t => seek(t), free: null };
 
@@ -480,7 +487,7 @@ void main() {
       return { pos, q: quatFromBasis(vcross(fw, rs.up), rs.up, vmul(fw, -1)) };
     }
     if (v === 2 || v === 3) {                                        // widz: na wieży widokowej nad plażą (1,1 km) albo na molo w Kołobrzegu (9 km)
-      const q = v === 2 ? SPECTATOR : PIER, y = v === 2 ? land.heightAt(q[0], q[2]) + q[1] + 1.7 : SEA_Y + 5.1 + 1.7 - (q[0] ** 2 + q[2] ** 2) / (2 * R_EARTH);
+      const q = v === 2 ? SPECTATOR : PIER, y = v === 2 ? land.heightAt(q[0], q[2]) + q[1] + 1.7 : SEA_Y + PIER_H + 1.7 - (q[0] ** 2 + q[2] ** 2) / (2 * R_EARTH);
       const fw = vnorm([-q[0], 0, -q[2]]);
       return { pos: [q[0], y, q[2]], q: quatFromBasis(vcross(fw, [0, 1, 0]), [0, 1, 0], vmul(fw, -1)) };
     }
@@ -564,9 +571,7 @@ void main() {
     
     capsule.visible = S.view !== 0;
     for (const sc of [scrL, scrR]) sc.frame.visible = S.view === 0;
-    // drgania kabiny (tylko wnętrze, bardzo delikatne)
-    const shake = S.view === 0 && S.playing ? (t > -3 && t < EV.MECO ? 0.0012 + 0.0025 * smooth(-3, 2, t) * (1 - smooth(10, 30, t)) + 0.002 * Math.exp(-(((t - EV.maxQ) / 12) ** 2)) : t > EV.SES && t < EV.SECO ? 0.0005 : 0) : 0;
-    cabin.position.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    // kabina stoi spokojnie: drgania obrazu w goglach męczą oczy; o pracy silników mówi dźwięk i kołysząca się maskotka
     anchor.updateMatrixWorld(true);
 
     // Ziemia: położenie oka w układzie Ziemi i obrót kierunków
@@ -583,7 +588,9 @@ void main() {
     earth.uniforms.uExposure.value = expo;
     earth.tune(dt);
     // z bliska chmury to bryły nad startowiskiem, wyżej przechodzą w prawdziwe zdjęcie chmur z satelity
-    const kC = 1 - smooth(9000, 20000, eyeH); clouds.update(dt, eyePad, kC); earth.uniforms.uClear.value.w = CLEAR_W * Math.max(kC, 0.001);
+    // dopóki widać dokładny teren (do 42 km), nad startowiskiem nie ma chmur z mapy – inaczej teren wycinał w nich dziury
+    clouds.update(dt, eyePad, 1 - smooth(20000, 43000, eyeH)); earth.uniforms.uClearK.value = smooth(43000, 95000, eyeH);
+    smoke.U.uEyeY.value = eyePad[1]; const hid = behindClouds(eyePad[1], rs.pos[1]) ? -12 : 0; for (const pl of plumes) pl.m.renderOrder = hid || pl.ro; for (const g of [glow1, glow2, glowB]) g.renderOrder = hid || g.userData.ro;
     const covered = land.update(dt, eyePad, eyeH - SEA_Y, expo);
     earth.setDepth(S.view !== 0 && !covered);
     earth.uniforms.uNoDepthNear.value = land.group.visible ? 15500 : 0;
@@ -597,8 +604,8 @@ void main() {
       sp.visible = on > 0.01;
       if (!sp.visible) continue;
       const d = sp.getWorldPosition(_v).distanceTo(eyePos);
-      sp.scale.setScalar(Math.max(base, d * (S.dusk ? 0.03 : 0.02)));
-      sp.material.opacity = on * Math.min(1, 0.55 * night + d / 20000);
+      sp.scale.setScalar(Math.max(base, d * (S.dusk ? 0.03 : 0.010)));
+      sp.material.opacity = on * (S.dusk ? Math.min(1, 0.88 + d / 20000) : 0.6);
     }
     updateToy(dt, s, t);
     S.hudT -= dt;

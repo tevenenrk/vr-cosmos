@@ -13,7 +13,7 @@ const G = 3.71, RM = 3389500;
 export function create(ctx) {
   const { state, renderer, makeCanvas, canvasTexture, roundRect, drawMenu, orbitControls } = ctx, sh = createShell(ctx), { world, keep, anchor, group } = sh;
   const F = computeFlight(), EV = F.ev, snd = createSound(), Y = new THREE.Vector3(0, 1, 0), VIEWS = [$t('Kabina'), $t('Z boku'), $t('Spod osłony'), $t('Z gruntu')], SPEEDS = [0, 1, 4, 12], SPL = ['Auto', '×1', '×4', '×12'];
-  const S = { t: 0, playing: true, speed: 0, view: 1, mode: 'fly', storm: 0, stormOn: false, front: null, sunset: 0, sunT: 0, menuT: 0, hudT: 0, real: 0, brake: false, stickY: 0, seenDevil: 0, avg: 0, ang: 0.8 };
+  const S = { t: 0, playing: true, speed: 0, view: 1, mode: 'fly', storm: 0, stormOn: false, front: null, sunset: 0, sunT: 0, rate: 1, menuT: 0, hudT: 0, real: 0, brake: false, stickY: 0, seenDevil: 0, avg: 0, ang: 0.8 };
   const noiseTex = keep(noiseTexture()), marsTex = keep(new THREE.TextureLoader().load('textures/2k_mars.jpg')); marsTex.wrapS = THREE.RepeatWrapping; marsTex.anisotropy = 4;
   const gr = createMarsGround({ world, keep, noiseTex, marsTex }), { heightAt, U } = gr;
   const sun = new THREE.DirectionalLight(0xffeedd, 2.4), hemi = new THREE.HemisphereLight(0xd9a983, 0x9c5a36, 1); world.add(sun, sun.target, hemi);
@@ -120,7 +120,7 @@ float d = max(dot(n, uSun), 0.0) * 0.8 + 0.2 * max(n.y, 0.0), top = smoothstep(1
     { t: EV.land, bar: $t('Grunt'), title: $t('Jesteśmy na Marsie!'), text: $t('Ważysz tu niecałe 4/10 tego co na Ziemi. Możesz wyjść na spacer albo wsiąść do łazika.') },
   ];
   const event = t => { let e = EVENTS[0]; for (const x of EVENTS) if (t >= x.t) e = x; return e; };
-  const END = EV.end, auto = t => (t < EV.heat - 14 ? 5 : t < EV.maxG + 6 ? 2 : t < EV.chute - 5 ? 9 : t < EV.chute + 16 ? 1 : t < EV.sep - 3 ? 2 : t < EV.sep + 6 ? 1 : t < EV.land - 14 ? 2.5 : 1);
+  const END = EV.end, auto = t => (t < EV.heat - 14 ? 5 : t < EV.maxG + 6 ? 2 : t < EV.chute - 13 ? 9 : t < EV.chute + 16 ? 1 : t < EV.sep - 3 ? 2 : t < EV.sep + 6 ? 1 : t < EV.land - 14 ? 2.5 : 1);
   const push = o => { const a = Math.hypot(o.x, o.z), r = o === W ? 2.9 : 4.6; if (a < r) { o.x *= r / (a || 1); o.z = a ? o.z * r / a : r; } if (o === W) { const dx = o.x - drive.x, dz = o.z - drive.z, d = Math.hypot(dx, dz); if (d < 1.7) { o.x = drive.x + dx / (d || 1) * 1.7; o.z = drive.z + dz / (d || 1) * 1.7; } } const b = Math.hypot(o.x, o.z); if (b > 1450) { o.x *= 1450 / b; o.z *= 1450 / b; } return a < r || b > 1450; };
   const W = createWalker(sh, { heightAt, g: () => G, push, jumpV: 2.5, onStep(w, off, hx, hz) { const x = w.x - hz * off, z = w.z + hx * off; boot.add(x, z, Math.atan2(hx, hz)); snd.hit(0.07, 110, 0.12); puff([x, w.y + 0.1, z], [hx * 0.3, 0.25, hz * 0.3], 0.16, 1.6, 0.22); }, onLand(w) { snd.hit(0.16, 80, 0.2); for (let i = 0; i < 8; i++) puff([w.x, w.y + 0.1, w.z], [Math.cos(i) * 1.2, 0.4, Math.sin(i) * 1.2], 0.2, 1.8, 0.25); drawMenu(); } });
   sh.holding = () => S.mode !== 'fly';
@@ -140,13 +140,19 @@ float d = max(dot(n, uSun), 0.0) * 0.8 + 0.2 * max(n.y, 0.0), top = smoothstep(1
     snd.motor('kola', clamp(0.012 + 0.006 * Math.abs(drive.speed) + 0.02 * Math.abs(drive.gas), 0, 0.07), 52 + 34 * Math.abs(drive.speed)); snd.noise('grunt', clamp(sp * 0.035, 0, 0.16) * (drive.on ? 1 : 0), 140 + sp * 24);
   }
   const frame = s => { const sa = Math.sin(s.a), ca = Math.cos(s.a); return { p: [s.r * sa, s.r * ca - RM, 0], up: [sa, ca, 0], fw: [ca, -sa, 0] }; };
+  // kierunek „góry” lądownika: osłoną do przodu, na spadochronie prawie pionowo, na silnikach pionowo (z łagodnym przejściem)
+  function attitude(s, fr) {
+    const v = vnorm(vadd(vmul(fr.up, s.vr), vmul(fr.fw, s.vt))), a = vnorm(vadd(vmul(v, -1), vmul(fr.up, 0.6 * smooth(EV.chute, EV.chute + 15, s.t)))); if (s.t < EV.sep) return a;
+    let tl = 0; for (let i = -4; i <= 4; i++) tl += F.at(Math.max(s.t + i * 0.12, EV.sep)).tilt / 9; const k = smooth(EV.sep, EV.sep + 2.6, s.t), b = vadd(vmul(fr.up, Math.cos(tl)), vmul(fr.fw, Math.sin(tl))); return k >= 1 ? vnorm(b) : vnorm(vadd(vmul(EV.sepUp, 1 - k), vmul(b, k)));
+  }
+  { const s = F.at(EV.sep - 0.001); EV.sepUp = attitude(s, frame(s)); }
   let shakeT = 0;
   function update(dt) {
-    dt = Math.min(dt, 0.1); S.real += dt; U.uTime.value = S.real; if (S.playing && S.mode === 'fly') { S.t += dt * (S.speed || auto(S.t)); if (S.t >= END) { S.t = END; S.playing = false; drawMenu(); } }
+    dt = Math.min(dt, 0.1); S.real += dt; U.uTime.value = S.real; if (S.playing && S.mode === 'fly') { const want = S.speed || auto(S.t); S.rate += (want - S.rate) * (1 - Math.exp(-dt * 1.7)); S.t += dt * S.rate; if (S.t >= END) { S.t = END; S.playing = false; drawMenu(); } }
     const s = cur = F.at(S.t), fr = frame(s), heat = s.st === 0 ? clamp(Math.sqrt(0.0165 * Math.exp(-s.h / 10600)) * s.v ** 3 / 4.2e9, 0, 1) : 0;
     // lądownik: osłoną do przodu, potem pionowo
-    const gy = heightAt(0, 0) + 0.02, down = smooth(60, 0, s.h), P = vadd(fr.p, vmul(fr.up, gy * down)); let up = fr.up; if (s.st < 2) { const v = [vmul(fr.up, s.vr), vmul(fr.fw, s.vt)], d = vnorm(vadd(...v)); up = vnorm(vadd(vmul(d, -1), vmul(fr.up, s.st === 1 ? 0.6 * smooth(EV.chute, EV.chute + 15, s.t) : 0))); } else up = vnorm(vadd(vmul(fr.up, Math.cos(s.tilt)), vmul(fr.fw, Math.sin(s.tilt))));
-    const xax = vnorm(vsub(fr.fw, vmul(up, fr.fw[0] * up[0] + fr.fw[1] * up[1]))), bx = s.st < 2 && Math.abs(up[0] * fr.fw[0] + up[1] * fr.fw[1]) > 0.995 ? [-up[1], up[0], 0] : xax; craft.g.position.set(...P); quatFromBasis(bx, up, [0, 0, 1], craft.g.quaternion); craft.g.updateMatrixWorld(true);
+    const gy = heightAt(0, 0) + 0.02, down = smooth(60, 0, s.h), P = vadd(fr.p, vmul(fr.up, gy * down)); const up = attitude(s, fr);
+    const bx = [up[1], -up[0], 0]; craft.g.position.set(...P); quatFromBasis(bx, up, [0, 0, 1], craft.g.quaternion); craft.g.updateMatrixWorld(true);
     craft.pose({ st: s.st, open: s.open, thr: s.thr, heat, tsep: s.st >= 2 ? s.t - EV.sep : -1, tshield: s.t > EV.shield ? s.t - EV.shield : -1, time: S.real });
     const near = s.h < 1500, L = new THREE.Matrix4(); const iw = new THREE.Matrix4().copy(world.matrixWorld).invert(); for (const { m, s: q } of cs) { q.m.visible = near && U.uDir.value > 0.05; if (near) q.set(L.multiplyMatrices(iw, m.matrixWorld), P[0], P[2], 0.02); }
     if (s.st === 2 && s.h < 34 && S.playing) for (let i = 0; i < 3; i++) { const a = Math.random() * 6.283, v = (10 + 12 * Math.random()) * (1 - s.h / 50); puff([Math.cos(a) * 3, gy + 0.4, Math.sin(a) * 3], [Math.cos(a) * v, 0.8 + Math.random() * 2, Math.sin(a) * v], 1.3, 4.5, 0.5 * (1 - s.h / 40), 0.15); }
@@ -165,8 +171,15 @@ float d = max(dot(n, uSun), 0.0) * 0.8 + 0.2 * max(n.y, 0.0), top = smoothstep(1
     let vp; const V = S.view, inCab = S.mode === 'fly' && V === 0;
     if (S.mode === 'walk') vp = W.pose(); else if (S.mode === 'drive') vp = { pos: drive.eye(), q: new THREE.Quaternion().setFromAxisAngle(Y, drive.yaw) };
     else if (V === 0) { const p = vadd(P, vmul(up, 3.3)); vp = { pos: p, q: lookQuat(p, vadd(p, fr.fw), fr.up) }; }
-    else if (V === 1) { S.ang += dt * 0.05; const lnd = smooth(260, 0, s.h), a = S.ang + 2.4, ca = Math.cos(a), sa = Math.sin(a), R = s.st === 1 ? 30 : 17, c = vadd(P, vmul(up, s.st === 1 ? 12 : 2.5)); let p = vadd(c, vadd(vadd(vmul(fr.fw, -ca * R), [0, 0, sa * R]), vmul(fr.up, 2 + 3 * (1 - lnd)))); const g = heightAt(p[0], p[2]) + 1.7; if (s.h < 1000 && p[1] < g) p = [p[0], g, p[2]]; vp = { pos: p, q: lookQuat(p, [c[0], c[1] * (1 - 0.7) + p[1] * 0.7, c[2]], fr.up) }; if (s.h > 3000) vp.q = lookQuat(p, vadd(c, vmul(fr.up, 1)), fr.up); }
-    else if (V === 2) { const b = s.t > EV.shield ? 0.9 : -2.0, p = vadd(P, vadd(vmul(up, b + (s.h < 4 ? 1.2 : 0)), vmul(fr.fw, s.t > EV.shield ? 2.4 : 0))); vp = { pos: p, q: lookQuat(p, vadd(p, vadd(vmul(fr.fw, s.st < 2 ? 1 : 0.35), vmul(fr.up, -0.75))), fr.up) }; }
+    else if (V === 1) {                                              // krążymy wokół lądownika; na spadochronie dalej, żeby zmieściła się czasza
+      S.ang += dt * 0.05; const lnd = smooth(260, 0, s.h), ck = smooth(EV.chute - 1.5, EV.chute + 2.5, s.t) * (1 - smooth(EV.sep + 0.5, EV.sep + 5, s.t)), a = S.ang + 2.4, R = 17 + 13 * ck, c = vadd(P, vmul(up, 2.5 + 9.5 * ck));
+      const p = vadd(c, vadd(vadd(vmul(fr.fw, -Math.cos(a) * R), [0, 0, Math.sin(a) * R]), vmul(fr.up, 2 + 3 * (1 - lnd)))), g = heightAt(p[0], p[2]) + 1.7; if (s.h < 1000 && p[1] < g) p[1] = g;
+      const hz = smooth(6500, 1800, s.h), A = vadd(c, fr.up), B = [c[0], c[1] * 0.3 + p[1] * 0.7, c[2]]; vp = { pos: p, q: lookQuat(p, vadd(vmul(A, 1 - hz), vmul(B, hz)), fr.up) };
+    }
+    else if (V === 2) {                                              // pod osłoną; przed jej odrzuceniem kamera odsuwa się w bok, żeby zobaczyć, jak odpada
+      const k1 = smooth(EV.shield - 4.5, EV.shield - 1, s.t), k2 = smooth(EV.shield + 0.3, EV.shield + 4, s.t), k3 = smooth(EV.sep, EV.sep + 3, s.t), p = vadd(P, vadd(vmul(up, -2 + 2.9 * k2 + 1.2 * smooth(9, 1.5, s.h)), vmul(fr.fw, 3.4 * k1 - k2)));
+      vp = { pos: p, q: lookQuat(p, vadd(p, vadd(vmul(fr.fw, 1 - 0.65 * k3), vmul(fr.up, -0.75))), fr.up) };
+    }
     else { const p = [34, heightAt(34, 26) + 1.7, 26]; const d = vsub(P, p); vp = { pos: p, q: lookQuat(p, [P[0] - (Math.abs(d[0]) < 1 ? 1 : 0), p[1], P[2]]) }; }
     sh.look(vp.pos, vp.q); U.uEye.value.set(...sh.eye); gr.sky.position.set(...sh.eye); craft.g.visible = !inCab; cab.visible = inCab; if (inCab) { const q = (heat * 0.004 + s.thr * 0.0015 + (s.t > EV.chute && s.t < EV.chute + 2 ? 0.01 : 0)) * (S.playing ? 1 : 0); shakeT += dt * 40; cab.position.set(Math.sin(shakeT * 1.3) * q, Math.sin(shakeT * 1.9) * q, 0); S.hudT -= dt; if (S.hudT <= 0) { S.hudT = 0.2; drawScreen(s); } }
     gr.update(s.h < 6000 || S.mode !== 'fly' ? sh.eye : [0, 0, 0]);
@@ -213,7 +226,7 @@ float d = max(dot(n, uSun), 0.0) * 0.8 + 0.2 * max(n.y, 0.0), top = smoothstep(1
     stick(ctrl, dt, ax) { const gp = ctrl.userData.inputSource && ctrl.userData.inputSource.gamepad; if (!gp || gp.axes.length <= ax.y) return; const x = gp.axes[ax.y - 1], y = gp.axes[ax.y], h = ctrl.userData.handedness; if (!fly()) { if (h === 'left') W.stick(x, y, ax.dead); else if (walk()) W.turn(x); } else if (h === 'right' && Math.abs(x) > ax.dead) seek(fi(clamp(f(S.t) + x * dt * 0.06, 0, 1))); },
     onKey(e) { const k = e.key.toLowerCase(); if (fly()) { if (e.key === ' ') onButton('maPlay'); else if (k === 'v') { S.view = (S.view + 1) % 4; drawMenu(); } else if (e.key === 'ArrowLeft') seek(fi(clamp(f(S.t) - 0.02, 0, 1))); else if (e.key === 'ArrowRight') seek(fi(clamp(f(S.t) + 0.02, 0, 1))); else if (k === 'k') onButton('maSkip'); else if (k === 'x') out(); else if (k === 'c') ride(); return; }
       if (e.key === ' ') onButton(walk() ? 'maJump' : 'maBrake'); else if (k === 'c' && walk()) ride(); else if (k === 'e' && drv()) out(); else if (k === 'b') storm(); else if (k === 'n') devilHere(); else if (k === 'z') onButton('maSun'); else if (e.key === 'Home') { restart(); drawMenu(); } },
-    debug: { S, F, EV, W, drive, heightAt, out, ride, storm, devilHere, anchor, world, gr, devils },
+    debug: { S, F, EV, W, drive, heightAt, out, ride, storm, devilHere, anchor, world, gr, devils, craft: craft.g },
     dispose() { snd.stop(); sh.dispose(); },
   };
 }

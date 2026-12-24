@@ -65,6 +65,7 @@ uniform sampler2D uDay, uAux, uReg, uFine, uLum, uCloud, uDet, uLut;
 uniform vec4 uRegRect, uFineRect;      // wycinki dokładniejszych map: dł0, szer0, dł1, szer1 [rad]
 uniform vec4 uHas;          // czy wczytane: jasność 8k, chmury 8k; szerokość przejścia chmur z wycinka na mapę świata [m]: duży, mały (0 = nie wczytany)
 uniform vec4 uClear;        // rejon bez chmur (pogoda startowa): kierunek xyz, promień kątowy [rad]
+uniform float uClearK;       // 0 – nad tym rejonem nie ma chmur z mapy, 1 – są (przejście bez przesuwania się krawędzi)
 uniform float uExposure, uStars, uCloudK, uNight, uTime, uNoDepthNear, uGlow, uClock;
 #ifdef EARTH_FX
 // efekty scenariuszy z orbity (wybuch, wulkan, uderzenie planetoidy, zorza)
@@ -205,7 +206,7 @@ float cloudShade(Spot s, vec2 s0, float h0, float tn, float ck) {
 }
 // średnie zachmurzenie okolicy (ok. 25 km): zero = można pominąć całe liczenie chmur
 float cloudNear(vec3 n) { return cloudFast(vec2(atan(n.y, n.x), asin(clamp(n.z, -1.0, 1.0))), 25e3); }
-float clearSky(vec3 n) { return smoothstep(uClear.w, uClear.w * 2.5, acos(clamp(dot(n, uClear.xyz), -1.0, 1.0))); }
+float clearSky(vec3 n) { return max(uClearK, smoothstep(uClear.w, uClear.w * 2.5, acos(clamp(dot(n, uClear.xyz), -1.0, 1.0)))); }
 // długość drogi promienia w cienkiej warstwie
 vec2 sphSeg(float r, float b, float hq, float tEnd) {
   float c = (uH - hq) * (2.0 * RE + uH + hq);
@@ -322,7 +323,7 @@ void main() {
     float ct = max(abs(dot(d, n)), 0.05), cw = max(sqrt(n.x * n.x + n.y * n.y), 1e-3), ns = dot(n, uSun);
     vec3 E1 = vec3(-n.y, n.x, 0.0) / cw, N1 = cross(n, E1);
     float a0 = cloudMap(sp), hc = HC, av = a0;
-    float relief = cC > 0.0 ? smoothstep(14e3, 30e3, uH) * smoothstep(9e3, 4e3, sp.px) : 0.0;
+    float relief = cC > 0.0 ? smoothstep(45e3, 150e3, uH) * smoothstep(9e3, 4e3, sp.px) * smoothstep(0.985, 0.94, ct) : 0.0;   // z bliska mapa jest za mało dokładna na bryły (wychodziły schodkowe wieże)
     // chmury mają prawdziwą wysokość: promień schodzi od 12,8 km w dół, aż trafi w wierzchołek albo w bok chmury
     if (EARTH_N > 5 && relief > 0.0 && ct < 0.985) {
       vec2 dl = vec2(dot(d, E1) / cw, dot(d, N1)) / max(ct, 0.14) / RE * relief;
@@ -577,7 +578,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
     uDet: { value: detailTexture() }, uLut: { value: sunLut() },
     uRegRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uFineRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uHas: { value: new THREE.Vector4() },
     uGlow: { value: 0.016 }, uClock: { value: 0 },
-    uClear: { value: new THREE.Vector4(0, 0, 1, 0) },
+    uClear: { value: new THREE.Vector4(0, 0, 1, 0) }, uClearK: { value: 0 },
     uExposure: { value: 1.6 }, uStars: { value: 1 }, uCloudK: { value: 1 }, uNight: { value: 1 }, uTime: { value: 0 }, uNoDepthNear: { value: 0 },
   };
   if (fx) Object.assign(U, {
