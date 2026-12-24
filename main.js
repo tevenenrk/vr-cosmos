@@ -24,6 +24,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { createM3Fx } from './modes/m3fx.js';
 import { patchStar, makeCorona, makeBlackHoleMesh, beamMaterial, tailMaterial, fieldLines, tickLooks, patchRing, patchRingShadow, makeStarField } from './modes/looks.js';
 import { makeBus, makeWhale, makeBurj } from './modes/scale-models.js';
+import { soundOn, setSound } from './modes/sound.js';
 import { loadPersonMoves, createMover, PERSON_MOVES } from './modes/moves.js';
 
 // =====================================================================
@@ -641,7 +642,8 @@ const state = {
   m5Pinch: null,
 };
 // tryby w osobnych plikach (modes/*.js) – wczytywane dopiero po wybraniu w menu głównym (patrz loadExtMode)
-const EXT_MODES = { 15: { load: () => import('./modes/rocket.js') }, 16: { load: () => import('./modes/orbit.js') }, 17: { load: () => import('./modes/landing.js') }, 18: { load: () => import('./modes/quantum.js') }, 19: { load: () => import('./modes/moonland.js') } };
+const EXT_MODES = { 15: { load: () => import('./modes/rocket.js') }, 16: { load: () => import('./modes/orbit.js') }, 17: { load: () => import('./modes/landing.js') }, 18: { load: () => import('./modes/quantum.js') }, 19: { load: () => import('./modes/moonland.js') },
+  20: { load: () => import('./modes/mars.js') }, 21: { load: () => import('./modes/eclipse.js') }, 22: { load: () => import('./modes/spacewalk.js') }, 23: { load: () => import('./modes/defense.js') }, 24: { load: () => import('./modes/fighter.js') } };
 let ext = null, extToken = 0;
 
 // =====================================================================
@@ -10003,7 +10005,7 @@ function drawT4W(ctx, b) {
 // =====================================================================
 //  MENU (panel z przyciskami, rysowany na canvas) – przesuwane i chowane
 // =====================================================================
-const MENU_CANVAS_W = 1024, MENU_CANVAS_H = 730;
+const MENU_CANVAS_W = 1024, MENU_CANVAS_H = 830;
 // =====================================================================
 //  TRYB 14: CZARNA DZIURA – jesteś astronautą na spacerze kosmicznym i razem ze statkiem wpadasz do czarnej dziury
 //   Dziura nie rotuje (Schwarzschilda). Jednostka długości M = GM/c² (horyzont zdarzeń: r = 2M).
@@ -10750,15 +10752,15 @@ function updateMode14(dt) {
 }
 
 // wysokość narysowanej części panelu (tryby z dodatkowymi rzędami przycisków mają wyższy panel)
-const menuUsedH = () => (ext && ext.mode === state.mode && ext.api.menuH) || ({ 0: 730, 1: 460, 3: 716, 10: 716, 11: 716, 12: 716, 13: 716, 14: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
+const menuUsedH = () => (ext && ext.mode === state.mode && ext.api.menuH) || ({ 0: MENU_CANVAS_H, 1: 460, 3: 716, 10: 716, 11: 716, 12: 716, 13: 716, 14: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
 const MENU_HEIGHT_M = MENU_WIDTH_M * MENU_CANVAS_H / MENU_CANVAS_W;
 // kolejność trybów w menu (numer na przycisku = miejsce na tej liście; dawne Tryby 5 „Kosmos” i 7 „Galaktyka”
 // są teraz częścią Podróży – od człowieka do całego kosmosu)
-const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24];
 // krótki opis na kafelku w menu głównym
 const MODE_DESC = { 1: $t('Układ Słoneczny w skali'), 2: $t('Planety w prawdziwych proporcjach'), 3: $t('Planeta z ludzikami i pogodą'), 4: $t('Niezwykłe obiekty kosmosu'),
   10: $t('Od człowieka do całego kosmosu'), 6: $t('Porównaj rozmiary: od atomu do gwiazd'), 8: $t('Zakrzywiona czasoprzestrzeń'), 9: $t('Prędkość bliska światła'),
-  11: $t('Orbitale i pierwiastki'), 12: $t('Historia jednego atomu'), 13: $t('Bryły czterowymiarowe'), 14: $t('Spadanie do czarnej dziury'), 15: $t('Lot rakietą na orbitę – z kabiny i z zewnątrz'), 16: $t('Zorza, wulkan, bomba, planetoida, Księżyc'), 17: $t('Powrót z orbity: plazma i złapanie przez wieżę'), 18: $t('Splątanie, szczeliny, tunelowanie i spin'), 19: $t('Lądowanie z orbity i spacer po powierzchni') };
+  11: $t('Orbitale i pierwiastki'), 12: $t('Historia jednego atomu'), 13: $t('Bryły czterowymiarowe'), 14: $t('Spadanie do czarnej dziury'), 15: $t('Lot rakietą na orbitę – z kabiny i z zewnątrz'), 16: $t('Zorza, wulkan, bomba, planetoida, Księżyc'), 17: $t('Powrót z orbity: plazma i złapanie przez wieżę'), 18: $t('Splątanie, szczeliny, tunelowanie i spin'), 20: $t('Lądowanie, łazik i burza pyłowa'), 21: $t('Cień Księżyca z Ziemi i z orbity'), 22: $t('Plecak odrzutowy przy stacji'), 23: $t('Zmień tor planetoidy'), 24: $t('Leć statkiem przez pierścienie Saturna'), 19: $t('Lądowanie z orbity i spacer po powierzchni') };
 // kafelki w menu głównym: 4 w rzędzie; przy więcej niż 12 trybach – niższe (siatka 4 × 4), przy więcej niż 16 – 5 rzędów
 const TILE_STEP = MODE_ORDER.length > 16 ? 104 : MODE_ORDER.length > 12 ? 132 : 175;
 function drawModeTile(ctx, b) {
@@ -10808,11 +10810,12 @@ function chainButtons() {
     { id: 'modeTitleL', draw: drawModeTitle, x: 536, y: 196, w: 470, h: 120, modes: [last] },
   ];
 }
-const MODE_NAMES = { 1: 'Model', 2: $t('Planety'), 3: $t('Ludziki'), 4: $t('Obiekty'), 5: $t('Kosmos'), 6: $t('Skala'), 7: $t('Galaktyka'), 8: $t('Grawitacja'), 9: $t('Światło'), 10: $t('Podróż'), 11: 'Atom', 12: $t('Historia'), 13: '4D', 14: $t('Czarna dziura'), 15: $t('Start rakiety'), 16: $t('Orbita'), 17: $t('Lądowanie'), 18: $t('Kwanty'), 19: $t('Księżyc') };
+const MODE_NAMES = { 1: 'Model', 2: $t('Planety'), 3: $t('Ludziki'), 4: $t('Obiekty'), 5: $t('Kosmos'), 6: $t('Skala'), 7: $t('Galaktyka'), 8: $t('Grawitacja'), 9: $t('Światło'), 10: $t('Podróż'), 11: 'Atom', 12: $t('Historia'), 13: '4D', 14: $t('Czarna dziura'), 15: $t('Start rakiety'), 16: $t('Orbita'), 17: $t('Lądowanie'), 18: $t('Kwanty'), 19: $t('Księżyc'), 20: 'Mars', 21: $t('Zaćmienie'), 22: $t('Spacer w kosmosie'), 23: $t('Obrona Ziemi'), 24: $t('Myśliwiec') };
 const menuButtons = [
   { id: 'hide', label: $t('Schowaj ✕'), x: 760, y: 18, w: 246, h: 70, small: true },
   { id: 'help', label: $t('Pomoc ?'), x: 566, y: 18, w: 184, h: 70, small: true, active: () => !helpSeen || !!(help && help.open) },   // świeci, dopóki nikt jej nie otworzył
   { id: 'lang', label: LANG === 'en' ? 'Polski' : 'English', x: 760, y: 96, w: 246, h: 58, small: true, font: 'bold 30px system-ui, sans-serif', modes: [0] },
+  { id: 'sound', label: () => (soundOn() ? $t('Dźwięk ✓') : $t('Dźwięk ✕')), x: 566, y: 96, w: 184, h: 58, small: true, font: 'bold 28px system-ui, sans-serif', modes: [0], active: () => soundOn() },
   // menu główne: kafelki trybów (wejście buduje tryb od nowa)
   ...MODE_ORDER.map((m, i) => ({ id: 'mode' + m, draw: drawModeTile, mode: m, num: i + 1, x: 18 + (i % 4) * 249, y: 196 + Math.floor(i / 4) * TILE_STEP, w: 241, h: TILE_STEP - 8, modes: [0] })),
   // w trybie: powrót do menu głównego (zwalnia pamięć trybu) i nazwa trybu
@@ -10908,7 +10911,7 @@ const MENU_HINTS = {
 const [menuCanvas, menuCtx] = makeCanvas(MENU_CANVAS_W, MENU_CANVAS_H);
 const menuTexture = canvasTexture(menuCanvas);
 const menuMesh = new THREE.Mesh(
-  new THREE.PlaneGeometry(MENU_WIDTH_M, MENU_HEIGHT_M),
+  new THREE.PlaneGeometry(MENU_WIDTH_M, MENU_HEIGHT_M).translate(0, -MENU_WIDTH_M * (MENU_CANVAS_H - 730) / MENU_CANVAS_W / 2, 0),       // góra panelu zostaje tam, gdzie była
   new THREE.MeshBasicMaterial({ map: menuTexture, transparent: true }),
 );
 menuMesh.renderOrder = 20;
@@ -11029,6 +11032,7 @@ function onMenuButton(button) {
     case 'hide': setMenuHidden(true); break;
     case 'help': toggleHelp(); break;
     case 'lang': switchLang(); return;
+    case 'sound': setSound(!soundOn()); drawMenu(); return;
     case 'home': setMode(0); break;
     case 'modeTitle': break;
     case 'mode1': setMode(1); break;

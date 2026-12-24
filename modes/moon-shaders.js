@@ -220,6 +220,7 @@ uniform vec3 uSunSL;        // Słońce w układzie miejsca lądowania
 uniform mat4 uLMInv;        // układ miejsca lądowania -> układ lądownika
 uniform float uLMOn;
 uniform vec4 uMe;           // spacer: stopy [m] i czy pokazywać cień
+uniform mat4 uRvInv, uBaInv; uniform vec2 uRvBa;   // łazik i baza: odwrotne przekształcenia, czy rzucają cień
 varying vec3 vPos, vW;
 varying vec2 vQ;
 // promień przecina wypukłą bryłę = przecięcie „płyt” (prostopadłościan, ośmiokąt)
@@ -261,6 +262,24 @@ float shadowOf(vec3 p) {
         vec2 F = slab(ro, rd, dir * 4.25 + vec3(-0.45, 0.0, -0.45), dir * 4.25 + vec3(0.45, 0.22, 0.45));
         if (F.y > max(F.x, 0.0)) s = 1.0;
       }
+    }
+  }
+  if (uRvBa.x > 0.5) {                                       // łazik
+    vec3 ro = (uRvInv * vec4(p, 1.0)).xyz, rd = normalize(mat3(uRvInv) * uSunSL);
+    if (length(cross(ro, rd)) < 3.6) {
+      vec2 A = slab(ro, rd, vec3(-0.74, -0.08, -1.52), vec3(0.74, 0.3, 1.5)), B = slab(ro, rd, vec3(-0.67, 0.42, 0.0), vec3(0.67, 1.0, 0.6)), C = slab(ro, rd, vec3(-0.25, 0.6, -0.8), vec3(0.25, 1.0, -0.5));
+      if (A.y > max(A.x, 0.0) || B.y > max(B.x, 0.0) || C.y > max(C.x, 0.0)) s = 1.0;
+      for (int i = 0; i < 4; i++) { vec3 c = vec3(i < 2 ? -0.92 : 0.92, -0.21, (i == 0 || i == 2) ? -1.15 : 1.15); vec2 W = slab(ro, rd, c - vec3(0.11, 0.37, 0.37), c + vec3(0.11, 0.37, 0.37)); if (W.y > max(W.x, 0.0) && length(cross(ro - c, normalize(vec3(rd.x * 0.2, rd.yz)))) < 0.42) s = 1.0; }
+      s = max(s, segRay(ro, rd, vec3(0.62, 0.0, 1.0), vec3(0.62, 2.1, 1.05), 0.03)); s = max(s, segRay(ro, rd, vec3(0.62, 2.25, 0.95), vec3(0.62, 2.3, 0.9), 0.45));
+      if (uRvBa.x > 1.5) s = max(s, segRay(ro, rd, vec3(-0.42, 0.6, 0.25), vec3(-0.42, 1.65, 0.2), 0.24));
+    }
+  }
+  if (uRvBa.y > 0.5) {                                       // baza: trzy bryły, kopuła i dwie anteny
+    vec3 ro = (uBaInv * vec4(p, 1.0)).xyz, rd = normalize(mat3(uBaInv) * uSunSL);
+    if (length(cross(ro, rd)) < 32.0) {
+      vec2 A = slab(ro, rd, vec3(-25.0, -4.0, -9.0), vec3(25.0, 7.6, 8.0)), B = slab(ro, rd, vec3(-7.5, -4.0, -12.0), vec3(7.5, 12.0, 10.0)), C = slab(ro, rd, vec3(-21.0, 7.0, -8.0), vec3(-9.0, 11.0, 5.0)), D = slab(ro, rd, vec3(10.0, 7.0, -8.0), vec3(21.0, 11.0, 5.0));
+      if (A.y > max(A.x, 0.0) || B.y > max(B.x, 0.0) || C.y > max(C.x, 0.0) || D.y > max(D.x, 0.0)) s = 1.0;
+      s = max(s, segRay(ro, rd, vec3(0.0, 13.0, -1.0), vec3(0.0, 13.3, -1.0), 5.6));
     }
   }
   if (uMe.w > 0.5) {                                        // cień spacerowicza (z plecakiem)

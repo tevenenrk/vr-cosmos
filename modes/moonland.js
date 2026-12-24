@@ -7,6 +7,10 @@
 //  • lądownik – y = oś silnika (dla załogi „w górę”), +z = okna i właz, x = y × z; początek między stopami.
 import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { createRover, createDrive } from './rover.js';
+import { createSound } from './sound.js';
 import { computeFlight, RM, LM } from './moon-flight.js';
 import { craterHeight, SKY_VERT, SKY_FRAG, GROUND_VERT, GROUND_FRAG, EARTH_VERT, EARTH_FRAG, DUST_VERT, DUST_FRAG } from './moon-shaders.js';
 
@@ -168,7 +172,7 @@ export function create(ctx) {
   // teren wokół miejsca lądowania: siatka promienista (gęsta przy lądowniku)
   const groundU = { uSun: uSunU, uExpo, uPix, uMoonTex, uSiteLL, uS2M: skyU.uS2M, uSL2M: { value: mSL2M.clone() },
     uE: { value: new THREE.Vector3(...E) }, uN: { value: new THREE.Vector3(...N) }, uSunSL: { value: new THREE.Vector3(...sunSL) },
-    uLMInv: { value: new THREE.Matrix4() }, uLMOn: { value: 1 }, uMe: { value: new THREE.Vector4() } };
+    uLMInv: { value: new THREE.Matrix4() }, uLMOn: { value: 1 }, uRvInv: { value: new THREE.Matrix4() }, uBaInv: { value: new THREE.Matrix4() }, uRvBa: { value: new THREE.Vector2(1, 0) }, uMe: { value: new THREE.Vector4() } };
   const ground = (() => {
     const NS = 160, rings = [0];
     for (let r = 0.6; r < MESH_R; r *= 1.045) rings.push(r);
@@ -236,6 +240,19 @@ export function create(ctx) {
     return canvasTexture(cv);
   })());
   const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: shadowTex, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  // miejsce pod bazę: najrówniejszy kawałek gruntu 110–230 m na zachód od lądownika (tam patrzą okna po lądowaniu)
+  const BASE = (() => {
+    let best = null;
+    for (let x = -230; x <= -110; x += 10) for (let z = -90; z <= 90; z += 15) {
+      const yaw = Math.atan2(-x, -z), c = Math.cos(yaw), sn = Math.sin(yaw); let lo = 1e9, hi = -1e9;          // front (+z modelu) w stronę lądownika
+      for (let u = -24; u <= 24; u += 8) for (let v = -12; v <= 12; v += 8) { const h = groundY(x + c * u + sn * v, z - sn * u + c * v); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+      if (!best || hi - lo < best.d) best = { x, z, yaw, d: hi - lo, lo, hi };
+    }
+    return best;
+  })();
+  const inBase = (x, z, pad = 0) => { const dx = x - BASE.x, dz = z - BASE.z, c = Math.cos(BASE.yaw), sn = Math.sin(BASE.yaw), u = c * dx - sn * dz, v = sn * dx + c * dz; return Math.abs(u) < 25.5 + pad && v > -13.2 - pad && v < 13.2 + pad ? [u, v] : null; };
+  const pushOut = (o, pad) => { const q = inBase(o.x, o.z, pad); if (!q) return false; let [u, v] = q; const du = 25.5 + pad - Math.abs(u), dv = 13.2 + pad - Math.abs(v); if (du < dv) u = Math.sign(u) * (25.5 + pad); else v = Math.sign(v) * (13.2 + pad); const c = Math.cos(BASE.yaw), sn = Math.sin(BASE.yaw); o.x = BASE.x + c * u + sn * v; o.z = BASE.z - sn * u + c * v; return true; };
+  const ROVER0 = [-11, 8];                                           // tu czeka łazik
   const rocks = [];
   {
     const rnd = mulberry32(5);
@@ -245,6 +262,7 @@ export function create(ctx) {
       if (rnd() < 0.012) sz = 0.6 + 1.1 * rnd();
       if (r < 16) sz = Math.min(sz, 0.08 + 0.1 * rnd());
       const x = r * Math.cos(th), z = r * Math.sin(th);
+      if (inBase(x, z, 3) || Math.hypot(x - ROVER0[0], z - ROVER0[1]) < 3.5) continue;
       rocks.push({ x, z, sz, sx: 0.8 + 0.5 * rnd(), sy: 0.45 + 0.4 * rnd(), sz2: 0.8 + 0.5 * rnd(), rot: [rnd() * 6.3, rnd() * 6.3, rnd() * 6.3] });
     }
   }
@@ -503,6 +521,24 @@ export function create(ctx) {
       partL[i] = 8; partG[i] = gy;
     }
   }
+  // łazik i ślady jego kół
+  const roverMat = keep(toned(new THREE.MeshLambertMaterial({ vertexColors: true, color: 0x4c4c4c, side: THREE.DoubleSide })));
+  const rover = createRover({ mat: roverMat, keep }), drive = createDrive(rover, groundY); world.add(rover.g);
+  const parkRover = () => { drive.place(ROVER0[0], ROVER0[1], 0.5 * Math.PI); drive.update(1.5, 1.62); }; parkRover();
+  const NTR = 2600, tracks = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(0.22, 0.34).rotateX(-Math.PI / 2)), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, alphaMap: keep((() => {
+    const [cv, g] = makeCanvas(32, 48); g.fillStyle = '#000'; g.fillRect(0, 0, 32, 48); g.fillStyle = '#777'; g.fillRect(2, 0, 28, 48); g.strokeStyle = '#fff'; g.lineWidth = 5; for (let y = -8; y < 56; y += 12) { g.beginPath(); g.moveTo(3, y + 8); g.lineTo(16, y); g.lineTo(29, y + 8); g.stroke(); } return canvasTexture(cv); })()) }), NTR);
+  tracks.count = 0; tracks.frustumCulled = false; tracks.renderOrder = 1; world.add(tracks); let trackN = 0, trackD = 0;
+  // baza (model z paczki ASSETY_VR) na wyrównanej płycie z gruntu
+  const baseG = new THREE.Group(); baseG.position.set(BASE.x, BASE.hi - 0.25, BASE.z); baseG.rotation.y = BASE.yaw; world.add(baseG); baseG.visible = false; baseG.updateMatrix(); groundU.uBaInv.value.copy(baseG.matrix).invert();
+  { const f = new THREE.Mesh(new THREE.BoxGeometry(50.4, BASE.d + 3, 25.6).translate(0, -(BASE.d + 3) / 2 + 0.1, 0), toned(new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(0.1, 0.097, 0.09) }))); baseG.add(f); }
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load('models/assets/baza_3.glb', gl => {
+    const m0 = []; gl.scene.traverse(o => { if (o.isMesh) m0.push(o); });
+    for (const o of m0) { const tx = keep(o.material.map), nm = o.material.normalMap; if (nm) keep(nm); if (disposed) { tx.dispose(); nm && nm.dispose(); continue; } tx.anisotropy = 4; o.material.dispose(); o.material = toned(new THREE.MeshPhongMaterial({ map: tx, normalMap: nm || null, color: 0x7a7a7a, emissive: 0x8fb8d8, emissiveMap: tx, emissiveIntensity: 0.05, specular: 0x222222, shininess: 40 })); }
+    if (disposed) return; baseG.add(gl.scene); baseG.visible = true; groundU.uRvBa.value.y = 1;
+  }, undefined, () => console.info('[księżyc] brak modelu bazy'));
+  const beacons = [[-24.5, 8.4, 9], [24.5, 8.4, 9]].map(p => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 6), new THREE.MeshBasicMaterial({ color: 0xff3020 })); m.position.set(...p); baseG.add(m); return m; });
+  const snd = createSound();
+
   const toolM = toned(new THREE.MeshLambertMaterial({ color: 0x9a9da3 })), woodM = toned(new THREE.MeshLambertMaterial({ color: 0x6b4a2b })), featherM = toned(new THREE.MeshLambertMaterial({ color: 0xf2f0ea, side: THREE.DoubleSide }));
   const hammer = new THREE.Group();
   { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.34, 8), woodM); h.position.y = 0.17; hammer.add(h);
@@ -534,6 +570,7 @@ export function create(ctx) {
   const Y_AX = new THREE.Vector3(0, 1, 0);
   function evaQuat(out) { return out.setFromAxisAngle(Y_AX, ev.yaw); }
   function viewPose(s) {
+    if (S.drive) return { pos: drive.eye(), q: new THREE.Quaternion().setFromAxisAngle(Y_AX, drive.yaw) };
     if (S.eva) return { pos: [ev.x, ev.y + eyeH(), ev.z], q: evaQuat(new THREE.Quaternion()) };
     const v = S.view;
     if (v === 0) return { pos: local(s, EYE_LM), q: quatFromBasis(vmul(s.X, -1), s.Y, vmul(s.Z, -1)) };
@@ -573,7 +610,45 @@ export function create(ctx) {
     S.eva = true; S.playing = false; S.t = Math.max(S.t, 3);
     drawMenu();
   }
-  function endEva() { S.eva = false; S.view = 0; hammer.visible = feather.visible = thrown.visible = trail.visible = false; ev.rock = ev.drop = null; drawMenu(); }
+  function startDrive() {
+    if (!S.eva) startEva(); if (!S.eva) return;
+    S.drive = true; ev.mx = ev.my = 0; ev.keys.clear(); snd.beep(660, 0.1, 0.06); snd.beep(990, 0.14, 0.06, 'sine', 0.12); drawMenu();
+  }
+  function endDrive() {
+    if (!S.drive) return; S.drive = false; drive.gas = drive.steer = 0; drive.brake = true;
+    const c = Math.cos(drive.yaw), sn = Math.sin(drive.yaw); ev.x = drive.x - c * 2; ev.z = drive.z + sn * 2; ev.y = groundY(ev.x, ev.z); ev.vx = ev.vy = ev.vz = 0; ev.yaw = drive.yaw; ev.ground = true; ev.air = null; drawMenu();
+  }
+  function goBase() {                                             // skok pod drzwi bazy
+    if (!S.eva) return; const v = 24, c = Math.cos(BASE.yaw), sn = Math.sin(BASE.yaw), x = BASE.x + sn * v, z = BASE.z + c * v;
+    if (S.drive) { drive.place(BASE.x + sn * 30 + c * 6, BASE.z + c * 30 - sn * 6, BASE.yaw); } else { ev.x = x; ev.z = z; ev.y = groundY(x, z); ev.vx = ev.vy = ev.vz = 0; ev.yaw = BASE.yaw; ev.ground = true; }
+    drawMenu();
+  }
+  function updateDrive(dt) {
+    const K = ev.keys, k = (a, b) => (K.has(a) || K.has(b) ? 1 : 0);
+    drive.gas = clamp(ev.my + k('w', 'arrowup') - k('s', 'arrowdown'), -1, 1); drive.steer = clamp(ev.mx + k('d', 'arrowright') - k('a', 'arrowleft'), -1, 1);
+    drive.brake = S.brake || (Math.abs(drive.gas) < 0.05 && Math.abs(drive.speed) < 0.4);
+    drive.update(dt, g0());
+    // przeszkody: baza, lądownik, granica terenu
+    const o = { x: drive.x, z: drive.z }; let hit = pushOut(o, 1.7); const dx = o.x - cur.pos[0], dz = o.z - cur.pos[2], d = Math.hypot(dx, dz); if (d < 6.2) { o.x = cur.pos[0] + dx / d * 6.2; o.z = cur.pos[2] + dz / d * 6.2; hit = true; }
+    const rr = Math.hypot(o.x, o.z); if (rr > 1500) { o.x *= 1500 / rr; o.z *= 1500 / rr; hit = true; }
+    if (hit) { if (Math.hypot(drive.vx, drive.vz) > 1) snd.hit(0.3, 90); drive.x = o.x; drive.z = o.z; drive.vx *= 0.2; drive.vz *= 0.2; drive.apply(0); }
+    const sp = Math.hypot(drive.vx, drive.vz); trackD += sp * dt;
+    if (drive.jump > 0) { if (drive.jump > 0.35) { ev.fly = drive.jump; snd.hit(0.25, 70); } drive.jump = 0; }
+    if (sp > 0.3) for (const w of rover.wheels) {                     // ślady i pył spod kół (leci po łuku, bo nie ma powietrza)
+      if (!w.load) continue; w.m.getWorldPosition(_v); world.worldToLocal(_v); const px = _v.x, pz = _v.z, gy = groundY(px, pz);
+      if (w.z > 0 && trackD > 0.3) {
+        const gx = groundY(px + 0.2, pz) - groundY(px - 0.2, pz), gz = groundY(px, pz + 0.2) - groundY(px, pz - 0.2);
+        _m4.compose(_v.set(px, gy + 0.012, pz), _q.setFromUnitVectors(Y_AX, new THREE.Vector3(-gx / 0.4, 1, -gz / 0.4).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(Y_AX, drive.yaw)), _one);
+        tracks.setMatrixAt(trackN++ % NTR, _m4); tracks.count = Math.min(trackN, NTR); tracks.instanceMatrix.needsUpdate = true;
+      }
+      const n = sp * dt * 14 * (0.4 + (w.slip || 0)); for (let q = Math.floor(n + Math.random()); q > 0; q--) {
+        const i = partI = (partI + 1) % NPART, b = i * 3, up = (0.5 + Math.random()) * Math.min(2.2, 0.4 + sp * 0.35), bk = -(0.3 + 0.6 * Math.random()) * Math.min(sp, 3) * Math.sign(drive.speed || 1);
+        partPos[b] = px; partPos[b + 1] = gy + 0.05; partPos[b + 2] = pz; partV[b] = -Math.sin(drive.yaw) * bk + (Math.random() - 0.5) * 0.5; partV[b + 1] = up; partV[b + 2] = -Math.cos(drive.yaw) * bk + (Math.random() - 0.5) * 0.5; partL[i] = 6; partG[i] = gy; }
+    }
+    if (trackD > 0.3) trackD = 0;
+    snd.motor('kola', clamp(0.012 + 0.03 * Math.abs(drive.speed) / 5 + 0.02 * Math.abs(drive.gas), 0, 0.06), 50 + 38 * Math.abs(drive.speed)); snd.noise('grunt', clamp(sp * 0.03, 0, 0.12) * (drive.on ? 1 : 0), 130 + sp * 20);
+  }
+  function endEva() { if (S.drive) endDrive(); S.eva = false; S.view = 0; hammer.visible = feather.visible = thrown.visible = trail.visible = false; ev.rock = ev.drop = null; drawMenu(); }
   const g0 = () => GRAV[S.grav].g;
   function headDirSL() {                                          // kierunek patrzenia (poziomo) w układzie SL
     const hf = horizontalForward();
@@ -626,7 +701,9 @@ export function create(ctx) {
       // lądownik i granica terenu
       const s = cur, dx = ev.x - s.pos[0], dz = ev.z - s.pos[2], d = Math.hypot(dx, dz);
       if (d < 2.6) { ev.x = s.pos[0] + dx / (d || 1) * 2.6; ev.z = s.pos[2] + dz / (d || 1) * 2.6; }
-      const rr = Math.hypot(ev.x, ev.z); if (rr > 420) { ev.x *= 420 / rr; ev.z *= 420 / rr; }
+      pushOut(ev, 0.5);
+      { const dx = ev.x - drive.x, dz = ev.z - drive.z, d = Math.hypot(dx, dz); if (d < 1.7) { ev.x = drive.x + dx / (d || 1) * 1.7; ev.z = drive.z + dz / (d || 1) * 1.7; } }
+      const rr = Math.hypot(ev.x, ev.z); if (rr > 1500) { ev.x *= 1500 / rr; ev.z *= 1500 / rr; }
       const gy = groundY(ev.x, ev.z);
       if (ev.air) ev.air.peak = Math.max(ev.air.peak, ev.y);
       if (ev.y <= gy || (ev.ground && ev.vy <= 0 && ev.y - gy < 0.3)) {
@@ -650,6 +727,7 @@ export function create(ctx) {
         const gx = groundY(px + 0.15, pz) - groundY(px - 0.15, pz), gz = groundY(px, pz + 0.15) - groundY(px, pz - 0.15);
         _m4.compose(_v.set(px, gy + 0.008, pz), _q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-gx / 0.3, 1, -gz / 0.3).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(hx, hz))), _one);
         prints.setMatrixAt(printN % NPRINT, _m4); printN++; prints.count = Math.min(printN, NPRINT); prints.instanceMatrix.needsUpdate = true;
+        snd.hit(0.05, 90, 0.12);
         emit(px, gy + 0.03, pz, 7, 0.3, 1.0 * Math.sqrt(1.62 / g), gy);
       }
     }
@@ -734,9 +812,12 @@ export function create(ctx) {
     const bend = smooth(EV.contact, EV.contact + 0.6, t);
     for (const p of probes) p.rotation.x = -bend * 1.45;
 
-    if (S.eva) updateEva(Math.min(dt, 0.05));
+    if (S.drive) updateDrive(Math.min(dt, 0.05)); else { if (S.eva) updateEva(Math.min(dt, 0.05)); else S.brake = false; if (Math.hypot(drive.vx, drive.vz) > 0.05 || drive.air > 0) { drive.brake = true; drive.gas = 0; drive.update(Math.min(dt, 0.05), g0()); } snd.motor('kola', 0, 60); snd.noise('grunt', 0, 130); }
+    groundU.uRvInv.value.copy(rover.g.matrix).invert(); groundU.uRvBa.value.x = S.t < EV.pdi ? 0 : S.drive ? 2 : 1; rover.g.visible = s.h < 20000; const bl = S.real % 1.6 < 0.18; for (const b of beacons) b.visible = bl;
+    // dźwięki: w kabinie drgania silnika przez kadłub, na zewnątrz tylko oddech w hełmie
+    const inside = !S.eva && S.view === 0; snd.noise('silnik', inside && S.playing ? 0.16 * thr : 0, 95 + 60 * thr); if (S.eva) snd.breath(dt, 0.07, S.drive ? 13 : 13 + 9 * Math.min(1, Math.hypot(ev.vx, ev.vz) / WALK_V)); if (S.contactS !== (t >= EV.contact)) { if (S.contactS === false && S.playing) { snd.hit(0.4, 70, 0.5); snd.beep(1200, 0.25, 0.08); } S.contactS = t >= EV.contact; }
     updateParticles(Math.min(dt, 0.05));
-    groundU.uMe.value.set(ev.x, ev.y, ev.z, S.eva ? 1 : 0);
+    groundU.uMe.value.set(ev.x, ev.y, ev.z, S.eva && !S.drive ? 1 : 0);
 
     // punkt widzenia -> przekształcenie świata
     const vp = viewPose(s);
@@ -875,6 +956,12 @@ export function create(ctx) {
   function seek(t) { S.t = clamp(t, T0, T_END); drawMenu(); }
   function drawBar(g, b) {
     const x0 = b.x + 30, x1 = b.x + b.w - 30, yT = b.y + 70;
+    if (S.drive) {
+      const db = Math.hypot(drive.x - BASE.x, drive.z - BASE.z); g.font = 'bold 28px system-ui, sans-serif';
+      g.fillText($t`Łazik · ${fmt(Math.abs(drive.speed) * 3.6, 0)} km/h · do bazy ${fmt(Math.max(0, db - 13), 0)} m · przejechane ${fmt(drive.dist, 0)} m`, b.x + b.w / 2, b.y + 30); g.fillStyle = '#d6def0';
+      let line = ev.fly ? $t`Wszystkie koła w powietrzu przez ${fmt(ev.fly, 1)} s! Na Ziemi ten sam podskok trwałby ${fmt(ev.fly * g0() / 9.81, 1)} s.` : $t('Koła naciskają na grunt 6 razy słabiej niż na Ziemi, więc słabo hamują i łatwo wpaść w poślizg. Pył leci po równym łuku.');
+      for (let size = 23; size > 14; size--) { g.font = `${size}px system-ui, sans-serif`; if (g.measureText(line).width < b.w - 30) break; } g.fillText(line, b.x + b.w / 2, b.y + 78); return;
+    }
     if (S.eva) {
       const d = Math.hypot(ev.x - cur.pos[0], ev.z - cur.pos[2]);
       g.font = 'bold 28px system-ui, sans-serif';
@@ -903,7 +990,7 @@ export function create(ctx) {
     }
     g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x0 + (x1 - x0) * f, yT, 17, 0, Math.PI * 2); g.fill();
   }
-  const fl = () => !S.eva, eva = () => S.eva;
+  const fl = () => !S.eva, eva = () => S.eva, walk = () => S.eva && !S.drive, drv = () => S.drive;
   const canExit = () => S.t >= EV.contact + 2;
   const F30 = 'bold 30px system-ui, sans-serif', F28 = 'bold 28px system-ui, sans-serif', SUB = '20px system-ui, sans-serif';
   const buttons = [
@@ -915,14 +1002,19 @@ export function create(ctx) {
     ...VIEWS.map((v, i) => ({ id: 'mlView' + i, show: fl, label: v, x: 18 + i * 134, y: 588, w: 128, h: 116, small: true, font: 'bold 26px system-ui, sans-serif', active: () => S.view === i })),
     { id: 'mlExit', show: fl, label: () => (canExit() ? $t('Wyjdź 👣') : $t('Wyjdź')), sub: () => (canExit() ? $t('na powierzchnię') : $t('po wylądowaniu')), x: 554, y: 588, w: 220, h: 116, small: true, font: F30, subFont: SUB, active: canExit },
     { id: 'mlSkip', show: fl, label: $t('Skok ⏭'), sub: () => (S.t < EV.pdi - 70 ? $t('do schodzenia') : $t('do lądowania')), x: 782, y: 588, w: 224, h: 116, small: true, font: F28, subFont: SUB },
-    { id: 'mlJump', show: eva, label: $t('Skocz ⤒'), sub: $t('A · spacja'), x: 18, y: 456, w: 240, h: 116, small: true, font: F30, subFont: SUB },
-    { id: 'mlThrow', show: eva, label: $t('Rzuć kamień'), sub: 'B · R', x: 266, y: 456, w: 240, h: 116, small: true, font: F30, subFont: SUB },
-    { id: 'mlDrop', show: eva, label: $t('Młotek i pióro'), sub: 'X · F', x: 514, y: 456, w: 240, h: 116, small: true, font: F28, subFont: SUB },
+    { id: 'mlJump', show: walk, label: $t('Skocz ⤒'), sub: $t('A · spacja'), x: 18, y: 456, w: 240, h: 116, small: true, font: F30, subFont: SUB },
+    { id: 'mlThrow', show: walk, label: $t('Rzuć kamień'), sub: 'B · R', x: 266, y: 456, w: 240, h: 116, small: true, font: F30, subFont: SUB },
+    { id: 'mlDrop', show: walk, label: $t('Młotek i pióro'), sub: 'X · F', x: 514, y: 456, w: 240, h: 116, small: true, font: F28, subFont: SUB },
     { id: 'mlBack', show: eva, label: $t('Do lądownika'), sub: $t('koniec spaceru'), x: 762, y: 456, w: 244, h: 116, small: true, font: F28, subFont: SUB },
     ...GRAV.map((gr, i) => ({ id: 'mlGrav' + i, show: eva, label: gr.name, sub: fmt(gr.g, 2) + ' m/s²', x: 18 + i * 248, y: 588, w: 240, h: 116, small: true, font: F30, subFont: SUB, active: () => S.grav === i })),
+    { id: 'mlBrake', show: drv, label: () => (S.brake ? $t('Hamulec ✓') : $t('Hamulec')), sub: $t('A · spacja'), x: 18, y: 456, w: 364, h: 116, small: true, font: F30, subFont: SUB, active: () => S.brake },
+    { id: 'mlOut', show: drv, label: $t('Wysiądź'), sub: 'B · E', x: 390, y: 456, w: 364, h: 116, small: true, font: F30, subFont: SUB },
+    { id: 'mlDrive', show: walk, label: $t('Wsiądź do łazika'), sub: () => $t`${fmt(Math.hypot(ev.x - drive.x, ev.z - drive.z), 0)} m stąd · klawisz C`, x: 18, y: 712, w: 488, h: 100, small: true, font: F30, subFont: SUB },
+    { id: 'mlPark', show: drv, label: $t('Łazik do lądownika'), sub: $t('postaw go na kołach przy lądowniku'), x: 18, y: 712, w: 488, h: 100, small: true, font: F30, subFont: SUB },
+    { id: 'mlBase', show: eva, label: $t('Pod bazę'), sub: () => $t`${fmt(Math.hypot((S.drive ? drive : ev).x - BASE.x, (S.drive ? drive : ev).z - BASE.z), 0)} m stąd · przeskocz od razu`, x: 514, y: 712, w: 492, h: 100, small: true, font: F30, subFont: SUB },
     { id: 'mlRestart2', show: eva, label: $t('⟲ Od nowa'), sub: $t('z orbity'), x: 762, y: 588, w: 244, h: 116, small: true, font: F28, subFont: SUB },
   ];
-  function restart() { endEva(); S.t = T0; S.playing = true; for (let i = 0; i < NPART; i++) { partL[i] = 0; partPos[i * 3 + 1] = -1e6; } printN = 0; prints.count = 0; }
+  function restart() { endEva(); parkRover(); trackN = 0; tracks.count = 0; ev.fly = 0; S.t = T0; S.playing = true; for (let i = 0; i < NPART; i++) { partL[i] = 0; partPos[i * 3 + 1] = -1e6; } printN = 0; prints.count = 0; }
   function onButton(id) {
     if (id === 'mlPlay') { if (S.t >= T_END) S.t = T0; S.playing = !S.playing; }
     else if (id === 'mlRestart' || id === 'mlRestart2') restart();
@@ -933,6 +1025,11 @@ export function create(ctx) {
     else if (id === 'mlJump') jump();
     else if (id === 'mlThrow') throwRock();
     else if (id === 'mlDrop') dropTest();
+    else if (id === 'mlDrive') startDrive();
+    else if (id === 'mlOut') endDrive();
+    else if (id === 'mlBrake') S.brake = !S.brake;
+    else if (id === 'mlPark') parkRover();
+    else if (id === 'mlBase') goBase();
     else if (id === 'mlBack') endEva();
     else if (id.startsWith('mlGrav')) S.grav = +id.slice(6);
   }
@@ -955,16 +1052,18 @@ export function create(ctx) {
   update(0);
 
   return {
-    group, buttons, menuH: 716,
-    get hint() { return S.eva ? $t('Lewa gałka: chodzenie · prawa: obrót · A: skok · B: rzut · X: młotek i pióro') : $t('A: pauza · B: widok · prawa gałka ◀ ▶ przewiń, ▲▼ tempo'); },
+    group, buttons, menuH: 824,
+    get hint() { return S.drive ? $t('Lewa gałka: gaz i skręt · A: hamulec · B: wysiądź') : S.eva ? $t('Lewa gałka: chodzenie · prawa: obrót · A: skok · B: rzut · X: młotek i pióro') : $t('A: pauza · B: widok · prawa gałka ◀ ▶ przewiń, ▲▼ tempo'); },
     layout, update, onButton,
     focus() { orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.25); },
     status() {
+      if (S.drive) return $t`Łazik  ·  ${fmt(Math.abs(drive.speed) * 3.6, 0)} km/h  ·  ciążenie ${fmt(g0(), 2)} m/s²`;
       if (S.eva) return $t`Spacer po Księżycu  ·  ciążenie ${fmt(g0(), 2)} m/s²`;
       const s = cur;
       return `${fmtT(S.t)}  ·  ${fmtKm(agl(s))}  ·  ${VIEWS[S.view]}  ·  ${S.speed ? SPEED_LABELS[SPEEDS.indexOf(S.speed)] : 'Auto ×' + fmt(autoSpeed(S.t), 0)}${S.playing ? '' : $t('  ·  pauza')}`;
     },
     onControllerButton(hand, index, btn) {
+      if (S.drive) { if (hand === 'right' && index === btn.A) S.brake = !S.brake; else if (hand === 'right' && index === btn.B) endDrive(); else return; drawMenu(); return; }
       if (S.eva) {
         if (hand === 'right' && index === btn.A) jump();
         else if (hand === 'right' && index === btn.B) throwRock();
@@ -982,6 +1081,7 @@ export function create(ctx) {
       const x = gp.axes[axes.y - 1], y = gp.axes[axes.y], hand = ctrl.userData.handedness;
       if (S.eva) {
         if (hand === 'left') { const m = Math.hypot(x, y) > axes.dead; ev.mx = m ? x : 0; ev.my = m ? -y : 0; }
+        if (S.drive) return;
         if (hand === 'right') {                                       // obrót skokami po 30° (wygodniej w goglach)
           if (Math.abs(x) > 0.7 && Math.abs(S.turnX) <= 0.7) ev.yaw -= Math.sign(x) * 30 * DEG;
           S.turnX = x;
@@ -995,8 +1095,11 @@ export function create(ctx) {
     },
     onKey(e) {
       const k = e.key.toLowerCase();
+      if (S.drive) { if (e.key === ' ') S.brake = !S.brake; else if (k === 'e') endDrive(); else if (k === 'g') S.grav = (S.grav + 1) % GRAV.length; else if (k === 'x') endEva(); else return; drawMenu(); return; }
       if (S.eva) {
         if (e.key === ' ') jump();
+        else if (k === 'c') startDrive();
+        else if (k === 'b') goBase();
         else if (k === 'r') throwRock();
         else if (k === 'f') dropTest();
         else if (k === 'g') S.grav = (S.grav + 1) % GRAV.length;
@@ -1017,9 +1120,9 @@ export function create(ctx) {
       else return;
       drawMenu();
     },
-    debug: { S, F, EV, ev, shipAt, scrL, scrR, drawScreens, world, anchor, seek, toF, fromF, groundY, startEva, endEva, jump, throwRock, dropTest, tSun, tEarth, sky, ground },
+    debug: { S, F, EV, ev, shipAt, scrL, scrR, drawScreens, world, anchor, seek, toF, fromF, groundY, startEva, endEva, jump, throwRock, dropTest, tSun, tEarth, sky, ground, rover, drive, BASE, startDrive, endDrive, goBase },
     dispose() {
-      disposed = true;
+      disposed = true; snd.stop();
       window.removeEventListener('keydown', onDown); window.removeEventListener('keyup', onUp); window.removeEventListener('blur', onBlur);
       for (const d of disposables) d.dispose && d.dispose();
       group.traverse(o => {
