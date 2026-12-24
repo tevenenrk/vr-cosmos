@@ -2624,7 +2624,7 @@ function planFeatures(baseHeight) {
 // Powierzchnia planety: promień gruntu i "czy to woda" w danym kierunku (w układzie planety, skala 1)
 const m3Flags = { dry: false };            // np. 300°C: brak wody (ludziki mogą chodzić po dawnym dnie)
 const m3DynFields = [];                     // zmiany rzeźby terenu ze scenariuszy (góry, krater)
-const m3Trees = { trunks: null, crowns: null, dirs: [] };
+const m3Trees = { uFig: { value: new THREE.Vector4() }, uEyeL: { value: new THREE.Vector3() }, trunks: null, crowns: null, dirs: [] };
 let m3Surface;
 let m3Proc = null;
 let m3Features = { volcano: null, villages: [] };
@@ -2661,6 +2661,14 @@ if (!models.smallPlanet) {
   crowns.instanceColor.needsUpdate = true;
   m3Planet.add(trunks, crowns);
   m3Trees.trunks = trunks; m3Trees.crowns = crowns;
+  // drzewo, które zasłania śledzonego ludzika, na chwilę maleje
+  for (const m of [trunks.material, crowns.material]) m.onBeforeCompile = sh => {
+    sh.uniforms.uFig = m3Trees.uFig; sh.uniforms.uEyeL = m3Trees.uEyeL;
+    sh.vertexShader = 'uniform vec4 uFig; uniform vec3 uEyeL;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  if (uFig.w > 0.0) { vec3 L = uFig.xyz - uEyeL, o = instanceMatrix[3].xyz * 1.012 - uEyeL; float t = dot(o, L) / dot(L, L); if (t < 0.985) transformed *= 0.12 + 0.88 * smoothstep(0.011, 0.024, length(o - L * max(t, 0.0))); }
+#endif`);
+  };
 } else if (models.smallPlanet) {
   const root = models.smallPlanet.scene;
   let mesh = null;
@@ -3385,17 +3393,99 @@ function personWorldPos(P, out) {
   return out.copy(P.p).multiplyScalar(P.r + MODE3_PERSON_HEIGHT_M * 0.5).applyMatrix4(m3Planet.matrixWorld);
 }
 // ludzik najbliżej promienia (tolerancja kątowa, bo z daleka są maleńcy)
-function pickPerson(origin, dir) {
-  m3Planet.updateMatrixWorld(true);
-  let best = null, bestA = 6 * DEG;
+function pickPerson(origin, dir, tol = 6) {
+  m3Planet.updateMatrixWorld(true); _eyeP.copy(eyePos).applyMatrix4(_m3.copy(m3Planet.matrixWorld).invert());
+  let best = null, bestA = tol * DEG;
   for (const P of people) {
+    if (P.hidden || !personInSight(P)) continue;                    // schowany w domu albo po drugiej stronie planety
     const v = personWorldPos(P, _v4).sub(origin);
     const a = v.angleTo(dir);
     if (a < bestA) { bestA = a; best = P; }
   }
   return best;
 }
+// Sterowanie ludzikiem: wybierasz tego, na którego patrzysz (nad nim świeci strzałka), i prowadzisz go sam.
+//  Lewa gałka / WASD – idzie tam, gdzie wychylisz (względem widoku), mocno wychylona gałka / Shift – biegnie, A / spacja – skok, X / F – macha.
+//  Spust albo klik w planetę – biegnie w to miejsce. Widok idzie za jego plecami i powoli zakręca razem z nim.
+const m3Drive = { P: null, look: null, lookT: 0, x: 0, y: 0, keys: new Set(), D: new THREE.Vector3(0, 0, 1), F: new THREE.Vector3(), q: new THREE.Quaternion(), goal: null, stuck: 0, hop: 0, hopV: 0, greetT: 0, mark: null };
+const M3_FALLS = new Set(['fallBack', 'fallForward', 'stagger']);
+// na kogo patrzysz: w goglach – kierunek głowy, na ekranie – kursor (albo środek obrazu)
+function m3LookRay() {
+  if (!renderer.xr.isPresenting && pointerInside) { raycaster.setFromCamera(pointer, camera); return raycaster.ray; }
+  raycaster.ray.origin.copy(eyePos); camera.getWorldDirection(raycaster.ray.direction); return raycaster.ray;
+}
+function updateM3Look(dt) {
+  if (!m3Drive.mark) {
+    const g = new THREE.ConeGeometry(0.5, 1, 4); g.rotateX(Math.PI); g.translate(0, 0.5, 0);
+    m3Drive.mark = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.92 })); mode3Group.add(m3Drive.mark);
+  }
+  m3Trees.uFig.value.w = state.follow ? 1 : 0;
+  if (state.follow) { const F = state.follow, r = F.r + MODE3_PERSON_HEIGHT_M * 0.5; m3Trees.uFig.value.set(F.p.x * r, F.p.y * r, F.p.z * r, 1); m3Trees.uEyeL.value.copy(eyePos).applyMatrix4(_m3.copy(m3Planet.matrixWorld).invert()); }
+  const m = m3Drive.mark, free = !state.follow && !state.m3Ride && models.person;
+  if (free && (m3Drive.lookT -= dt) <= 0) { m3Drive.lookT = 0.12; const r = m3LookRay(); m3Drive.look = pickPerson(r.origin.clone(), r.direction.clone()); }
+  const P = m3Drive.P || (free ? m3Drive.look : null); m.visible = !!P && !(P.model && !P.model.root.visible) && !(m3Drive.P && m3Drive.greetT > 4);
+  if (!m.visible) return;
+  const s = m3Planet.scale.x, d = personWorldPos(P, _v4).distanceTo(eyePos);
+  _v3.copy(P.p).applyQuaternion(m3Planet.quaternion); m.position.copy(m3Planet.position).addScaledVector(_v3, (P.r + (P.hop || 0) + MODE3_PERSON_HEIGHT_M * (1.18 + 0.06 * Math.sin(performance.now() / 260))) * s);
+  m.quaternion.setFromUnitVectors(UP, _v3).multiply(_gq.setFromAxisAngle(UP, performance.now() / 700)); m.scale.setScalar(Math.max(d * 0.011, MODE3_PERSON_HEIGHT_M * 0.16 * s) * (m3Drive.P ? 0.6 : 1));
+}
+function m3StartDrive(P) {
+  if (!P) return;
+  if (m3Play && m3Play.kind) m3Play.stop();
+  if (state.follow !== P) startFollow(P);
+  P.goal = null; P.watch = null; P.target = null; P.hidden = false; P.play = null; P.avoid = 0; P.turn = 0;
+  Object.assign(m3Drive, { P, x: 0, y: 0, goal: null, stuck: 0, hop: 0, hopV: 0, greetT: 6, dry: null }); m3Drive.keys.clear(); m3Drive.D.copy(P.f); state.followYaw = 0; state.m3Pick = false;
+  startBehavior(P, 'idle', 99); if (P.model && P.model.mover) P.model.mover.perform('wave', 1.5);
+  drawMenu();
+}
+function m3StopDrive() { const P = m3Drive.P; if (!P) return; m3Drive.P = null; P.hop = 0; m3Drive.keys.clear(); startBehavior(P, 'idle', 2); drawMenu(); }
+// przycisk „Steruj ludzikiem”: ten, na którego patrzysz; gdy nikogo nie ma w pobliżu wzroku – wskaż go
+function m3DriveAction(fromMenu = false) {
+  if (m3Drive.P) { m3StopDrive(); return; }
+  if (state.follow) { m3StartDrive(state.follow); return; }
+  if (!fromMenu) { const r = m3LookRay(), P = pickPerson(r.origin.clone(), r.direction.clone(), 40); if (P) { m3StartDrive(P); return; } }      // najbliższy temu miejscu, na które patrzysz
+  state.m3Pick = state.m3Pick === 'drive' ? false : 'drive'; drawMenu();
+}
+function m3PickClick(ray) { const P = pickPerson(ray.origin.clone(), ray.direction.clone()); if (!P) return; if (state.m3Pick === 'drive') m3StartDrive(P); else startFollow(P); }
+// spust / klik w planetę podczas sterowania: ludzik biegnie w to miejsce
+function m3DriveTo(ray) {
+  _m3.copy(m3Planet.matrixWorld).invert(); const o = _v1.copy(ray.origin).applyMatrix4(_m3), d = _v2.copy(ray.direction).transformDirection(_m3), b = o.dot(d), q = b * b - o.lengthSq() + (M3_R * 1.004) ** 2;
+  if (q < 0) return; const t = -b - Math.sqrt(q); if (t < 0) return; m3Drive.goal = o.addScaledVector(d, t).normalize().clone(); m3Drive.stuck = 0;
+}
+function m3DriveJump() { const P = m3Drive.P; if (!P || m3Drive.hop > 0 || M3_FALLS.has(P.moveName) && P.action === 'move') return; if (P.action === 'walk' || P.action === 'run') { m3Drive.hopV = 1; m3Drive.hop = 1e-6; } else personMove(P, 'jump', 1, 0.12); }
+// pomachanie: najbliżsi odwracają się i odmachują
+function m3DriveGreet() {
+  const P = m3Drive.P; if (!P) return; m3Drive.goal = null; personMove(P, 'wave', 2.5);
+  let n = 0; for (const Q of people) if (Q !== P && !Q.hidden && !Q.goal && n < 5 && Q.p.angleTo(P.p) < 0.2) { n++; setTimeout(() => { if (state.mode !== 3 || Q.hidden || Q.goal) return; Q.greet = P; startBehavior(Q, 'wave', 3); }, 500 + Math.random() * 900); }
+}
+const m3Blocked = d => { const h = m3Surface.query(d); return (h.water && m3W.T > -15) || isObstacle(d); };      // przy −30°C ocean jest zamarznięty – można po nim chodzić
+// jedna klatka sterowania; zwraca prędkość (ułamek marszu) – kierunek ustawia w P.f
+function m3DriveStep(P, dt) {
+  const S = m3Drive, K = S.keys, kx = (K.has('d') || K.has('arrowright') ? 1 : 0) - (K.has('a') || K.has('arrowleft') ? 1 : 0), ky = (K.has('w') || K.has('arrowup') ? 1 : 0) - (K.has('s') || K.has('arrowdown') ? 1 : 0);
+  let mx = S.x || kx, my = S.y || ky, m = Math.min(1, Math.hypot(mx, my)), run = S.x || S.y ? m > 0.8 : K.has('shift');
+  S.greetT = Math.max(0, S.greetT - dt); P.goal = null; P.hidden = false; P.watch = null; P.actionT = 99;
+  S.D.addScaledVector(P.p, -S.D.dot(P.p)).normalize();
+  if (P.action === 'move' && M3_FALLS.has(P.moveName)) return 0;                                     // przewrócił się – najpierw wstanie
+  if (S.hopV) { const T = 0.62, v = 4 * 1.05 * MODE3_PERSON_HEIGHT_M / T, g = 2 * v / T; if (S.hopV === 1) S.hopV = v; S.hop += S.hopV * dt; S.hopV -= g * dt; if (S.hop <= 0) { S.hop = 0; S.hopV = 0; } } P.hop = S.hop;
+  const fwd = S.F.copy(S.D).applyAxisAngle(P.p, -state.followYaw);                                    // przód według Twojego widoku
+  if (m > 0.12) { S.goal = null; fwd.applyAxisAngle(P.p, -Math.atan2(mx, my)); }
+  else if (S.goal) { const a = P.p.angleTo(S.goal); if (a < 0.012 || S.stuck > 1.2) { S.goal = null; m = 0; } else { fwd.copy(S.goal).addScaledVector(P.p, -S.goal.dot(P.p)).normalize(); m = 1; run = a > 0.09; } }
+  if (m <= 0.12) { if (P.action === 'walk' || P.action === 'run') startBehavior(P, 'idle', 99); return 0; }
+  // skręt ciała do kierunku gałki, widok zakręca wolniej; przy chodzeniu „na Ciebie” stoi w miejscu
+  const ang = (a, b) => Math.atan2(_right.crossVectors(a, b).dot(P.p), a.dot(b)), da = ang(P.f, fwd); P.f.applyAxisAngle(P.p, THREE.MathUtils.clamp(da, -11 * dt, 11 * dt));
+  const dv = ang(_ahead.copy(S.D).applyAxisAngle(P.p, -state.followYaw), P.f); if (Math.abs(dv) < 2.3) S.D.applyAxisAngle(P.p, dv * (1 - Math.exp(-dt * (S.goal ? 2 : 1.1))));
+  const act = run ? 'run' : 'walk'; if (P.action !== act) startBehavior(P, act, 99);
+  // woda i domy: spróbuj obejść bokiem, inaczej stań
+  const step = MODE3_PERSON_HEIGHT_M * 0.9 / M3_R; let ok = false;
+  for (const a of [0, 0.5, -0.5, 1, -1, 1.45, -1.45]) { _v1.copy(P.f).applyAxisAngle(P.p, a); _v2.copy(P.p).addScaledVector(_v1, step).normalize(); if (!m3Blocked(_v2)) { if (a) P.f.copy(_v1); ok = true; break; } }
+  if (!m3Blocked(P.p)) S.dry = (S.dry || new THREE.Vector3()).copy(P.p); else if (S.dry && S.dry.angleTo(P.p) < 0.05) { P.p.copy(S.dry); ok = false; } else ok = true;                                                               // już stoi w wodzie (np. po tsunami) – niech wyjdzie
+  S.stuck = ok && Math.abs(da) < 1.2 ? Math.max(0, S.stuck - dt) : S.stuck + dt;
+  // inni ustępują z drogi i patrzą, kto idzie
+  for (const Q of people) if (Q !== P && !Q.hidden && !Q.goal && Q.p.distanceTo(P.p) < step * 1.1) { _v1.copy(Q.p).sub(P.p); _v1.addScaledVector(P.f, -_v1.dot(P.f)); if (_v1.lengthSq() < 1e-9) _v1.crossVectors(P.p, P.f); _v2.copy(Q.p).addScaledVector(_v1.normalize(), dt * 0.12).normalize(); if (!m3Blocked(_v2)) Q.p.copy(_v2); if (Q.action === 'walk') startBehavior(Q, 'idle', 1.8); Q.watch = P.p.clone(); }
+  return ok ? (run ? MODE3_RUN_SPEED_FACTOR : Math.max(0.45, m)) * 1.25 * MODE3_PERSON_SPEED_MPS / P.speed : 0;
+}
 function startFollow(P) {
+  if (m3Drive.P && m3Drive.P !== P) m3StopDrive();
   state.follow = P;
   state.m3Pick = false;
   cancelAllGrabs();
@@ -3409,6 +3499,7 @@ function startFollow(P) {
   drawMenu();
 }
 function stopFollow() {
+  m3StopDrive();
   state.follow = null;
   state.m3Pick = false;
   if (state.m3Saved) { m3Planet.position.copy(state.m3Saved.pos); m3Planet.scale.setScalar(state.m3Saved.scale); }   // planeta wraca na swoje miejsce
@@ -3425,8 +3516,8 @@ function updateFollow(dt) {
   const k = 1 - Math.exp(-dt * 5);
   // obrót planety: "góra" ludzika = w górę, jego przód = od Ciebie (widzisz go od tyłu)
   // gdy tańczy, macha albo ćwiczy – widok płynnie obchodzi go dookoła, żebyś widział go z przodu
-  const play = m3Play && m3Play.kind && P.play, fF = play ? _v5m3.copy(m3Play.dir).addScaledVector(P.p, -m3Play.dir.dot(P.p)).normalize() : P.f;      // we wspólnej zabawie widok stoi spokojnie, nie kręci się za ludzikiem
-  const front = play ? m3Play.front : P.action === 'move' || P.action === 'wave' ? Math.PI : 0;
+  const play = m3Play && m3Play.kind && P.play, fF = m3Drive.P === P ? _v5m3.copy(m3Drive.D).addScaledVector(P.p, -m3Drive.D.dot(P.p)).normalize() : play ? _v5m3.copy(m3Play.dir).addScaledVector(P.p, -m3Play.dir.dot(P.p)).normalize() : P.f;      // we wspólnej zabawie widok stoi spokojnie, nie kręci się za ludzikiem
+  const front = m3Drive.P === P ? 0 : play ? m3Play.front : P.action === 'move' || P.action === 'wave' ? Math.PI : 0;
   state.followTurn += (front - state.followTurn) * (1 - Math.exp(-dt * 1.8));
   const fwdW = _v3.copy(followFwd).applyAxisAngle(UP, state.followYaw + state.followTurn);
   _right.crossVectors(P.p, fF).normalize();
@@ -3446,6 +3537,7 @@ function stickFollow(ctrl, dt) {
   const gp = ctrl.userData.inputSource && ctrl.userData.inputSource.gamepad;
   if (!gp || gp.axes.length <= ZOOM_STICK_AXIS) return;
   const x = gp.axes[ZOOM_STICK_AXIS - 1], y = gp.axes[ZOOM_STICK_AXIS];
+  if (m3Drive.P && ctrl.userData.handedness === 'left') { const on = Math.hypot(x, y) > STICK_DEADZONE; m3Drive.x = on ? x : 0; m3Drive.y = on ? -y : 0; return; }      // lewa gałka prowadzi ludzika
   if (!state.follow) {                               // bez śledzenia: góra/dół = przybliż się, lewo/prawo = obróć planetę
     if (Math.abs(y) > STICK_DEADZONE && !grabs.has(m3Planet)) setM3Zoom(m3Planet.scale.x * Math.pow(3, -y * dt));
     if (Math.abs(x) > STICK_DEADZONE) rotateM3Planet(_q2.setFromAxisAngle(UP, x * MODE3_STICK_TURN_DEG_S * DEG * dt));
@@ -3672,7 +3764,8 @@ function updatePeople(dt) {
     P.time += dt;
     // co jakiś czas zmiana czynności
     P.actionT -= dt;
-    if (P.actionT <= 0) { P.watch = null; startBehavior(P, ...pickBehavior()); }
+    const drv = m3Drive.P === P, drvV = drv ? m3DriveStep(P, dt) : 0;
+    if (P.actionT <= 0) { P.watch = null; P.greet = null; startBehavior(P, ...pickBehavior()); }
     // cel ze scenariusza: idź/biegnij do punktu, potem schowaj się w domu albo stań i patrz
     if (P.hidden) { if (P.action !== 'idle') startBehavior(P, 'idle', 5); P.actionT = Math.max(P.actionT, 1); }
     else if (P.goal) {
@@ -3704,8 +3797,9 @@ function updatePeople(dt) {
       }
     }
     if (P !== state.follow && !P.play && P.action === 'move' && M3_TO_YOU.has(P.moveName)) faceToward(P, eyeOnPlanet(), dt * 3);
-    if (P.action === 'wave' && P !== state.follow) faceToward(P, eyeOnPlanet(), dt * 3);
-    const speedK = P.action === 'run' ? MODE3_RUN_SPEED_FACTOR : (P.action === 'walk' || P.action === 'approach') ? 1 : 0;
+    if (P.greet && P.action === 'wave') faceToward(P, P.greet.p, dt * 5);
+    else if (P.action === 'wave' && P !== state.follow) faceToward(P, eyeOnPlanet(), dt * 3);
+    const speedK = drv ? drvV : P.action === 'run' ? MODE3_RUN_SPEED_FACTOR : (P.action === 'walk' || P.action === 'approach') ? 1 : 0;
     const v = P.speed * speedK * (P.hidden ? 0 : m3W.speedK || 1);
     if (!personMoves) for (const k of ['wave', 'squat', 'talk']) {     // płynne narastanie/zanikanie ruchów (gdy brak pliku z ruchami)
       const goal = P.action === k ? 1 : 0;
@@ -3716,9 +3810,10 @@ function updatePeople(dt) {
     _q1.setFromAxisAngle(_right, v * dt / M3_R);
     P.p.applyQuaternion(_q1).normalize();
     P.f.applyQuaternion(_q1);
+    if (drv) { m3Drive.D.applyQuaternion(_q1); if (m3Drive.dry && m3Blocked(P.p)) P.p.copy(m3Drive.dry); }
     // przed nami woda? -> skręć w miejscu
     P.checkIn -= dt;
-    if (MODE3_AVOID_WATER && P.checkIn <= 0 && v > 0) {
+    if (MODE3_AVOID_WATER && P.checkIn <= 0 && v > 0 && !drv) {
       P.checkIn = 0.2;
       _q1.setFromAxisAngle(_right, MODE3_PERSON_HEIGHT_M * 2.5 / M3_R);
       _ahead.copy(P.p).applyQuaternion(_q1);
@@ -3728,7 +3823,7 @@ function updatePeople(dt) {
     }
     if (P.avoid > 0) P.avoid -= dt;
     else P.turn = THREE.MathUtils.clamp(P.turn + (Math.random() - 0.5) * MODE3_TURN_NOISE * dt * 4, -1.2, 1.2) * (1 - 0.5 * dt);
-    const wander = P.action === 'walk' || P.action === 'run' ? 1 : P.action === 'idle' ? 0.3 : 0;
+    const wander = drv ? 0 : P.action === 'walk' || P.action === 'run' ? 1 : P.action === 'idle' ? 0.3 : 0;
     _q1.setFromAxisAngle(P.p, P.turn * dt * wander);
     P.f.applyQuaternion(_q1);
     P.f.addScaledVector(P.p, -P.f.dot(P.p)).normalize();
@@ -3737,7 +3832,7 @@ function updatePeople(dt) {
     P.r += (m3Surface.query(P.p).r - P.r) * Math.min(1, dt * 12);
 
     _right.crossVectors(P.p, P.f);                       // x = prawo, y = góra (od środka planety), z = przód
-    _v1.copy(P.p).multiplyScalar(P.r);
+    _v1.copy(P.p).multiplyScalar(P.r + (P.hop || 0));
     if (P.model) {
       const M = P.model;
       const seen = !P.hidden && personInSight(P);
@@ -3755,7 +3850,7 @@ function updatePeople(dt) {
       // z daleka: lżejsza siatka i ruch liczony co drugą klatkę; niewidocznych (za planetą) nie liczymy wcale
       const size = MODE3_PERSON_HEIGHT_M / Math.max(1e-4, P.dist);
       M.setDetail(size > 0.1 ? 0 : size > 0.028 ? 1 : 2);
-      P.animDt = (P.animDt || 0) + dt * (speedK === 1 ? P.speed / MODE3_PERSON_SPEED_MPS : 1);
+      P.animDt = (P.animDt || 0) + dt * (drv && speedK ? (P.action === 'run' ? 1.1 : Math.max(0.6, speedK * P.speed / MODE3_PERSON_SPEED_MPS)) * (P.hop ? 0.35 : 1) : speedK === 1 ? P.speed / MODE3_PERSON_SPEED_MPS : 1);
       if (!seen ? P.animDt > 0.5 : size > 0.028 || !personMoves || (peopleFrame + i) % 2 === 0) { M.update(P.animDt); P.animDt = 0; if (!personMoves) applyPersonOverlay(P); }
       continue;
     }
@@ -5032,6 +5127,7 @@ function grabMode3(ctrl) {
 
 function layoutMode3() {
   const fwd = horizontalForward();
+  m3StopDrive();
   state.follow = null;
   state.m3Pick = false;
   floaters.delete(m3Planet);
@@ -10361,8 +10457,10 @@ const menuButtons = [
   { id: 'srReset', label: $t('Wyzeruj zegary'), x: 18, y: 456, w: 320, h: 116, modes: [9], small: true },
   { id: 'srPause', label: () => (state.srPaused ? $t('▶ Start') : $t('❚❚ Pauza')), x: 350, y: 456, w: 320, h: 116, modes: [9], small: true },
   { id: 'srShip', label: () => (state.srShip ? $t('Widok z boku') : $t('Widok z pokładu')), x: 682, y: 456, w: 324, h: 116, modes: [9], small: true },
-  { id: 'pick', label: () => (state.follow ? $t('Puść ludzika (B)') : state.m3Pick ? $t('Wyceluj w ludzika, naciśnij spust…') : $t('Kamera za ludzikiem (B)')),
-    x: 200, y: 332, w: 578, h: 112, modes: [3], small: true, font: 'bold 34px system-ui, sans-serif' },
+  { id: 'pick', label: () => (state.follow ? $t('Puść ludzika (B)') : state.m3Pick === true ? $t('Wyceluj w ludzika, naciśnij spust…') : $t('Kamera za ludzikiem (B)')),
+    x: 200, y: 332, w: 283, h: 112, modes: [3], small: true, font: 'bold 25px system-ui, sans-serif' },
+  { id: 'drive', label: () => (m3Drive.P ? $t('Puść stery') : state.m3Pick === 'drive' ? $t('Wyceluj w ludzika, naciśnij spust…') : $t('Steruj ludzikiem (A)')), sub: () => (m3Drive.P ? $t('ludzik znów idzie sam') : state.follow ? $t('tym, za którym idziesz') : $t('tym, na którego patrzysz')),
+    x: 495, y: 332, w: 283, h: 112, modes: [3], small: true, font: 'bold 25px system-ui, sans-serif', subFont: '20px system-ui, sans-serif', active: () => !!m3Drive.P },
   { id: 'reset', label: 'Reset', x: 18, y: 332, w: 200, h: 112, modes: [1], small: true },
   { id: 'track', label: $t('Planeta (B)'), sub: () => (state.track ? $t('trzymana') : $t('puszczona')), x: 230, y: 332, w: 230, h: 112, modes: [1], small: true },
   { id: 'timeSlow', label: $t('◀◀ Wolniej'), x: 472, y: 332, w: 172, h: 112, modes: [1], small: true },
@@ -10386,7 +10484,7 @@ const MENU_HINTS = {
   0: $t('Wybierz tryb: wskaż kafelek i naciśnij spust · Y: pokaż/schowaj menu'),
   1: $t('Grip na planecie: leć · B: trzymaj/puść · prawa gałka: zoom/obrót · lewa: obrót w 2 osiach'),
   2: $t('Wyciągnij kulkę z galerii – urośnie · odłóż – zmaleje · A: nóż · B: sklej · X: stań na planecie'),
-  3: $t('Spust: chwyć planetę · gałka/2 ręce: powiększ · B: kamera za ludzikiem'),
+  3: $t('Spust: chwyć planetę · gałka/2 ręce: powiększ · A: steruj ludzikiem · B: kamera za nim'),
   4: $t('Obiekty NIE w skali – prawdziwe rozmiary na tabliczkach · A: nóż · B: sklej'),
   5: $t('Gałka góra/dół albo rozsuwanie dłoni (2 spusty): pomniejsz / powiększ kosmos'),
   6: $t('Gałka: zoom · A/B: skok · spust na obiekcie: obracaj się wokół niego (gałka lewo/prawo)'),
@@ -10565,6 +10663,7 @@ function onMenuButton(button) {
     case 'timePlay': state.timePaused = !state.timePaused; break;
     case 'track': toggleTrack(); break;
     case 'pick': togglePersonPick(); break;
+    case 'drive': m3DriveAction(true); break;
     case 'next': scaleJump(1); break;
     case 'reset': resetCurrentMode(); break;
     case 'knife': setKnife(!state.knife); break;
@@ -10691,7 +10790,7 @@ function unloadExtMode() {
 
 function setMode(mode) {
   const prev = state.mode;
-  if (state.follow && mode !== 3) { state.follow = null; state.m3Pick = false; layoutMode3(); }
+  if (state.follow && mode !== 3) { m3StopDrive(); state.follow = null; state.m3Pick = false; layoutMode3(); }
   if (state.surf && mode !== 2) exitSurface();
   if (state.srShip && mode !== 9) toggleSrShip();
   if (state.m3Ride && mode !== 3) m3EndEvent();
@@ -10958,9 +11057,10 @@ function onPressStart(ctrl, source) {
     grabbed = !!ctrl.userData.grabTarget;
   } else if (mode === 3) {
     if (state.m3Pick) {                          // wybór ludzika: spust celując w niego
-      if (source === 'select') { const P = pickPerson(raycaster.ray.origin.clone(), raycaster.ray.direction.clone()); if (P) startFollow(P); }
+      if (source === 'select') m3PickClick(raycaster.ray);
       return;
     }
+    if (m3Drive.P && source === 'select') { m3DriveTo(raycaster.ray); return; }
     if (state.follow || state.m3Ride) return;    // podczas śledzenia / lotu rakietą planety nie chwytamy
     grabbed = grabMode3(ctrl);
   }
@@ -11025,6 +11125,8 @@ function onButtonDown(ctrl, index) {
   if (state.mode === 1 && hand === 'right' && index === RESET_BUTTON) toggleTrack();
   if (state.mode === 2 && hand === 'left' && index === SURFACE_BUTTON) { setRayFromController(ctrl); surfaceAction(raycaster.ray.origin.clone(), raycaster.ray.direction.clone()); }
   if (state.mode === 3 && hand === 'right' && index === RESET_BUTTON) togglePersonPick();
+  if (state.mode === 3 && hand === 'right' && index === KNIFE_BUTTON) { if (m3Drive.P) m3DriveJump(); else m3DriveAction(); }
+  if (state.mode === 3 && hand === 'left' && index === SURFACE_BUTTON && m3Drive.P) m3DriveGreet();
   if (state.mode === 6 && hand === 'right' && index === KNIFE_BUTTON) scaleJump(1);
   if (state.mode === 6 && hand === 'right' && index === RESET_BUTTON) scaleJump(-1);
   if (state.mode === 12 && hand === 'right' && index === KNIFE_BUTTON) histSetPlaying(!state.hist.playing);
@@ -11155,7 +11257,8 @@ renderer.domElement.addEventListener('pointerup', e => {
   if (ui && ui.kind === 'tab') setMenuHidden(false);
   else if (!ui && state.mode === 6) scaleFocusClick(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
   else if (!ui && state.mode === 2 && state.surfPick) surfaceAction(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
-  else if (!ui && state.mode === 3 && state.m3Pick) { const P = pickPerson(raycaster.ray.origin.clone(), raycaster.ray.direction.clone()); if (P) startFollow(P); }
+  else if (!ui && state.mode === 3 && state.m3Pick) m3PickClick(raycaster.ray);
+  else if (!ui && state.mode === 3 && m3Drive.P) m3DriveTo(raycaster.ray);
   else if (ui && ui.button && (ui.button.id === 'speed' || ui.button.drag)) sliderFromUV(ui.hit.uv, ui.button, true);
   else if (ui && ui.button) onMenuButton(ui.button);
 });
@@ -11167,6 +11270,8 @@ renderer.domElement.addEventListener('dblclick', e => {
 });
 renderer.domElement.addEventListener('pointermove', e => { pointerInside = true; setRayFromMouse(e); });
 renderer.domElement.addEventListener('pointerleave', () => { pointerInside = false; });
+window.addEventListener('keyup', e => m3Drive.keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur', () => m3Drive.keys.clear());
 window.addEventListener('keydown', e => {
   if (renderer.xr.isPresenting) return;
   const key = e.key.toLowerCase();
@@ -11176,6 +11281,14 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && state.mode) { setMode(0); return; }
   if ((e.key === 'PageDown' || e.key === 'PageUp') && MODE_CHAIN.includes(state.mode)) { const m = chainStep(e.key === 'PageDown' ? 1 : -1); if (m) setMode(m); return; }
   if (ext && ext.mode === state.mode && ext.api.onKey) { ext.api.onKey(e); return; }
+  if (state.mode === 3 && m3Drive.P) {
+    if (['w', 'a', 's', 'd', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) { m3Drive.keys.add(key); e.preventDefault(); return; }
+    if (key === ' ') { e.preventDefault(); if (!e.repeat) m3DriveJump(); return; }
+    if (key === 'f') { m3DriveGreet(); return; }
+    if (key === 'q') { state.followYaw += 0.15; return; }
+    if (key === 'z' || key === 'x') { state.followScale = THREE.MathUtils.clamp(state.followScale * (key === 'z' ? 1.15 : 1 / 1.15), 4, 80); return; }
+  }
+  if (state.mode === 3 && key === 'e') { m3DriveAction(); return; }
   if (state.mode === 3 && key === 'l') togglePersonPick();
   if (state.mode === 3 && key === 'n') m3Group('dance');
   if (state.mode === 3 && key === 'g') m3Group('ball');
@@ -11334,6 +11447,9 @@ function updateStatus(time) {
   } else if (mode === 2 || mode === 4) {
     const extra = mode === 2 ? `1 cm = ${formatKm(EARTH_RADIUS_KM / MODE2_EARTH_RADIUS_M / 100)} km` : $t('obiekty nie w skali');
     text = $t`Nóż: ${state.knife ? $t('WŁĄCZONY') : $t('wyłączony')}  ·  ${extra}  ·  ${state.fps} FPS`;
+  } else if (mode === 3 && m3Drive.P) {
+    text = renderer.xr.isPresenting ? $t`Sterujesz ludzikiem (${personDoing(m3Drive.P)})  ·  lewa gałka: idź · A: skok · X: pomachaj · spust: biegnij tam · B: puść  ·  ${state.fps} FPS`
+      : $t`Sterujesz ludzikiem (${personDoing(m3Drive.P)})  ·  WASD: idź · Shift: biegnij · spacja: skok · F: pomachaj · klik: biegnij tam · L: puść  ·  ${state.fps} FPS`;
   } else if (mode === 3 && state.follow) {
     text = $t`Kamera za ludzikiem  ·  ${personDoing(state.follow)}  ·  powiększenie ×${state.followScale.toFixed(0)}  ·  ${state.fps} FPS`;
   } else if (mode === 3) {
@@ -11509,6 +11625,7 @@ renderer.setAnimationLoop((time, frame) => {
     updatePeople(dt);
     updateMode3Extras(dt);
     updateM3Frame(dt);
+    updateM3Look(dt);
     updateM3World(dt);
     updateMode3World(dt);
     updateHeadlight(mode3Light);
@@ -11556,6 +11673,7 @@ setMode(0);
 
 // Dostęp do obiektów z konsoli przeglądarki (pomocne przy debugowaniu)
 window.solar = {
+  m3Drive, m3Trees, m3SurfaceQuery: d => m3Surface.query(d), m3StartDrive, m3StopDrive, m3DriveAction, m3DriveJump, m3DriveGreet, m3DriveTo, m3LookRay,
   THREE, scene, camera, renderer, state, systemGroup, bodies, moons, orbitControls,
   toggleHelp, helpPressed, get help() { return help; },
   shelf2, shelf4, m3Planet, people, universe, galaxies, cosmos, menuMesh, menuTab, floaters, controllers,
