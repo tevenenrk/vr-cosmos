@@ -75,7 +75,7 @@ uniform vec3 uScarCol;      // mnożnik koloru terenu (popiół, spalenizna, wyr
 uniform vec4 uRing;         // fala uderzeniowa: promień kątowy, szerokość, siła w chmurach, podgląd ciśnienia
 uniform vec4 uWave;         // fala na wodzie (tsunami): promień kątowy, szerokość, siła
 uniform vec4 uOcc;          // cień płaskiej chmury nad zdarzeniem: wysokość [m], promień [m], krycie
-uniform vec4 uSkyFx;        // żarzące się niebo (powrót wyrzuconej skały): czoło [rad], jasność, szerokość zaniku [rad]
+uniform vec4 uSkyFx;        // żarzące się niebo (powrót wyrzuconej skały): czoło [rad], jasność, szerokość zaniku [rad], gęstość pyłu
 uniform vec4 uCrater;       // krater: promień kątowy, jasność stopionej skały
 #endif
 varying vec3 vDir;
@@ -483,13 +483,18 @@ void main() {
   {
     float tEnd = hitG ? tG : 1e9;
     // żarzące się niebo: skała wyrzucona przy uderzeniu wraca do atmosfery i rozgrzewa ją (50–90 km)
-    if (uSkyFx.y > 0.0) {
+    if (uSkyFx.y + uSkyFx.w > 0.0) {
       vec2 sg = sphSeg(r, b, 90e3, tEnd);
       float tm = clamp(-r * b, sg.x, sg.y);
       vec3 pm = normalize(o + d * tm);
       float an = acos(clamp(dot(pm, uFxC), -1.0, 1.0));
       float k = smoothstep(uSkyFx.x + 0.03, uSkyFx.x - 0.03, an) * exp(-max(0.0, uSkyFx.x - an) / uSkyFx.z);
       k *= 0.35 + 0.65 * vnoise(pm * 40.0 + uTime * 0.01) + 0.4 * vnoise(pm * 160.0);   // nierównomiernie – smugi i plamy
+      if (uSkyFx.w > 0.0) {                             // warstwa pyłu ze sferul i sadzy ok. 70 km nad ziemią – zasłania to, co pod spodem
+        float kd = smoothstep(uSkyFx.x + 0.02, uSkyFx.x - 0.25, an) * uSkyFx.w * (0.55 + 0.6 * vnoise(pm * 9.0) + 0.4 * vnoise(pm * 31.0));
+        float ta = exp(-kd * min(shellLen(r, b, 50e3, 90e3, tEnd) / 40e3, 5.0));
+        L = L * ta + vec3(0.30, 0.235, 0.18) * (22.0 / PI * 0.55) * smoothstep(-0.08, 0.6, dot(pm, uSun)) * (1.0 - ta);
+      }
       L += vec3(1.0, 0.38, 0.1) * uSkyFx.y * 1e-6 * k * shellLen(r, b, 50e3, 90e3, tEnd);
     }
     // błysk rozprasza się w powietrzu – jasna mgiełka wokół kuli ognistej

@@ -3,7 +3,8 @@
 //   • zorza polarna (subburza nad Kanadą),
 //   • erupcja wulkanu Hunga Tonga (15 I 2022) – kolumna do 57 km, parasol, pioruny, fala ciśnienia,
 //   • wybuch jądrowy 1 Mt i 50 Mt (Car-bomba) w powietrzu nad bezludną tajgą – błysk, kula ognista, grzyb, fala, pożary,
-//   • uderzenie planetoidy Chicxulub (66 mln lat temu) – wejście w atmosferę, pióropusz, kurtyna wyrzutu, krater, tsunami,
+//   • spokojny przelot nad Europą i Polską,
+//   • uderzenie planetoidy: Chicxulub (66 mln lat temu) i krater Ries w Bawarii (15 mln lat temu) – wejście w atmosferę, pióropusz, skały na torach Keplera, krater, tsunami,
 //   • eksperyment myślowy: zatrzymany Księżyc spada na Ziemię – swobodny spadek, zderzenie, ognista fala na całej planecie.
 // Rozmiary i czasy zjawisk są liczone z praw skalowania i pomiarów (opisane przy funkcjach modeli).
 //
@@ -14,6 +15,7 @@
 import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
 import { createVolClouds } from './volcloud.js';
+import { createEjecta, frontTable } from './ejecta.js';
 import { createEarth, REGIONS, FILM, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
 
 const DEG = Math.PI / 180;
@@ -109,21 +111,30 @@ const volcano = {
   tsunami: t => Math.max(0, 200 * t),
   bolts: t => 45 * smooth(300, 1300, t) * (1 - 0.75 * smooth(3000, 5400, t)),    // wyładowań na sekundę
 };
-// Uderzenie Chicxulub (Collins i in. 2020; Range i in. 2022; Melosh): kamień ok. 10 km, 20 km/s, z północnego wschodu pod kątem 60°.
-const impact = {
-  v: 20000, r: 5000, az: 45, elev: 60,
-  E: 4e23,                                                   // ok. 100 mln Mt
-  crater: t => t <= 0 ? 0 : t < 100 ? 50e3 * Math.sqrt(smooth(0, 100, t)) : 50e3 + 40e3 * smooth(100, 600, t),   // krater przejściowy -> końcowy (180 km)
-  plume: t => t <= 0 ? 0 : Math.min(3.2e6, 9500 * t / Math.pow(1 + t / 90, 0.35)),   // pióropusz par skalnych (potem rozrzedza się nad całą Ziemią)
-  vmax: 2500,
-  base: t => Math.max(impact.crater(t), G0 * t * t / 2),     // gdzie właśnie spada wyrzucona skała (rzut ukośny pod 45°)
-  shock(t) {                                                 // fala w powietrzu (E ≈ 2·10²² J w powietrzu)
-    const A = 1.03 * Math.pow(2e22 / 1.2, 0.2), t1 = Math.pow(0.4 * A / 380, 1 / 0.6);
-    return t <= 0 ? 0 : t < t1 ? A * Math.pow(t, 0.4) : A * Math.pow(t1, 0.4) + 345 * (t - t1);
-  },
-  power: t => t <= 0 ? 0 : 5.4e20 * pulse(t / 3) + 2e19 * Math.exp(-t / 60) + 1e18 * Math.exp(-t / 600),
-  temp: t => 900 + 8300 * Math.exp(-Math.max(0, t) / 11) + 900 * Math.exp(-Math.max(0, t) / 80),   // rozprężając się, para skalna szybko stygnie
-  front: t => t < 300 ? 0 : Math.min(Math.PI, (1000e3 + 5000 * (t - 300)) / R_EARTH),   // czoło spadających sferul
+// Uderzenie planetoidy. Średnica L [m], gęstość, prędkość, skąd (azymut) i pod jakim kątem; Dt / Df – krater przejściowy i końcowy (z badań geologicznych,
+// zgodne z prawem skalowania Collins, Melosh i Marcus 2005). Rozmiary kuli i pióropusza rosną jak E^(1/3) (skalowanie wybuchów).
+function impactModel({ L, rho, v, az, elev, Dt, Df, water }) {
+  const E = Math.PI / 12 * rho * L ** 3 * v * v, k = Math.cbrt(E / 4e23), To = 0.8 * Math.sqrt(Dt / G0), Tc = 4 * Math.sqrt(Df / G0), Eair = 0.05 * E;
+  const A = 1.03 * Math.pow(Eair / 1.2, 0.2), t1 = Math.pow(0.4 * A / 380, 1 / 0.6);
+  const M = {
+    L, v, az, elev, water, E, k, To, Tc, Dt, Df, r: L / 2, vmax: 2500 * Math.sqrt(Dt / 100e3),
+    crater: t => t <= 0 ? 0 : t < To ? Dt / 2 * Math.pow(t / To, 0.355) : Dt / 2 + (Df - Dt) / 2 * smooth(To, To + Tc, t),       // otwieranie r ~ t^0,355, potem zapadanie ścian
+    depth: t => t <= 0 ? 0 : Dt * 0.3 * Math.min(1, Math.pow(t / (To * 0.45), 0.4)) * (1 - 0.95 * smooth(To * 0.9, To + Tc * 0.6, t)),
+    plume: t => t <= 0 ? 0 : Math.min(3.2e6 * Math.sqrt(k), 9500 * t / Math.pow(1 + t / (90 * k), 0.35)),   // pióropusz pary skalnej ucieka w próżnię, potem rzednie
+    base: t => Math.max(M.crater(t), G0 * t * t / 2),              // gdzie właśnie spada wyrzucona skała (rzut ukośny pod 45°)
+    shock: t => t <= 0 ? 0 : t < t1 ? A * Math.pow(t, 0.4) : A * Math.pow(t1, 0.4) + 345 * (t - t1),       // fala w powietrzu: Siedow–Taylor, potem prędkość dźwięku
+    seismic: t => Math.max(0, Math.min(Math.PI * R_EARTH, 3700 * t)),                                       // fale powierzchniowe trzęsienia ziemi
+    tsunami: t => t <= 0 ? 0 : Dt * 0.6 + (t < 7000 ? 150 * t : 1.05e6 + 200 * (t - 7000)),                 // √(g·h): płytka zatoka, potem ocean
+    power: t => t <= 0 ? 0 : k * k * (5.4e20 * pulse(t / (3 * k)) + 2e19 * Math.exp(-t / (60 * k)) + 1e18 * Math.exp(-t / (600 * k))),
+    temp: t => 900 + 8300 * Math.exp(-Math.max(0, t) / (11 * k)) + 900 * Math.exp(-Math.max(0, t) / (80 * k)),   // rozprężając się, para skalna szybko stygnie
+    magnitude: 0.67 * Math.log10(E) - 5.87,
+  };
+  M.front = frontTable(Dt / 2);
+  return M;
+}
+const IMPACTS = {
+  impact: impactModel({ L: 11000, rho: 2900, v: 20000, az: 45, elev: 60, Dt: 100e3, Df: 180e3, water: true }),        // Chicxulub: E ≈ 4·10²³ J
+  ries: impactModel({ L: 1500, rho: 2700, v: 20000, az: 250, elev: 30, Dt: 12e3, Df: 24e3, water: false }),            // Ries: Stöffler i in. 2002, 2013
 };
 
 // Spadający Księżyc (eksperyment myślowy): Księżyc traci prędkość orbitalną i spada prosto na Ziemię.
@@ -157,6 +168,7 @@ const moonFall = (() => {
 })();
 
 // ===================================================================== scenariusze
+const ORDER = [6, 0, 1, 2, 3, 7, 4, 5];           // kolejność przycisków w menu
 const SCEN = [
   {
     id: 'aurora', name: $t('Zorza polarna'), short: $t('Zorza'), place: $t('nad Kanadą, noc'),
@@ -235,11 +247,11 @@ const SCEN = [
     expo: { day: 0.34, night: 3.4 }, look: 60e3,
     views: { over: { d: 1200e3, az: 120, h: H_ISS }, side: { d: 1300e3, az: 110, h: H_ISS }, low: { d: 800e3, az: 120, h: 11000, sub: $t('z samolotu') }, sat: { d: 2500e3, az: 120, h: 9000e3 } },
     events: [
-      { t: -45, bar: $t('Nadlot'), title: $t('Nadlatuje'), text: $t('Ok. 66 mln lat temu. Kamień o średnicy ok. 10 km (wyższy niż Mount Everest) leci z prędkością ok. 20 km/s – z orbity widać go na tle Ziemi. Nadlatuje od północnego wschodu pod kątem ok. 60°.') },
+      { t: -45, bar: $t('Nadlot'), title: $t('Nadlatuje'), text: $t('Ok. 66 mln lat temu. Kamień o średnicy ok. 11 km (większy niż Mount Everest) leci z prędkością ok. 20 km/s – z orbity widać go na tle Ziemi. Nadlatuje od północnego wschodu pod kątem ok. 60°.') },
       { t: -8, title: $t('Wejście w atmosferę'), text: $t('Przez całą atmosferę przechodzi w ok. 6 s. Sprężone i rozgrzane przed nim powietrze świeci jaśniej niż Słońce; za nim zostaje kanał rozrzedzonego, rozżarzonego powietrza.') },
       { t: 0, bar: $t('Uderzenie'), title: $t('Uderzenie'), text: $t('Energia ok. 100 milionów megaton – miliardy razy więcej niż bomba z Hiroszimy. Kamień i część skorupy ziemskiej w ułamku sekundy parują i topią się.') },
       { t: 6, title: $t('Pióropusz par skalnych'), text: $t('Obłok rozżarzonej pary skalnej ucieka kanałem w atmosferze w kosmos i rozlewa się nad półkulą. Stacja w tym miejscu zostałaby pochłonięta po kilku minutach.') },
-      { t: 30, bar: $t('Wyrzut'), title: $t('Kurtyna wyrzutu'), text: $t('Z rosnącego krateru tryska stożek skał pod kątem ok. 45°. Krater przejściowy ma ok. 100 km średnicy i 30 km głębokości; po kilku minutach zapada się i rozszerza do ok. 180 km, z pierścieniem gór w środku.') },
+      { t: 30, bar: $t('Wyrzut'), title: $t('Kurtyna wyrzutu'), text: $t('Z rosnącego krateru tryska stożek skał pod kątem ok. 45° – każda leci po własnej orbicie. Krater przejściowy ma ok. 100 km średnicy i 30 km głębokości; po kilku minutach zapada się i rozszerza do ok. 180 km, z pierścieniem gór w środku.') },
       { t: 150, mark: true, title: $t('Fala uderzeniowa'), text: $t('Fala uderzeniowa w powietrzu i trzęsienie ziemi o sile ok. 10–11 stopni. Wiatr o prędkości setek km/h przewraca lasy na tysiące kilometrów.') },
       { t: 400, mark: true, title: 'Tsunami', text: $t('Fala tsunami w Zatoce Meksykańskiej ma na początku ok. 1,5 km wysokości. W ciągu godzin obiega oceany świata.') },
       { t: 900, bar: $t('Żar nieba'), title: $t('Niebo w ogniu'), text: $t('Drobne kulki szkliwa (sferule) wyrzucone poza atmosferę spadają z powrotem na całym świecie. Rozgrzewają powietrze – niebo świeci na czerwono przez kilkadziesiąt minut i mogą wybuchać pożary.') },
@@ -263,6 +275,42 @@ const SCEN = [
       { t: 600, mark: true, title: $t('Ognista fala'), text: $t('Z miejsca zderzenia rozlewa się fala stopionej i odparowanej skały – kilka km/s, szybciej niż kula karabinowa. Przed nią spadają wyrzucone okruchy i rozgrzewają niebo do czerwoności.') },
       { t: 3600, bar: '1 h', title: $t('Godzinę później'), text: $t('Ognista fala pokryła już ok. 60% Ziemi. Oceany wrzą i parują, a atmosferę wypełnia para skalna o temperaturze ok. 1500–2000 °C.') },
       { t: 10800, bar: '3 h', title: $t('Ocean magmy'), text: $t('Cała powierzchnia to ocean magmy – życie znika całkowicie. Ziemia (cięższa o ok. 1%) będzie stygnąć tysiące lat. Podobne zderzenie z planetą Theią ok. 4,5 mld lat temu prawdopodobnie utworzyło… nasz Księżyc.') },
+    ],
+  },
+  {
+    id: 'europe', name: $t('Lot nad Europą'), short: $t('Europa'), place: $t('od Irlandii do Ukrainy, 7,7 km/s'),
+    site: { lat: 54.18, lon: 15.58 }, pass: { lat: 51.2, lon: 13.5, asc: true }, tPass: 330, along: 26, loop: true,
+    region: REGIONS.europa, fine: REGIONS.pomorze,
+    t0: 0, t1: 660, tau: 1e6, speed: 1, night: false, clear: 1, sun: { day: [36, 225], night: [-24, 330] },
+    expo: { day: 0.36, night: 3.4 }, look: 0,
+    views: { over: { d: 330e3, az: 200, h: H_ISS }, side: { d: 230e3, az: 215, h: 60e3 }, low: { d: 60e3, az: 250, h: 11000, sub: $t('z samolotu') }, sat: { d: 500e3, az: 200, h: 3500e3 } },
+    events: [
+      { t: 0, bar: $t('Atlantyk'), title: $t('Znad Atlantyku'), text: $t('Lecisz 410 km nad Ziemią z prędkością 7,7 km/s. Okna kopuły patrzą do przodu i w dół. Przed Tobą zachodni brzeg Europy.') },
+      { t: 95, bar: $t('Wyspy'), title: $t('Irlandia i Anglia'), text: $t('Wyspy Brytyjskie mijasz w ok. dwie minuty. Chmury i ich cienie są prawdziwe – ze zdjęcia satelity NOAA-20 z 26 czerwca 2024 r.') },
+      { t: 205, bar: $t('Kanał'), title: $t('Kanał La Manche'), text: $t('Pod Tobą północna Francja i Belgia, po lewej Anglia i Morze Północne. Samolot leciałby tu z Dublina ponad godzinę.') },
+      { t: 270, title: $t('Niemcy'), text: $t('Mozaika pól, lasów i miast. Na północy widać Danię, a za nią Szwecję.') },
+      { t: 335, bar: $t('Polska'), title: $t('Polska i Bałtyk'), text: $t('Po lewej Bałtyk i Kołobrzeg, w dole Odra, dalej Wisła. Nad całą Polską przelatujesz w półtorej minuty.') },
+      { t: 430, bar: $t('Ukraina'), title: $t('Ukraina'), text: $t('Za wschodnią granicą zaczynają się wielkie pola. Na prawo Karpaty – najwyższe góry w tej okolicy.') },
+      { t: 580, title: $t('Koniec przelotu'), text: $t('Stacja okrąża Ziemię w 93 minuty, a Ziemia obraca się pod nią. Za chwilę zobaczysz ten przelot od nowa.') },
+    ],
+  },
+  {
+    id: 'ries', name: $t('Krater Ries w Bawarii'), short: $t('Krater Ries'), place: $t('Niemcy, 15 mln lat temu'),
+    site: { lat: 48.89, lon: 10.56 }, pass: { lat: 51.4, lon: 9.5, asc: true }, tPass: 60,
+    region: REGIONS.europa,
+    t0: -30, t1: 1800, tau: 25, speed: 1, night: false, clear: 70e3, sun: { day: [36, 200], night: [-28, 330] },
+    expo: { day: 0.34, night: 3.4 }, look: 30e3,
+    views: { over: { d: 420e3, az: 20, h: H_ISS }, side: { d: 330e3, az: 60, h: 130e3 }, low: { d: 280e3, az: 45, h: 11000, sub: $t('z samolotu') }, sat: { d: 700e3, az: 30, h: 3000e3 } },
+    events: [
+      { t: -30, bar: $t('Nadlot'), title: $t('Nadlatuje'), text: $t('Ok. 15 mln lat temu nad dzisiejszą Bawarię nadleciał kamień o średnicy ok. 1,5 km. Leci ok. 20 km/s od południowego zachodu, nisko nad horyzontem (ok. 30°). Mapa jest dzisiejsza – wtedy rosły tu ciepłe lasy.') },
+      { t: -8, title: $t('Wejście w atmosferę'), text: $t('Tak duży kamień prawie nie zwalnia w powietrzu. Ostatnie 100 km wysokości pokonuje w 10 sekund, a ściśnięte przed nim powietrze świeci jaśniej niż Słońce.') },
+      { t: 0, bar: $t('Uderzenie'), title: $t('Uderzenie'), text: $t('Energia ok. 230 tysięcy megaton – 15 milionów bomb z Hiroszimy. Kamień w ułamku sekundy paruje razem ze skałami pod nim.') },
+      { t: 5, title: $t('Krater się otwiera'), text: $t('W niecałe pół minuty powstaje dziura o średnicy 12 km i głębokości ponad 3 km. Obłok pary skalnej przebija atmosferę i ucieka w kosmos.') },
+      { t: 28, bar: $t('Wyrzut'), title: $t('Kurtyna skał'), text: $t('Skały tryskają stożkiem pod kątem ok. 45°. Bliższe spadają po kilkunastu sekundach i budują wał, najszybsze wylatują ponad atmosferę. Po skośnym uderzeniu dalej lecą te wyrzucone na wschód.') },
+      { t: 90, mark: true, title: $t('Ściany się zapadają'), text: $t('Krater jest za głęboki, by się utrzymać. Brzegi osuwają się do środka i po ok. 4 minutach ma on 24 km średnicy – tyle, co dziś. W środku leży miasto Nördlingen.') },
+      { t: 200, bar: $t('Szkło'), title: $t('Szkło spada na Czechy'), text: $t('Krople stopionego piasku zastygły w locie i spadły 200–450 km dalej. To mołdawity – zielone szkło znajdowane w Czechach, a także na Dolnym Śląsku.') },
+      { t: 420, mark: true, title: $t('Fala uderzeniowa'), text: $t('Fala w powietrzu przewraca lasy w promieniu ponad 100 km. Trzęsienie ziemi ma siłę ok. 8 stopni; huk słychać w całej Europie.') },
+      { t: 1200, bar: '20 min', title: $t('Po uderzeniu'), text: $t('Zniszczenie objęło środkową Europę, ale nie całą Ziemię: nie widać śladów wielkiego wymierania. Dla porównania Chicxulub miał ok. 400 razy większą energię.') },
     ],
   },
 ];
@@ -356,7 +404,7 @@ void main() {
 
 // ===================================================================== tryb
 export function create(ctx) {
-  const { renderer, eyePos, horizontalForward, makeCanvas, canvasTexture, roundRect, drawMenu, orbitControls } = ctx;
+  const { camera, renderer, eyePos, horizontalForward, makeCanvas, canvasTexture, roundRect, drawMenu, orbitControls } = ctx;
   const S = { sc: 0, t: 0, playing: true, speed: 5, view: 0, night: true, info: true, press: false, hudT: 0, menuT: 0, real: 0, stickY: 0,
     expo: 3, expoBase: 3, tPass: 600, lowQ: false, avgDt: 0, bolt: null, boltT: 0 };
   const disposables = [];
@@ -462,6 +510,7 @@ export function create(ctx) {
 
   // --- grzyb, erupcja, pióropusz i kurtyna wyrzutu: chmury objętościowe
   const vol = createVolClouds(world);
+  const ej = createEjecta(world, 20000);                 // skały wyrzucone przy uderzeniu
   // --- planetoida
   const im = {
     rock: addCloud(new THREE.IcosahedronGeometry(1, 5), cloudMat({ disp: 0.22, nf: 1.4, soft: 0, under: 1 }), 13),
@@ -926,7 +975,7 @@ void main() {
     U.uCut.value = o.cut ?? 2;
     if (o.flow) U.uFlow.value.set(...o.flow);
   }
-  function hideClouds() { for (const m of cloudParts) m.visible = false; for (const v of vol.list) v.m.visible = false; flashGlow.visible = boltGlow.visible = rockGlow.visible = false; trail.m.visible = false; aurora.m.visible = false; mo.moon.visible = mo.sheet.visible = mo.pts.visible = false; }
+  function hideClouds() { for (const m of cloudParts) m.visible = false; for (const v of vol.list) v.m.visible = false; flashGlow.visible = boltGlow.visible = rockGlow.visible = false; trail.m.visible = false; aurora.m.visible = false; ej.m.visible = false; mo.moon.visible = mo.sheet.visible = mo.pts.visible = false; }
   function resetFx() {
     EU.uLI.value.set(0, 0, 0); EU.uScar.value.set(0, 0, 0, 0); EU.uRing.value.set(0, 1, 0, 0); EU.uWave.value.set(0, 1, 0, 0);
     EU.uOcc.value.set(0, 0, 0, 0); EU.uSkyFx.value.set(0, 0, 1, 0); EU.uCrater.value.set(0, 0, 0, 0);
@@ -1003,7 +1052,8 @@ void main() {
     }
   }
 
-  function fxImpact(t) {
+  function fxImpact(t, sunS) {
+    const sc = SCEN[S.sc], impact = IMPACTS[sc.id], K = impact.k;
     const pr = S.press ? 0.55 : 0;
     const dirUp = Math.sin(impact.elev * DEG), dirH = Math.cos(impact.elev * DEG), az = impact.az * DEG;
     const from = [Math.sin(az) * dirH, dirUp, -Math.cos(az) * dirH];        // kierunek, z którego nadlatuje (x = wschód, z = południe)
@@ -1022,14 +1072,14 @@ void main() {
       rockGlow.material.color.setRGB(1, 0.85 + 0.15 * (1 - heat), 0.65 + 0.35 * (1 - heat));
       rockGlow.material.opacity = Math.min(1, (S.night ? 0.05 : 0.3) + heat * 2);
       FX.rockSize = impact.r * (2 + 14 * heat);
-      if (h < 150e3) { const irr = 4e16 * heat / (4 * Math.PI * 1e10) * SUN_I / 1361; FX.light = p; FX.lightI = [irr, irr * 0.85, irr * 0.7]; }
+      if (h < 150e3) { const irr = 4e16 * K * K * heat / (4 * Math.PI * 1e10) * SUN_I / 1361; FX.light = p; FX.lightI = [irr, irr * 0.85, irr * 0.7]; }
     } else rockGlow.visible = false;
     // kanał rozgrzanego powietrza: od 150 km nad ziemią do kamienia
     const tEnter = -150e3 / (impact.v * Math.sin(impact.elev * DEG));
-    trail.m.visible = t > tEnter && t < 25;
+    trail.m.visible = t > tEnter && t < 25 * Math.sqrt(K);
     if (trail.m.visible) {
       const L = 150e3 / Math.sin(impact.elev * DEG);
-      const r = 2500 + 500 * Math.max(0, t);
+      const r = Math.max(600, 2500 * K) + 500 * K * Math.max(0, t);
       trail.m.position.set(...vmul(from, L / 2));
       trail.m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...from));
       trail.m.scale.set(r, L, r);
@@ -1039,37 +1089,42 @@ void main() {
     if (t >= 0) {
       // pióropusz
       const Rp = impact.plume(t);
-      const T = impact.temp(t), c0 = kelvinRGB(T).map(x => x * x), lim = (2.2 + 40 * Math.exp(-t / 4)) / S.expo, gl = 1 / (1 / glowL(T) + 1 / lim);   // oko mruży się – widać fakturę żaru
+      const T = impact.temp(t), c0 = kelvinRGB(T).map(x => x * x), lim = (2.2 + 40 * Math.exp(-t / (4 * K))) / S.expo, gl = 1 / (1 / glowL(T) + 1 / lim);   // oko mruży się – widać fakturę żaru
       // gęsty tylko na początku – rozszerzając się, szybko rzednie (ta sama ilość pary na coraz większej powierzchni)
-      const tauP = 14 * Math.min(1, Math.pow(260e3 / Math.max(Rp, 1), 1.5)) * (1 - smooth(120, 420, t));
-      const rb = impact.base(t), rt = Math.max(rb * 1.02 + 4000, impact.vmax * 1.25 * t / Math.SQRT2);
-      const curt = smooth(1, 6, t) * (1 - smooth(260, 420, t)), Rd = t > 40 ? Math.min(900e3, 40e3 + 1000 * (t - 40) / (1 + t / 1500)) : 0;
+      const tauP = 14 * Math.min(1, Math.pow(260e3 * K / Math.max(Rp, 1), 1.5)) * (1 - smooth(120 * Math.sqrt(K), 420 * Math.sqrt(K), t));
+      const rb = impact.base(t), rt = Math.max(rb * 1.02 + 4000 * K, impact.vmax * 1.25 * t / Math.SQRT2);
+      const kv = impact.vmax / 2500, curt = smooth(kv, 6 * kv, t) * (1 - smooth(260 * kv, 420 * kv, t)), kd = Math.pow(K, 0.75), td = 40 * kv, Rd = t > td ? Math.min(900e3 * kd, 40e3 * kd + 1000 * kd / kv * (t - td) / (1 + t / (1500 * kv))) : 0;
       const plumeOn = tauP > 0.03, hot = 5 * Math.exp(-t / 90) + 0.5 * Math.exp(-t / 1500);
       const rad = Math.max(plumeOn ? Rp * 1.2 : 0, curt > 0 ? Math.min(rt, 1.3e6) * 1.1 : 0, Rd * 1.3);
-      const Hd = Rd ? 12e3 + 58e3 * smooth(40, 500, t) * (1 - 0.35 * smooth(2000, 7200, t)) : 0;
+      const Hd = Rd ? 12e3 * kv + 58e3 * Math.pow(K, 0.4) * smooth(td, 500 * kv, t) * (1 - 0.35 * smooth(2000, 7200, t)) : 0;
       if (rad > 500) vol.impact.show({
         r: Math.min(rad, 5.5e6), h: Math.max(plumeOn ? Rp * 1.15 : 0, curt > 0 ? rt - rb : 0, Hd * 1.4, 2000), t,
-        step: Math.min(3000, Math.max(300, Rp * 0.03)),
+        step: Math.min(3000, Math.max(300 * kv, Rp * 0.03)),
         A: [Rp, plumeOn ? tauP : 0, rb, rt], B: [t, Rd, Math.max(Hd, 1), curt],
         alb: [0.42, 0.35, 0.29], alb2: [0.34, 0.28, 0.235], glow: c0.map(x => x * gl), glow2: [hot, hot * 0.34, hot * 0.08],
       });
       const P = impact.power(t), irr = P / (4 * Math.PI * 1e10) * SUN_I / 1361 * visFrac(impact.temp(t)), c = kelvinRGB(impact.temp(t));
-      FX.light = [0, Math.min(Rp * 0.4, 200e3), 0]; FX.lightI = c.map(x => x * irr);
-      flashGlow.visible = t < 120;
-      flashGlow.position.set(0, Math.min(Rp * 0.3, 100e3), 0);
+      FX.light = [0, Math.min(Rp * 0.4, 200e3 * K), 0]; FX.lightI = c.map(x => x * irr);
+      flashGlow.visible = t < 120 * K;
+      flashGlow.position.set(0, Math.min(Rp * 0.3, 100e3 * K), 0);
       flashGlow.material.color.setRGB(...c);
-      flashGlow.material.opacity = Math.min(1, P / 5.4e20 * 3 + 0.2);
-      FX.glowSize = Math.max(60e3, Rp * 2);
+      flashGlow.material.opacity = Math.min(1, P / (5.4e20 * K * K) * 3 + 0.2);
+      FX.glowSize = Math.max(60e3 * K, Rp * 2);
     } else flashGlow.visible = false;
     const rc = impact.crater(t), rb = impact.base(t), Rs = impact.shock(t);
-    EU.uCrater.value.set(ang(rc), 3 * Math.exp(-Math.max(0, t) / 2500) + 0.4, 0, 0);
-    EU.uScar.value.set(ang(Math.min(rb, 1.6e6)), 0.8 * smooth(5, 200, t), ang(Math.min(rb, 1.6e6) * 0.8), 2.2 * Math.exp(-Math.max(0, t) / 1500));
+    EU.uCrater.value.set(ang(rc), (3 * Math.exp(-Math.max(0, t) / 2500) + 0.4) * smooth(0, 1, t), 0, 0);
+    EU.uScar.value.set(ang(Math.min(rb, 1.6e6 * Math.pow(K, 0.9))), 0.8 * smooth(5, 200, t), ang(Math.min(rb, 1.6e6 * Math.pow(K, 0.9)) * 0.8), (impact.water ? 1.3 : 0.35) * Math.exp(-Math.max(0, t) / 1500));
     EU.uScarCol.value.set(0.42, 0.33, 0.26);
-    EU.uRing.value.set(ang(Rs), ang(15000 + 0.03 * Rs), 0.6 * Math.exp(-t / 700) * smooth(0, 5, t), pr);
-    EU.uClear.value.w = ang(Math.min(1.8e6, Math.max(SCEN[S.sc].clear, rb, Rs * 0.7)));
-    EU.uWave.value.set(ang(60e3 + 150 * Math.max(0, t)), ang(12e3), 0.3 * smooth(30, 200, t) * Math.exp(-t / 5000), 0);
-    const fr = impact.front(t);
-    EU.uSkyFx.value.set(fr, 0.55 * smooth(300, 900, t) * (1 - 0.6 * smooth(4000, 7200, t)), 1.0, 0);
+    EU.uRing.value.set(ang(Rs), ang(15000 * Math.sqrt(K) + 0.03 * Rs), 0.6 * Math.exp(-t / (700 * Math.sqrt(K))) * smooth(0, 5, t), pr);
+    EU.uClear.value.w = ang(Math.min(1.8e6 * Math.pow(K, 0.9), Math.max(sc.clear, rb, Rs * 0.7)));
+    if (impact.water) EU.uWave.value.set(ang(impact.tsunami(t)), ang(12e3), 0.3 * smooth(30, 200, t) * Math.exp(-t / 5000), 0);
+    // okruchy na torach Keplera i żar nieba tam, gdzie właśnie wracają do atmosfery (Chicxulub: cała Ziemia)
+    ej.build(sc.id, { lat: sc.site.lat, R: impact.Dt / 2, Topen: impact.To, az: impact.az, elev: impact.elev });
+    ej.m.visible = t > 0; ej.U.uT.value = t; ej.U.uSun.value.set(...sunS); ej.U.uBlob.value = (impact.water ? 5200 : 1300) * (1 + Math.min(t, 3000) / 700); ej.U.uGlowK.value = 1;
+    if (impact.water) {
+      const fr = impact.front(t);
+      EU.uSkyFx.value.set(fr, 0.9 * smooth(250, 800, t) * (1 - 0.7 * smooth(4500, 7200, t)), 1.3, 1.1 * smooth(400, 6000, t));
+    }
   }
 
   function fxAurora(t) {
@@ -1108,6 +1163,7 @@ void main() {
     const tgt = ecef(sc.site.lat, sc.site.lon, sc.look);
     if (S.view === 0) {
       const o = orbit.at(t);
+      if (sc.along) return { ...poseECEF(o.X, o.up, vnorm(vlin(o.fwd, 1, o.side, 0.12)), sc.along * DEG), orbit: o };      // widok do przodu
       return { ...poseECEF(o.X, o.up, o.side, orbit.tilt), orbit: o };
     }
     const v = sc.views[VIEW_KEYS[S.view]];
@@ -1128,11 +1184,11 @@ void main() {
       const nt = Math.min(sc.t1, S.t + dt * S.speed);
       for (const [ta, sp] of sc.auto || []) if (S.t < ta && nt >= ta) { S.speed = sp; drawMenu(); }   // samo zwalnia w najciekawszej chwili
       S.dtScene = nt - S.t; S.t = nt;
-      if (S.t >= sc.t1) { S.playing = false; drawMenu(); }
+      if (S.t >= sc.t1) { if (sc.loop) { S.t = sc.t0; S.adaptNow = true; } else S.playing = false; drawMenu(); }
     }
     const t = S.t;
     // przelot stacji: gdy oglądasz z kopuły, a miejsce dawno za horyzontem – następny przelot (orbita tak samo ułożona)
-    if (S.view === 0) {
+    if (S.view === 0 && !sc.loop) {
       if (S.speed > 30) setPass(t);                       // bardzo szybki upływ czasu: stacja „zawisa” w chwili przelotu
       else if (t - S.tPass > 420 || S.tPass - t > 700) setPass(t + 200);
     }
@@ -1169,7 +1225,8 @@ void main() {
     hideClouds(); resetFx();
     if (sc.id === 'aurora') fxAurora(t);
     else if (sc.id === 'volcano') fxVolcano(t);
-    else if (sc.id === 'impact') fxImpact(t);
+    else if (IMPACTS[sc.id]) fxImpact(t, sunS);
+    else if (sc.id === 'europe') ;
     else if (sc.id === 'moon') fxMoon(t, eyeS, sunS);
     else fxNuke(t, sc.M || (sc.M = nukeModel(sc.W, sc.W > 5000)));
     if (S.boltT > 0) S.boltT -= dt; else S.bolt = null;
@@ -1217,6 +1274,8 @@ void main() {
       U.uSteps.value = earth.level > 7 ? 56 : earth.level > 6 ? 42 : earth.level > 5 ? 34 : 26;
     }
     trail.U.uExposure.value = expo; mo.mU.uExposure.value = expo; mo.sU.uExposure.value = expo;
+    if (ej.m.visible) { ej.U.uExposure.value = expo; ej.U.uCam.value.set(...eyeS); ej.U.uPx.value = pxPerRad(); }
+    updateNames(sc.id === 'europe' && S.info, eyeS);
     if (aurora.m.visible) { aurora.U.uExposure.value = expo; aurora.U.uCam.value.set(...camS); aurora.U.uSunE.value.set(...sunE); }
     // jasne plamy: co najmniej ok. 0,5–1° średnicy, żeby były widoczne z setek km
     for (const [sp, size] of [[flashGlow, FX.glowSize || 0], [boltGlow, FX.boltSize || 0], [rockGlow, FX.rockSize || 0]]) {
@@ -1237,6 +1296,30 @@ void main() {
     if (S.playing && S.menuT <= 0) { S.menuT = 0.25; drawMenu(); }
   }
 
+  // rozmiar piksela: ile pikseli przypada na radian widoku
+  function pxPerRad() { const xr = renderer.xr.isPresenting, c = xr ? renderer.xr.getCamera().cameras[0] || camera : camera, h = xr && c.viewport ? c.viewport.w : renderer.domElement.height; return c.projectionMatrix.elements[5] * h / 2; }
+  // nazwy miast nad Europą
+  const CITIES = [[$t('Kołobrzeg'), 54.18, 15.58, 1], ['Warszawa', 52.23, 21.01], ['Kraków', 50.06, 19.94], ['Wrocław', 51.11, 17.03], ['Poznań', 52.41, 16.93], ['Gdańsk', 54.35, 18.65], ['Berlin', 52.52, 13.4], [$t('Londyn'), 51.51, -0.13], ['Dublin', 53.35, -6.26], [$t('Paryż'), 48.86, 2.35], ['Amsterdam', 52.37, 4.9], ['Hamburg', 53.55, 9.99], [$t('Praga'), 50.09, 14.42], [$t('Wiedeń'), 48.21, 16.37], [$t('Kopenhaga'), 55.68, 12.57], [$t('Monachium'), 48.14, 11.58], [$t('Lwów'), 49.84, 24.03], [$t('Kijów'), 50.45, 30.52], [$t('Sztokholm'), 59.33, 18.07], [$t('Budapeszt'), 47.5, 19.04]];
+  let names = null;
+  function updateNames(on, eyeS) {
+    if (!on) { if (names) names.visible = false; return; }
+    if (!names) {
+      names = new THREE.Group(); world.add(names);
+      for (const [n, la, lo, big] of CITIES) {
+        const [cv, g] = makeCanvas(384, 96); g.font = `bold ${big ? 48 : 38}px system-ui, sans-serif`; g.textBaseline = 'middle'; g.lineWidth = 7; g.strokeStyle = 'rgba(0,10,30,0.75)'; g.fillStyle = big ? '#ffd27a' : '#ffffff';
+        g.beginPath(); g.arc(192, 82, 7, 0, 7); g.stroke(); g.fill(); g.textAlign = 'center'; g.strokeText(n, 192, 40); g.fillText(n, 192, 40);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: keep(new THREE.CanvasTexture(cv)), transparent: true, depthTest: false, depthWrite: false }));
+        sp.center.set(0.5, 0.15); sp.renderOrder = 25; sp.userData = { E: ecef(la, lo, 0) }; names.add(sp);
+      }
+    }
+    names.visible = true;
+    for (const sp of names.children) {
+      const p = F.toS(sp.userData.E), d = vlen(vsub(p, eyeS)), up = vnorm(sp.userData.E), c = vdot(vnorm(vsub(eyeE, sp.userData.E)), up);      // c – jak wysoko stoisz nad horyzontem tego miasta
+      sp.visible = c > 0.06; if (!sp.visible) continue;
+      sp.position.set(...p); sp.scale.set(d * 0.2, d * 0.05, 1); sp.material.opacity = smooth(0.06, 0.2, c);
+    }
+  }
+
   // ---------------------------------------------------------------- opis i liczby
   function currentEvent(t) {
     const ev = SCEN[S.sc].events;
@@ -1253,8 +1336,11 @@ void main() {
       out.push([$t('Aktywność'), act], [$t('Wysokość zorzy'), '100–300 km'], [$t('Prędkość stacji'), fmt(orbit.speed * 3.6, 0) + ' km/h']);
     } else if (sc.id === 'volcano') {
       out.push([$t('Wysokość chmury'), km(volcano.H(t))], [$t('Średnica parasola'), km(2 * volcano.Ru(t))], [$t('Fala ciśnienia'), km(volcano.lamb(t))], [$t('Pioruny'), fmt(volcano.bolts(t) * 60, 0) + ' /min']);
-    } else if (sc.id === 'impact') {
-      out.push([$t('Krater'), km(2 * impact.crater(t))], [$t('Pióropusz'), km(impact.plume(t))], [$t('Fala w powietrzu'), km(impact.shock(t))], ['Tsunami', t > 0 ? km(60e3 + 150 * t) : '—']);
+    } else if (IMPACTS[sc.id]) {
+      const impact = IMPACTS[sc.id];
+      out.push([$t('Krater'), km(2 * impact.crater(t))], [$t('Głębokość krateru'), km(impact.depth(t))], [$t('Pióropusz'), km(impact.plume(t))], [$t('Fala w powietrzu'), km(impact.shock(t))], impact.water ? ['Tsunami', t > 0 ? km(impact.tsunami(t)) : '—'] : [$t('Trzęsienie ziemi'), t > 0 ? km(impact.seismic(t)) : '—']);
+    } else if (sc.id === 'europe') {
+      const g = llOf(vnorm(eyeE)); out.push([$t('Szerokość geogr.'), fmt(g[0], 1) + '° N'], [$t('Długość geogr.'), fmt(Math.abs(g[1]), 1) + '° ' + (g[1] < 0 ? 'W' : 'E')], [$t('Wysokość'), km(vlen(eyeE) - R_EARTH, 0)], [$t('Prędkość stacji'), fmt(orbit.speed * 3.6, 0) + ' km/h'], [$t('Do Kołobrzegu'), km(dist, 0)]);
     } else if (sc.id === 'moon') {
       const MF = moonFall;
       if (t < 0) {
@@ -1270,7 +1356,7 @@ void main() {
       const top = t <= 0 ? 0 : M.zc(t) + M.hc(t);
       out.push([$t('Szczyt chmury'), t <= 0 ? '—' : km(top)], [$t('Szerokość kapelusza'), t <= 0 ? '—' : km(2 * M.rc(t))], [$t('Fala uderzeniowa'), km(M.shock(t))], [$t('Temp. kuli'), t <= 0 ? '—' : fmt(Math.round(M.temp(t) / 100) * 100, 0) + ' K']);
     }
-    out.push([$t('Odległość od Ciebie'), km(dist, 0)]);
+    if (sc.id !== 'europe') out.push([$t('Odległość od Ciebie'), km(dist, 0)]);
     return out;
   }
   function drawScreen() {
@@ -1332,7 +1418,7 @@ void main() {
     { id: 'obPlay', label: () => (S.playing ? $t('❚❚ Pauza') : S.t >= SCEN[S.sc].t1 ? $t('⟲ Od nowa') : $t('▶ Start')), x: 18, y: 440, w: 156, h: 86, small: true, font: F27 },
     { id: 'obRestart', label: $t('⟲ Początek'), x: 180, y: 440, w: 150, h: 86, small: true, font: F24 },
     ...SPEEDS.map((v, i) => ({ id: 'obSpd' + i, label: SPEED_LABELS[i], x: 336 + i * 74.5, y: 440, w: 70, h: 86, small: true, font: F24, active: () => S.speed === v })),
-    ...SCEN.map((s, i) => ({ id: 'obSc' + i, label: s.short, x: 18 + i * 165, y: 534, w: 159, h: 86, small: true, font: F24, active: () => S.sc === i })),
+    ...ORDER.map((i, k) => ({ id: 'obSc' + i, label: SCEN[i].short, x: 18 + k * 124, y: 534, w: 120, h: 86, small: true, font: 'bold 21px system-ui, sans-serif', active: () => S.sc === i })),
     ...VIEWS.map((v, i) => ({ id: 'obView' + i, label: v, sub: () => viewSub(i), x: 18 + i * 122, y: 628, w: 116, h: 86, small: true, font: F24, subFont: '17px system-ui, sans-serif', active: () => S.view === i })),
     { id: 'obNight', label: () => (S.night ? $t('Noc') : $t('Dzień')), sub: $t('pora'), x: 634, y: 628, w: 118, h: 86, small: true, font: F27, subFont: '18px system-ui, sans-serif' },
     { id: 'obInfo', label: $t('Opis'), sub: () => (S.info ? $t('widoczny') : $t('ukryty')), x: 758, y: 628, w: 118, h: 86, small: true, font: F27, subFont: '18px system-ui, sans-serif', active: () => S.info },
@@ -1363,7 +1449,7 @@ void main() {
     if (!renderer.xr.isPresenting) orbitControls.target.copy(eyePos).addScaledVector(fwd, 0.25).add(new THREE.Vector3(0, -0.25 * Math.tan(COMFORT), 0));
   }
 
-  setScenario(ctx.startScenario || 0);
+  setScenario(ctx.startScenario ?? ORDER[0]);
   layout();
   update(0);
 
@@ -1401,14 +1487,14 @@ void main() {
       else if (e.key.toLowerCase() === 'n') onButton('obNight');
       else if (e.key.toLowerCase() === 'p') onButton('obPress');
       else if (e.key.toLowerCase() === 'i') onButton('obInfo');
-      else if (e.key.toLowerCase() === 's') onButton('obSc' + (S.sc + 1) % SCEN.length);
+      else if (e.key.toLowerCase() === 's') onButton('obSc' + ORDER[(ORDER.indexOf(S.sc) + 1) % ORDER.length]);
       else return;
       void sc;
       drawMenu();
     },
-    debug: { S, SCEN, setScenario, seek, earth, world, anchor, vol, im, mo, moonFall, aurora, cupola, setPass, get orbit() { return orbit; }, nukeModel, volcano, impact },
+    debug: { S, SCEN, setScenario, seek, earth, world, anchor, vol, im, mo, moonFall, aurora, cupola, setPass, get orbit() { return orbit; }, nukeModel, volcano, IMPACTS, ej },
     dispose() {
-      earth.dispose(); vol.dispose();
+      earth.dispose(); vol.dispose(); ej.dispose();
       for (const d of disposables) d.dispose && d.dispose();
       group.traverse(o => {
         if (o.geometry) o.geometry.dispose();
