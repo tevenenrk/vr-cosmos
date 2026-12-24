@@ -14,7 +14,7 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t
 
 // wspólne oświetlenie i mgiełka powietrza (te same liczby co w earth.js, tylko na krótkim odcinku)
 export const AIR = /* glsl */`
-uniform vec3 uSun, uTs, uE, uSky, uEye; uniform float uEyeH, uExposure;
+uniform vec3 uSun, uTs, uE, uSky, uEye; uniform float uEyeH, uExposure, uAirK;
 ${FILM}
 const vec3 A_BR = vec3(5.802e-6, 13.558e-6, 33.1e-6), A_BO = vec3(0.65e-6, 1.881e-6, 0.085e-6);
 float airAvg(float h0, float h1, float H) { float a = exp(-h0 / H), b = exp(-h1 / H), d = h0 - h1; return abs(d) < 2.0 ? a : H * (b - a) / d; }
@@ -23,7 +23,7 @@ vec3 air(vec3 col, vec3 P) {
   float h1 = max(P.y + dot(P.xz, P.xz) / 12742000.0 + 4.0, 0.0), aR = airAvg(uEyeH, h1, 8000.0), aM = airAvg(uEyeH, h1, 1200.0);
   vec3 ext = (A_BR + A_BO) * aR + 4.44e-6 * aM, T = exp(-ext * d);
   float mu = dot(dir, uSun), pR = 0.0596831 * (1.0 + mu * mu), pM = 0.1193662 * 0.4224 * (1.0 + mu * mu) / (2.5776 * pow(max(1e-4, 1.5776 - 1.52 * mu), 1.5));
-  vec3 sc = (A_BR * aR * pR + 3.996e-6 * aM * pM) * uTs + (A_BR * aR + 3.996e-6 * aM) * vec3(0.013, 0.017, 0.024) * smoothstep(-0.18, 0.35, uSun.y);
+  vec3 sc = (A_BR * aR * pR + 3.996e-6 * aM * pM) * uTs + (A_BR * aR + 3.996e-6 * aM) * vec3(0.013, 0.017, 0.024) * smoothstep(-0.18, 0.35, uSun.y) * uAirK;
   return col * T + sc * (1.0 - T) / ext * ${SUN_I.toFixed(1)};
 }
 uniform sampler2D uShadow; uniform float uShadowK;          // cienie chmur na ziemi
@@ -43,7 +43,7 @@ export function createKolobrzeg({ keep, path = 'textures/kolobrzeg/', aniso = 4,
   const det = keep(detailTexture()), wav = keep(waveTexture());
   const U = {
     uSun: { value: new THREE.Vector3(0, 1, 0) }, uTs: { value: new THREE.Vector3(1, 1, 1) }, uE: { value: new THREE.Vector3() }, uSky: { value: new THREE.Vector3() },
-    uEye: { value: new THREE.Vector3() }, uEyeH: { value: 10 }, uExposure: { value: 1.6 },
+    uEye: { value: new THREE.Vector3() }, uEyeH: { value: 10 }, uExposure: { value: 1.6 }, uAirK: { value: 1 },
     uShadow: { value: px1(0, 0, 0) }, uShadowK: { value: 0 }, uTime: { value: 0 }, uFade: { value: 1 }, uDark: { value: 0 },
     uFar: { value: px1(110, 122, 88) }, uNear: { value: px1(110, 122, 88) }, uMask: { value: px1(0, 60, 0) }, uDet: { value: det }, uWave: { value: wav }, uNearK: { value: 0 },
   };

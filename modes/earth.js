@@ -79,6 +79,15 @@ uniform vec4 uSkyFx;        // żarzące się niebo (powrót wyrzuconej skały):
 uniform vec4 uCrater;       // krater: promień kątowy, jasność stopionej skały
 #endif
 varying vec3 vDir;
+#ifdef EARTH_ECL
+// zaćmienie Słońca: położenie Księżyca (ECEF [m]); promienie tarcz [rad], jasność korony, siła blasku
+uniform vec3 uMoonP; uniform vec4 uEcl;
+// jaka część tarczy Słońca świeci w punkcie P (dwa nachodzące na siebie koła)
+float ecl(vec3 P) {
+  float sep = length(cross(normalize(uMoonP - P), uSun)), u = clamp((sep - (uEcl.y - uEcl.x)) / (2.0 * uEcl.x), 0.0, 1.0);
+  return dot(uMoonP - P, uSun) < 0.0 ? 1.0 : 1.0 - 0.63661977 * (acos(u) - u * sqrt(1.0 - u * u));
+}
+#endif
 
 const float RE = 6371e3;
 const float HA = 100e3;                     // górna granica atmosfery
@@ -286,6 +295,9 @@ void main() {
       vec3 Ts = sunTrans(hs, dot(p, uSun) / lp);
       vec3 Tseg = exp(-ext * ds);
       float ms = smoothstep(-0.18, 0.35, dot(p, uSun) / lp);
+      #ifdef EARTH_ECL
+      float ek = ecl(p); Ts *= ek; ms *= mix(ek, 1.0, 0.0012);
+      #endif
       vec3 sc = (BR * dR * pR + BMS * dM * pM) * Ts + (BR * dR + BMS * dM) * vec3(0.013, 0.017, 0.024) * ms;   // + światło rozproszone wiele razy
       S += T * sc * (1.0 - Tseg) / max(ext, vec3(1e-12));
       T *= Tseg;
@@ -355,6 +367,10 @@ void main() {
     vec3 Tg = sunTrans(HC, ns);
     float below = cC < 0.0 ? 1.0 : 0.0;
     vec3 E = SUNI * Tg * mix((max(ns, 0.0) * 0.86 + 0.12 * smoothstep(-0.08, 0.2, ns)) * form, 0.35 * smoothstep(-0.1, 0.3, ns), below);
+    float ec = 1.0;
+    #ifdef EARTH_ECL
+    ec = ecl(P); E *= ec; ec = mix(ec, 1.0, 0.0012);
+    #endif
     #ifdef EARTH_FX
     E *= 1.0 - occShadow(P, n, HC);
     E += flashE(P, n);
@@ -365,7 +381,7 @@ void main() {
       a = clamp(max(a * (1.0 - 0.6 * uRing.z * smoothstep(0.5, -2.0, x)), band * uRing.z), 0.0, 1.0);
     }
     #endif
-    vec3 cc = vec3(0.86, 0.87, 0.88) * (E + SUNI * vec3(0.05, 0.07, 0.1) * smoothstep(-0.15, 0.3, ns)) / PI;
+    vec3 cc = vec3(0.86, 0.87, 0.88) * (E + SUNI * vec3(0.05, 0.07, 0.1) * smoothstep(-0.15, 0.3, ns) * ec) / PI;
     // nocą: błyskawice rozświetlające chmury burzowe od środka
     if (ns < 0.0 && uNight > 0.0 && a0 > 0.45) {
       vec3 cq = floor(P / 90e3); float tk = floor(uClock * 1.6 + hash13(cq) * 9.0), h1 = hash13(cq + tk * 0.131);
@@ -405,6 +421,9 @@ void main() {
       E *= 1.0 - 0.86 * gsh;
     }
     vec3 sky = SUNI * vec3(0.05, 0.08, 0.14) * smoothstep(-0.15, 0.4, ns) * (1.0 - 0.45 * smoothstep(5e3, 1e5, uH));
+    #ifdef EARTH_ECL
+    float ec = ecl(P); E *= ec; sky *= mix(ec, 1.0, 0.0012);
+    #endif
     #ifdef EARTH_FX
     float fxA = acos(clamp(dot(n, uFxC), -1.0, 1.0));
     float shd = occShadow(P, n, 0.0);
@@ -448,6 +467,9 @@ void main() {
     #endif
     // światła miast nocą
     float dark = 1.0 - smoothstep(-0.12, 0.06, ns);
+    #ifdef EARTH_ECL
+    dark = max(dark, 0.02 * smoothstep(0.012, 0.0, ec));                       // w cieniu Księżyca latarnie same się zapalają
+    #endif
     float nl = aux.r * aux.r * (1.0 - water) * mix(0.3, 1.7, smoothstep(0.045, 0.16, dot(day, vec3(0.4, 0.4, 0.2))));   // miasta są jaśniejsze od lasów i pól
     vec3 night = mix(vec3(1.0, 0.58, 0.24), vec3(1.0, 0.86, 0.66), smoothstep(0.15, 0.8, nl)) * nl * (0.25 + 5.0 * dt.a * dt.a + 1.6 * dt2.a) * 0.85 * uNight;   // miasta: skupiska światełek
     float cl = tC > 0.0 ? 0.0 : aux.g * clearSky(n);
@@ -458,8 +480,23 @@ void main() {
   } else {
     L = S;
     // Słońce (tarcza) i gwiazdy
+    #ifdef EARTH_ECL
+    float seen = 1.0;
+    if (mu > 0.0) {
+      vec3 e1 = normalize(cross(uSun, vec3(0.0, 0.0, 1.0))), e2 = cross(uSun, e1), mv = normalize(uMoonP - o);
+      float ss = length(cross(d, uSun)), sm = length(cross(d, mv)), rr = ss / uEcl.x, an = atan(dot(d, e2), dot(d, e1));
+      float rm = uEcl.y * (1.0 - 0.0028 * (0.6 * sin(an * 23.0) * sin(an * 7.0 + 1.3) + 0.4 * sin(an * 61.0)));   // góry na brzegu Księżyca
+      seen = smoothstep(rm - pa, rm + pa, sm);
+      L += smoothstep(uEcl.x + pa, uEcl.x - pa, ss) * seen * T * 2000.0;
+      float st = 0.55 + 0.45 * pow(abs(sin(an * 1.5 + 0.4) * 0.6 + 0.4 * sin(an * 3.5 + 2.0)), 0.8) + 0.12 * sin(an * 17.0 + 2.0 * sin(rr));
+      L += T * seen * uEcl.z * (vec3(1.0, 0.97, 0.93) * (1.5 * pow(max(rr, 1.0), -5.0) + 0.42 * pow(max(rr, 1.0), -2.3) * st) + vec3(1.0, 0.18, 0.25) * 2.0 * smoothstep(1.05, 1.0, rr) * smoothstep(0.62, 0.95, sin(an * 5.0 + 0.7) * sin(an * 2.0 + 2.1)));   // korona i różowe protuberancje
+      L += T * vec3(1.0, 0.96, 0.9) * uEcl.w * (2.2e-5 / (ss * ss + 3e-5) + 0.004 * exp(-ss * 9.0));                                      // blask w oku
+    }
+    T *= seen;
+    #else
     float disk = smoothstep(0.99998, 0.999992, mu);
     L += disk * T * 2000.0;
+    #endif
     float lum = dot(S, vec3(0.3, 0.5, 0.2));
     vec3 q = d * 420.0;
     vec3 cell = floor(q);
@@ -529,7 +566,7 @@ void main() {
 
 // uNoDepthNear: bliżej niż tyle metrów Ziemia nie zapisuje głębi (tam leży dokładniejszy teren z siatki)
 // Ziemia: siatka-kula wokół oka, rysowana jako pierwsza. Zwraca obiekt z metodą update().
-export function createEarth({ renderer, path = 'textures/earth/', region = null, fine = null, clear = null, fx = false } = {}) {
+export function createEarth({ renderer, path = 'textures/earth/', region = null, fine = null, clear = null, fx = false, ecl = false } = {}) {
   const loader = new THREE.TextureLoader();
   const blank = new THREE.DataTexture(new Uint8Array([40, 60, 110, 255]), 1, 1); blank.needsUpdate = true;
   const blankAux = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blankAux.needsUpdate = true;
@@ -549,6 +586,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
     uWave: { value: new THREE.Vector4(0, 1, 0, 0) }, uOcc: { value: new THREE.Vector4() }, uSkyFx: { value: new THREE.Vector4(0, 0, 1, 0) },
     uCrater: { value: new THREE.Vector4() },
   });
+  if (ecl) Object.assign(U, { uMoonP: { value: new THREE.Vector3(1e12, 0, 0) }, uEcl: { value: new THREE.Vector4(0.004653, 0.00484, 0, 0) } });
   const textures = [];
   let disposed = false;
   textures.push(U.uDet.value, U.uLut.value);
@@ -620,7 +658,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
   setRegion(region, fine);
   if (big) loadBig('cloud', 'uCloud', () => { U.uHas.value.y = 1; }).then(() => { if (!disposed) return loadBig('lum', 'uLum', () => { U.uHas.value.x = 1; }); });
   if (clear) { const [x, y, z] = ecef(clear.lat, clear.lon); U.uClear.value.set(x / R_EARTH, y / R_EARTH, z / R_EARTH, clear.radiusKm * 1000 / R_EARTH); }
-  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: true, depthTest: true, defines: Object.assign({ EARTH_DEPTH: 1, EARTH_N: /OculusBrowser|Quest|Android/.test(navigator.userAgent) ? 7 : 10 }, fx ? { EARTH_FX: 1 } : {}) });
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: true, depthTest: true, defines: Object.assign({ EARTH_DEPTH: 1, EARTH_N: /OculusBrowser|Quest|Android/.test(navigator.userAgent) ? 7 : 10 }, fx ? { EARTH_FX: 1 } : {}, ecl ? { EARTH_ECL: 1 } : {}) });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(50000, 48, 24), mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -100;
