@@ -957,36 +957,38 @@ function makeGlowSprite(color, size, opacity = 1, texture = glowTexture) {
   return s;
 }
 
-// Prawdziwe tekstury z plików: ładowane raz, podmieniane we wszystkich materiałach, które ich używają.
-// Jeśli pliku nie ma – zostaje placeholder.
+// Prawdziwe tekstury z plików: ładowane raz i dopiero wtedy, gdy coś z nich korzystającego jest rysowane pierwszy raz
+// (start aplikacji nie czeka na kilkanaście map). Jeśli pliku nie ma – zostaje placeholder.
 const textureLoader = new THREE.TextureLoader();
-const fileTextures = new Map();   // nazwa pliku -> { tex, materials:Set }
+const fileTextures = new Map();   // nazwa pliku -> { name, tex, asked, materials:Set }
+function applyFileTexture(m, tex) {
+  m.map = tex;
+  if (m.userData.bumpFromMap) { m.bumpMap = tex; m.bumpScale = m.userData.bumpFromMap; }     // ta sama mapa także jako wypukłości
+  m.needsUpdate = true;
+}
+function loadFileTexture(entry) {
+  if (entry.asked) return;
+  entry.asked = true;
+  textureLoader.load(TEXTURE_PATH + entry.name, tex => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    entry.tex = tex;
+    for (const m of entry.materials) applyFileTexture(m, tex);
+  }, undefined, () => console.info(`[tekstury] Brak pliku ${TEXTURE_PATH}${entry.name} – używam zastępczej tekstury.`));
+}
 function useTextureFile(material, fileName) {
   if (!USE_TEXTURE_FILES || !fileName) return;
   let entry = fileTextures.get(fileName);
-  if (!entry) {
-    entry = { tex: null, materials: new Set() };
-    fileTextures.set(fileName, entry);
-    textureLoader.load(
-      TEXTURE_PATH + fileName,
-      tex => {
-        tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 4;
-        entry.tex = tex;
-        for (const m of entry.materials) { m.map = tex; m.needsUpdate = true; }
-      },
-      undefined,
-      () => console.info(`[tekstury] Brak pliku ${TEXTURE_PATH}${fileName} – używam zastępczej tekstury.`)
-    );
-  }
+  if (!entry) fileTextures.set(fileName, entry = { name: fileName, tex: null, asked: false, materials: new Set() });
   entry.materials.add(material);
-  if (entry.tex) material.map = entry.tex;
+  if (entry.tex) applyFileTexture(material, entry.tex);
+  else material.onBeforeRender = () => { material.onBeforeRender = () => {}; loadFileTexture(entry); };
 }
 // kopia materiału, która też dostanie teksturę z pliku, gdy ta się wczyta
 function cloneWithTexture(material) {
   const c = material.clone();
   c.onBeforeCompile = material.onBeforeCompile; c.customProgramCacheKey = material.customProgramCacheKey;   // clone() tego nie kopiuje
-  for (const e of fileTextures.values()) if (e.materials.has(material)) { e.materials.add(c); if (e.tex) c.map = e.tex; }
+  for (const e of fileTextures.values()) if (e.materials.has(material)) useTextureFile(c, e.name);
   return c;
 }
 function forgetMaterial(material) {
@@ -5668,7 +5670,7 @@ const SCALE_BUILDERS = {
   enceladus() { return sphereVisual(MOONS.saturn.find(m => m.id === 'enceladus'), 0.5); },
   moon() {                                            // mapa Księżyca także jako wypukłości: widać kratery i góry
     const g = sphereVisual(MOONS.earth[0], 0.5);
-    g.traverse(o => { if (o.material && o.material.isMeshStandardMaterial) { o.material.bumpMap = textureLoader.load(TEXTURE_PATH + MOONS.earth[0].texture); o.material.bumpScale = 2.5; o.material.roughness = 1; } });
+    g.traverse(o => { if (o.material && o.material.isMeshStandardMaterial) { o.material.userData.bumpFromMap = 2.5; o.material.roughness = 1; } });
     return g;
   },
   jupiter() { return sphereVisual(BODIES.find(b => b.id === 'jupiter'), 0.5); },
@@ -6190,24 +6192,30 @@ function skyPointsMaterial(size, extra = null) {
 
 // Pas Drogi Mlecznej na niebie (miękka poświata – miliardy gwiazd, których nie da się narysować osobno)
 function makeMilkyWayBandTexture() {
-  const W = 1024, H = 128;
+  const W = 1536, H = 192;
   const [canvas, ctx] = makeCanvas(W, H);
   const img = ctx.createImageData(W, H);
-  const noise = makeNoise3('mwband');
+  const n0 = makeNoise3('mwband'), n1 = makeNoise3('mwpyl');
+  const noise = (...a) => 0.5 + 0.9 * n0(...a), dust = (...a) => 0.5 + 0.9 * n1(...a);           // 0…1
   for (let x = 0; x < W; x++) {
-    const lon = x / W * Math.PI * 2;
+    const lon = x / W * Math.PI * 2, cx = Math.cos(lon), cz = Math.sin(lon);
     const dl = Math.abs(lon - Math.PI);                   // u = 0,5 -> kierunek do centrum Galaktyki
-    const core = Math.exp(-((dl / 0.75) ** 2));
-    const base = 0.22 + 0.78 * core;
-    const width = 0.35 + 0.45 * core;
+    const core = Math.exp(-((dl / 0.62) ** 2)), bulge = Math.exp(-((dl / 0.24) ** 2));
+    const base = 0.34 + 0.62 * core;
+    const width = 0.24 + 0.14 * core, mid = 0.05 * Math.sin(lon * 2 + 1) - 0.02;
     for (let y = 0; y < H; y++) {
       const v = y / (H - 1) * 2 - 1;
-      const g = Math.exp(-((v / width) ** 2) * 2.5);
-      const rift = 1 - 0.6 * (0.3 + 0.7 * core) * Math.exp(-(((v - 0.04) / 0.13) ** 2));   // ciemne pasma pyłu
-      const n = 0.6 + 0.4 * noise(Math.cos(lon) * 3, Math.sin(lon) * 3, v * 2.5, 3);
-      const I = Math.max(0, base * g * rift * n) * 255;
-      const i = (y * W + x) * 4;
-      img.data[i] = I; img.data[i + 1] = I * (0.93 - 0.08 * core); img.data[i + 2] = I * (0.86 - 0.2 * core); img.data[i + 3] = 255;
+      const fall = Math.exp(-((v / width) ** 2) * 1.6) + 0.55 * bulge * Math.exp(-((v / 0.42) ** 2) * 2) + 0.22 * Math.exp(-((v / 0.55) ** 2) * 2.5);
+      const cloud = 0.55 + 0.75 * noise(cx * 5, cz * 5, v * 3.4, 4);               // jaśniejsze i ciemniejsze obłoki gwiazd
+      // pył: postrzępione, ciemne pasmo przez środek i odnogi w bok
+      const d1 = dust(cx * 7 + 3, cz * 7, v * 5, 5), d2 = dust(cx * 17, cz * 17 + 9, v * 10, 3);
+      const lane = Math.exp(-(((v - mid - (d1 - 0.5) * 0.30) / (0.05 + 0.07 * d1)) ** 2));
+      const wisp = THREE.MathUtils.smoothstep(d1 * 0.7 + d2 * 0.3, 0.52, 0.74) * Math.exp(-((v / (width * 1.3)) ** 2));
+      const ext = Math.min(1, lane * (0.62 + 0.3 * core) + wisp * 0.6);
+      const edge = THREE.MathUtils.smoothstep(1 - Math.abs(v), 0, 0.25);
+      const I = Math.max(0, base * fall * cloud * (1 - 0.88 * ext) * edge);
+      const warm = Math.min(1, 0.35 * core + 0.5 * bulge + 0.5 * ext), k = 235 * Math.min(1, I), i = (y * W + x) * 4;   // pył zaczerwienia światło
+      img.data[i] = k; img.data[i + 1] = k * (0.95 - 0.17 * warm); img.data[i + 2] = k * (0.98 - 0.42 * warm); img.data[i + 3] = 255;
     }
   }
   ctx.putImageData(img, 0, 0);
@@ -6219,7 +6227,7 @@ function makeMilkyWayBandTexture() {
 const MW_DISK_SIZE_LY = 110000;
 const MW_TO_DISK_FROM = -5.2, MW_TO_DISK_TO = -4.4;         // w tym zakresie skali gwiazdy Galaktyki przechodzą w jej obraz
 const MW_DISK_FAR_OPACITY = 0.85;
-const MW_SKY_BAND_BRIGHTNESS = 0.25;     // jasność gwiazd Galaktyki widzianych z jej wnętrza (pas Drogi Mlecznej na niebie)
+const MW_SKY_BAND_BRIGHTNESS = 0.003;     // jasność gwiazd Galaktyki widzianych z jej wnętrza (pas Drogi Mlecznej na niebie)
 function mwDiskTexture(pos, col) {
   const W = 1024, S = MW_DISK_SIZE_LY, acc = new Float32Array(W * W * 3);
   for (let i = 0; i < pos.length; i += 3) {
@@ -6231,7 +6239,8 @@ function mwDiskTexture(pos, col) {
   const [canvas, ctx] = makeCanvas(W, W);
   const img = ctx.createImageData(W, W);
   for (let j = 0; j < W * W; j++) {
-    for (let c = 0; c < 3; c++) img.data[j * 4 + c] = 255 * (1 - Math.exp(-acc[j * 3 + c] * 1.2));
+    const top = Math.max(acc[j * 3], acc[j * 3 + 1], acc[j * 3 + 2], 1e-6), k = 255 * (1 - Math.exp(-top * 0.9)) / top;      // ściszamy jasność, ale zostawiamy barwę
+    for (let c = 0; c < 3; c++) img.data[j * 4 + c] = acc[j * 3 + c] * k;
     img.data[j * 4 + 3] = 255;
   }
   ctx.putImageData(img, 0, 0);
@@ -6273,7 +6282,14 @@ const mw = (() => {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  // im bliżej środka, tym gęściej leżą punkty – tam są ciemniejsze i cieplejsze, więc centrum świeci na złoto, a nie jest białą plamą
+  const colP = new Float32Array(col.length);
+  for (let i = 0; i < pos.length; i += 3) {
+    const r = Math.hypot(pos[i], pos[i + 2]), t = THREE.MathUtils.smoothstep(r, 1000, 14000), k = 0.007 + 0.993 * Math.pow(Math.min(1, r / 27000), 2.4);
+    col[i + 1] *= 0.80 + 0.20 * t; col[i + 2] *= 0.50 + 0.50 * t;
+    for (let c = 0; c < 3; c++) colP[i + c] = col[i + c] * k;
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colP, 3));
   const galaxy = new THREE.Group();
   const galUniforms = { uGal: { value: 1 } };                       // 1 = gwiazdy, 0 = sam obraz dysku (z daleka)
   const stars = new THREE.Points(geo, skyPointsMaterial(1.8, { key: 'gal', uniforms: galUniforms, head: 'uniform float uGal;\n', body: 'vFade *= uGal;' }));
@@ -7537,10 +7553,11 @@ function updateMode7(dt) {
   mw.band.quaternion.copy(mwQuat);
 
   // co widać przy jakiej skali
-  setLayerOpacity(mw.mats.glow, fadeWindow(L, -99, -98, -3.6, -2.8));
+  setLayerOpacity(mw.mats.glow, fadeWindow(L, -99, -98, -3.9, -3.3));
   const galG = THREE.MathUtils.smoothstep(L, MW_TO_DISK_FROM, MW_TO_DISK_TO);       // 1 = gwiazdy, 0 = obraz dysku
-  mw.galUniforms.uGal.value = galG * THREE.MathUtils.lerp(1, MW_SKY_BAND_BRIGHTNESS, THREE.MathUtils.smoothstep(L, -2.2, -0.8))   // z wnętrza: pas na niebie
+  mw.galUniforms.uGal.value = galG * Math.pow(MW_SKY_BAND_BRIGHTNESS, THREE.MathUtils.smoothstep(L, -3.7, -2.1))   // z wnętrza: pas na niebie
     * Math.min(1, Math.pow(10, 1.2 * (L + 4.2)));       // z daleka: im mniejsza Galaktyka, tym ciemniejsze punkty (jasność powierzchni stała)
+  mw.galUniforms.uGal.value *= THREE.MathUtils.lerp(1, 0.22, THREE.MathUtils.smoothstep(L, -5.1, -4.3));       // blisko: punkty rozsunięte, więc środek nie może być biały
   mw.disk.material.opacity *= 1 + (MW_DISK_FAR_OPACITY / 0.35 - 1) * (1 - galG);
   const nearA = THREE.MathUtils.smoothstep(L, MW_NEAR_FADE_TO, MW_NEAR_FADE_FROM);
   mw.nearUniforms.uAlpha.value = nearA;
@@ -7559,9 +7576,9 @@ function updateMode7(dt) {
   }
   stars.visible = L > -1 && !state.journey;            // z wnętrza Galaktyki: jeszcze tło dalekich gwiazd (w Podróży – gwiazdy sąsiedztwa)
   mw.near.visible = nearA > 0.01;
-  const bandA = THREE.MathUtils.smoothstep(L, -2.6, -1.2);
+  const bandA = THREE.MathUtils.smoothstep(L, -2.9, -2.0);
   mw.bandMesh.material.opacity = bandA;
-  mw.core.material.opacity = 0.45 * bandA;
+  mw.core.material.opacity = 0.28 * bandA;
   mw.band.visible = bandA > 0.01;
   const solarA = fadeWindow(L, 0.5, 1.5, 99, 100);
   setLayerOpacity(mw.mats.solar, solarA, mw.solar);
@@ -7794,7 +7811,7 @@ const stObjects = ST_OBJECTS.map(def => {
     vis = { group: g, update: dt => { body.rotation.y += dt * 0.1; } };
   } else if (def.id === 'earth') vis = buildVisual(BODIES.find(b => b.id === 'earth'), def.R);
   else if (def.id === 'neutron') vis = buildVisual(OBJECTS.find(o => o.id === 'neutronstar'), def.R);
-  else if (def.id === 'blackhole') vis = buildVisual(OBJECTS.find(o => o.id === 'blackhole'), def.R);
+  else if (def.id === 'blackhole') vis = buildVisual(OBJECTS.find(o => o.id === 'blackhole'), def.R * 0.7);
   else {                                                   // para czarnych dziur krążących wokół siebie
     const g = new THREE.Group(), spin = new THREE.Group();
     const bhDef = OBJECTS.find(o => o.id === 'blackhole');

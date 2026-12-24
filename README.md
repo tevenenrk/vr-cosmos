@@ -43,6 +43,9 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   morza parują i odsłaniają dno.
   Ludziki reagują: patrzą na zdarzenie, chowają się w domach, uciekają pod górę przed tsunami, przychodzą
   popatrzeć na start rakiety i machają.
+  Mają 35 ruchów (`modes/moves.js`, plik `models/person_moves.bin`): sami z siebie przeciągają się, siadają, tańczą
+  albo rozmawiają gestami; na mrozie trzęsą się z zimna, w upale ocierają pot, fala uderzeniowa ich przewraca,
+  a po udanym starcie rakiety biją brawo. Mali i dalecy ludzicy są rysowani prościej (3000 albo 900 trójkątów).
   Ludziki idą po rzeźbie terenu (góry, doliny) i omijają morza. Na planecie są 2 wioski (kościół, domy z dachówką)
   i miasteczko (biurowce, bloki, domy) – większość ludzików tam mieszka i do nich wraca. Każda ma okrągłą ulicę,
   po której jeżdżą auta (hamują przed ludzikami, radiowóz miga światłem), a nad planetą latają dwa samoloty.
@@ -52,6 +55,8 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   a świat kręci się pod jego stopami. Słońce i planety na niebie widać także wtedy (i zachodzi Słońce!).
 - **Tryb 4 – Obiekty:** czarna dziura, pulsar, biały karzeł, Ziemia (dla porównania) i kometa. Są w wygodnych rozmiarach, a prawdziwe
   rozmiary podają tabliczki. Pulsar i białego karła można przeciąć.
+  Obraz czarnej dziury jest liczony, a nie namalowany: dla każdego punktu sprawdzamy, jak grawitacja zagina promień
+  światła (`modes/looks.js`), dlatego tył dysku widać nad i pod dziurą, a strona lecąca ku Tobie jest jaśniejsza.
 - **Tryb 5 – Podróż (od człowieka do całego kosmosu):** jedna ciągła skala, tylko przybliżanie i oddalanie
   (bez obracania): człowiek (1 m = 1 m, niebieskie niebo, Słońce) → kamera odjeżdża ukośnie, 45° nad gruntem,
   ze środkiem widoku cały czas na człowieku; mijasz autobus (po prawej), wieżę Eiffla i Mount Everest → po
@@ -275,6 +280,7 @@ Skala: od ok. **15 cm** (cały układ w dłoni) do **5 mln ×** (wtedy Ziemia ma
 | Powiększ / zmniejsz | **gałka** góra/dół albo obie ręce; gałka lewo/prawo obraca planetę |
 | **Temperatura** | przyciski −30°C / 15°C / 40°C / 80°C / 300°C w menu |
 | **Scenariusze** | przyciski: Płyty, Wulkan, Tornado, Tsunami, Meteoryt, Rakieta, Cieplarnia (każdy ok. 20–28 s; zmiany rzeźby zostają do „Reset”; na PC: **1–7**) |
+| **Ruchy** | przycisk **Ruchy ▸** w menu: machanie, taniec, brawa, salto, pajacyki, pompki, ukłon i inne (16). Śledzisz ludzika – rusza się on; nikogo nie śledzisz – wszyscy naraz |
 | **Kamera za ludzikiem** | **B** (albo przycisk w menu), potem wyceluj promieniem w ludzika i naciśnij **spust** |
 | W trybie kamery | **gałka** góra/dół = zoom (4× – 80×), lewo/prawo = obejście ludzika dookoła; **B** = puść ludzika |
 
@@ -777,6 +783,8 @@ modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-fli
                       wspólna dla Trybów 13–15), pad-ground.js (teren wokół wyrzutni, Tryby 13 i 15),
                       volcloud.js (przestrzenne chmury katastrof, Tryb 14), m3fx.js (efekty Trybu 3),
                       quantum.js (Tryb 16), quantum-wave.js (równanie Schrödingera na karcie graficznej),
+                      looks.js (Słońce, korona, czarna dziura, pulsar, warkocze, pierścienie, gwiazdy w tle),
+                      moves.js (ruchy ludzików), scale-models.js (autobus, wieloryb, Burj Khalifa w Trybie 6),
                       moonland.js (Tryb 17), moon-flight.js (tor lądowania), moon-shaders.js (Księżyc, niebo, grunt)
 lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils, dekoder meshoptimizer), licencja MIT
 models/             – modele 3D .glb (patrz models/README.md); models/assets/ – lekkie modele do Trybów 3, 5 i 6
@@ -787,6 +795,7 @@ textures/           – tekstury planet (patrz textures/README.md); textures/ear
 
 - **three.js** r170, licencja MIT (`lib/LICENSE-three.txt`).
 - **meshoptimizer** (dekoder skompresowanych modeli), licencja MIT, Arseny Kapoulkine.
+- **Mapy Merkurego, Plutona, Charona i księżyców:** NASA / JPL / USGS Astrogeology, domena publiczna (szczegóły w `textures/README.md`).
 - **Tekstury:** Solar System Scope (<https://www.solarsystemscope.com/textures/>), licencja **CC BY 4.0**.
   Księżyc, Wenus, Mars, Jowisz i Neptun – tekstury przeliczone z modeli 3D dostarczonych przez autora projektu (pliki w `textures/`).
   Pluton: NASA/JHUAPL/SwRI (New Horizons), domena publiczna.

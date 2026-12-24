@@ -3,40 +3,36 @@
 Wrzuć tu pliki tekstur o **dokładnie takich nazwach** (wielkość liter ma znaczenie na GitHub Pages).
 Jeśli któregoś pliku brakuje, aplikacja działa dalej i używa prostej, kolorowej tekstury zastępczej.
 
-| Plik                        | Ciało              | Skąd pobrać |
-|-----------------------------|--------------------|-------------|
-| `2k_sun.jpg`                | Słońce             | Solar System Scope |
-| `2k_mercury.jpg`            | Merkury            | Solar System Scope |
-| `2k_venus_surface.jpg`      | Wenus (powierzchnia) | **w repozytorium** – z modelu `wenus.glb` |
-| `2k_earth_daymap.jpg`       | Ziemia             | Solar System Scope |
-| `2k_mars.jpg`               | Mars               | **w repozytorium** – z modelu `mars.glb` |
-| `2k_jupiter.jpg`            | Jowisz             | **w repozytorium** – z modelu `Jowisz.glb` |
-| `2k_saturn.jpg`             | Saturn             | Solar System Scope |
-| `2k_saturn_ring_alpha.png`  | Pierścienie Saturna| Solar System Scope |
-| `2k_uranus.jpg`             | Uran               | Solar System Scope |
-| `2k_neptune.jpg`            | Neptun             | **w repozytorium** – z modelu `neptun.glb` |
-| `2k_pluto.jpg`              | Pluton             | NASA (patrz niżej) |
-| `2k_moon.jpg`               | Księżyc (4096×2048)| **w repozytorium** – z modelu `ksiezyc.glb` |
+| Plik | Ciało | Skąd (wszystkie są już w repozytorium) |
+|---|---|---|
+| `2k_sun.jpg` | Słońce | zrobiona w kodzie: ziarnistość i grupy plam (układ plam wymyślony) |
+| `2k_mercury.jpg` | Merkury | MESSENGER, NASA/JHUAPL/USGS; barwy przygaszone z mapy o wzmocnionych kolorach |
+| `2k_venus_surface.jpg` | Wenus (powierzchnia) | z modelu `wenus.glb` |
+| `2k_mars.jpg`, `2k_jupiter.jpg`, `2k_neptune.jpg` | Mars, Jowisz, Neptun | z modeli `.glb` |
+| `2k_moon.jpg` (4096×2048) | Księżyc | z modelu `ksiezyc.glb` |
+| `2k_saturn.jpg`, `2k_uranus.jpg` | Saturn, Uran | zrobione w kodzie: pasy w prawdziwych barwach, drobne szczegóły wymyślone |
+| `2k_saturn_ring_alpha.png` | pierścienie Saturna | zrobione w kodzie z prawdziwych odległości (pierścienie C, B, A, F, przerwy Cassiniego i Enckego) |
+| `2k_pluto.jpg`, `1k_charon.jpg` | Pluton, Charon | New Horizons, NASA/JHUAPL/SwRI/USGS |
+| `2k_io.jpg`, `2k_europa.jpg`, `2k_ganymede.jpg`, `2k_callisto.jpg` | księżyce Jowisza | Voyager i Galileo, NASA/JPL/USGS |
+| `1k_enceladus.jpg`, `1k_tethys.jpg`, `1k_dione.jpg`, `1k_rhea.jpg`, `1k_titan.jpg`, `1k_iapetus.jpg` | księżyce Saturna | Cassini, NASA/JPL/SSI/USGS |
+| `2k_triton.jpg` | Tryton | Voyager 2, NASA/JPL/USGS |
+| `1k_phobos.jpg` | Fobos | Viking, NASA/JPL/USGS |
+
+## Mapy NASA / USGS (domena publiczna)
+Mapy pochodzą z USGS Astrogeology i zostały zmniejszone do 2048×1024 albo 1024×512. Dwie rzeczy są **przybliżone**:
+- **kolory** – wiele map jest czarno-białych (albo ma kolory wzmocnione); nadałem im barwy zbliżone do prawdziwych;
+- **białe plamy** – części Plutona, Charona, Trytona i kilku innych księżyców żadna sonda nie sfotografowała
+  (np. południe Plutona, północ Trytona). Te miejsca są wypełnione wymyśloną, pasującą powierzchnią.
 
 ## Tekstury z modeli 3D (już w repozytorium)
 Księżyc, Wenus, Mars, Jowisz i Neptun mają tekstury przeliczone z modeli `.glb` (model ma własny rozkład tekstury,
 więc kolor każdego punktu kuli został przepisany na zwykłą mapę równokątną 2:1, jak w pozostałych plikach).
 Mars w modelu ma biegun wzdłuż osi X – przy przeliczaniu kula została obrócona tak, żeby czapy polarne były u góry i u dołu.
 
-## Solar System Scope (CC BY 4.0)
-1. Wejdź na <https://www.solarsystemscope.com/textures/>.
-2. Przy każdej planecie kliknij wersję **2K** (2048×1024). Pliki mają już właściwe nazwy (np. `2k_mars.jpg`).
-3. Licencja CC BY 4.0 wymaga podania autora. W README projektu jest już wpis:
-   „Tekstury: Solar System Scope (solarsystemscope.com), CC BY 4.0”.
-
-Wenus pokazuje powierzchnię (z modelu). Chcesz zamiast niej chmury? Pobierz `2k_venus_atmosphere.jpg` z Solar System Scope
-i wpisz tę nazwę w tablicy `BODIES` w `main.js`.
-
-## Pluton (NASA)
-Solar System Scope nie ma Plutona. Użyj mapy z misji New Horizons (NASA/JHUAPL/SwRI, domena publiczna), np.
-z <https://science.nasa.gov/> (szukaj „Pluto global map”) albo z USGS Astrogeology
-(„Pluto New Horizons Global Mosaic”). Zmniejsz ją do 2048×1024 (np. w darmowym <https://www.photopea.com/>),
-zapisz jako JPG i nazwij `2k_pluto.jpg`.
+## Chcesz inną teksturę?
+Podmień plik na własny o tej samej nazwie (mapa równokątna 2:1). Gotowe mapy planet ma np. Solar System Scope
+(<https://www.solarsystemscope.com/textures/>, CC BY 4.0 – trzeba podać autora). Wenus pokazuje powierzchnię; jeśli wolisz
+chmury, pobierz stamtąd `2k_venus_atmosphere.jpg` i wpisz tę nazwę w tablicy `BODIES` w `main.js`.
 
 ## Jak wrzucić pliki na GitHub (bez wiersza poleceń)
 Otwórz repozytorium na github.com, wejdź do folderu `textures`, kliknij **Add file → Upload files**,
