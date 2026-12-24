@@ -22,6 +22,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createM3Fx } from './modes/m3fx.js';
+import { patchStar, makeCorona, makeBlackHoleMesh, beamMaterial, tailMaterial, fieldLines, tickLooks, patchRing, patchRingShadow, makeStarField } from './modes/looks.js';
+import { loadPersonMoves, createMover, PERSON_MOVES } from './modes/moves.js';
 
 // =====================================================================
 //  KONFIGURACJA
@@ -222,6 +224,7 @@ const MODEL_LOAD_TIMEOUT_S = 40;    // po tylu sekundach przestajemy czekać na 
 const PERSON_ANIMATION = 'walk';    // fragment nazwy animacji chodu w pliku ludzika (np. "Walking")
 const PERSON_IDLE_ANIMATION = 'idle'; // animacja "stania" (człowiek w Trybie 6)
 const PERSON_RUN_ANIMATION = 'run';   // animacja biegu
+const PERSON_FULL_INDEX = 30084;    // tyle liczb ma siatka ludzika, do której zrobiono lżejsze wersje (inny model = zawsze pełna siatka)
 const PERSON_MODEL_YAW_DEG = 0;     // obrót modelu ludzika, jeśli po wczytaniu "idzie bokiem"
 
 // Lekkie modele z teksturą (models/assets/*.glb) – wczytywane dopiero po wejściu w tryb, który ich używa
@@ -240,7 +243,10 @@ const MODE3_RUN_SPEED_FACTOR = 2.6;    // bieg jest tyle razy szybszy od marszu
 //  walk – chód, run – bieg, idle – stanie i rozglądanie się, wave – machanie (w Twoją stronę),
 //  squat – kucnięcie, social – podchodzi do kogoś w pobliżu i rozmawia (tak tworzą się grupki)
 const MODE3_BEHAVIOR = [['walk', 0.36, 4, 12], ['idle', 0.1, 2, 6], ['run', 0.1, 2, 5], ['wave', 0.12, 2.5, 4.5],
-  ['squat', 0.1, 3, 6], ['social', 0.22, 5, 10]];
+  ['squat', 0.1, 3, 6], ['social', 0.22, 5, 10], ['move', 0.3, 5, 11]];
+// Ruchy, które ludziki wybierają same („move”): [ruch, szansa]
+const MODE3_FREE_MOVES = [['sit', 3], ['dance', 2], ['stretch', 2], ['pickup', 2], ['lookup', 2], ['arms', 1.5], ['hips', 1.5], ['think', 1.5], ['jacks', 1], ['squats', 1],
+  ['pushup', 1], ['lie', 1], ['floss', 1], ['kick', 0.7], ['jump', 0.7], ['kneel', 0.6], ['backflip', 0.4], ['salute', 0.6], ['bow', 0.5], ['cheer', 0.6]];
 const MODE3_SOCIAL_RANGE_RAD = 0.4;    // jak daleko (kąt na planecie) ludzik szuka rozmówcy
 const MODE3_AVOID_WATER = true;
 const MODE3_CLOUD_COUNT = 14;          // chmurki nad planetą
@@ -447,7 +453,7 @@ const COLOR_MENU_BG = 'rgba(12, 18, 36, 0.9)';
 const COLOR_MENU_BUTTON = '#2a3b6b';
 const COLOR_MENU_BUTTON_HOVER = '#4a6bc4';
 const COLOR_MENU_BUTTON_ACTIVE = '#d08a1e';
-const STAR_COUNT = 2500;            // liczba gwiazd w tle
+const STAR_COUNT = 5200;            // liczba gwiazd w tle
 const AMBIENT_LIGHT = 0.18;         // światło otoczenia (żeby nocna strona nie była czarna)
 const SUN_LIGHT = 3.0;              // światło Słońca padające na planety (Tryb 1)
 const SHELF_AMBIENT = 0.9;          // Tryby 2–4: światło otoczenia
@@ -526,34 +532,34 @@ const MOON_PERIODS = Object.fromEntries(Object.entries({
 const MOONS = {
   earth:   [ { id: 'moon', name: $t('Księżyc'), radiusKm: 1737.4, aKm: 384400, color: 0xbdbdbd, incl: -18.3, type: 'rocky', texture: '2k_moon.jpg',
                info: { rows: [[$t('Średnica'), $t('3 474 km')], [$t('Obiega Ziemię w'), $t('27,3 dnia')], [$t('Od Ziemi'), $t('384 400 km')]], fact: $t('Zawsze zwrócony do Ziemi tą samą stroną.') } } ],
-  mars:    [ { name: $t('Fobos'), radiusKm: 11.3, aKm: 9376, color: 0x8f7f70 },
+  mars:    [ { name: $t('Fobos'), radiusKm: 11.3, aKm: 9376, color: 0x8f7f70, texture: '1k_phobos.jpg' },
              { name: 'Deimos', radiusKm: 6.2, aKm: 23463, color: 0xa39282 } ],
-  jupiter: [ { id: 'io', name: 'Io', radiusKm: 1821.6, aKm: 421700, color: 0xe8d44d, type: 'volcanic',
+  jupiter: [ { id: 'io', name: 'Io', radiusKm: 1821.6, aKm: 421700, color: 0xe8d44d, type: 'volcanic', texture: '2k_io.jpg',
                info: { rows: [[$t('Średnica'), $t('3 643 km')], [$t('Obiega Jowisza w'), $t('1,77 dnia')], [$t('Od Jowisza'), $t('421 700 km')]], fact: $t('Najbardziej wulkaniczne ciało Układu: ponad 400 czynnych wulkanów.') } },
-             { id: 'europa', name: 'Europa', radiusKm: 1560.8, aKm: 671034, color: 0xd8c8a8, type: 'icy',
+             { id: 'europa', name: 'Europa', radiusKm: 1560.8, aKm: 671034, color: 0xd8c8a8, type: 'icy', texture: '2k_europa.jpg',
                info: { rows: [[$t('Średnica'), $t('3 122 km')], [$t('Obiega Jowisza w'), $t('3,55 dnia')], [$t('Od Jowisza'), $t('671 000 km')]], fact: $t('Pod lodem kryje słony ocean z ok. 2× większą ilością wody niż na Ziemi.') } },
-             { id: 'ganymede', name: $t('Ganimedes'), radiusKm: 2634.1, aKm: 1070412, color: 0x9e9284, type: 'rocky',
+             { id: 'ganymede', name: $t('Ganimedes'), radiusKm: 2634.1, aKm: 1070412, color: 0x9e9284, type: 'rocky', texture: '2k_ganymede.jpg',
                info: { rows: [[$t('Średnica'), $t('5 268 km')], [$t('Obiega Jowisza w'), $t('7,15 dnia')], [$t('Od Jowisza'), $t('1,07 mln km')]], fact: $t('Największy księżyc – większy od Merkurego; ma własne pole magnetyczne.') } },
-             { id: 'callisto', name: $t('Kallisto'), radiusKm: 2410.3, aKm: 1882709, color: 0x6e6255, type: 'rocky',
+             { id: 'callisto', name: $t('Kallisto'), radiusKm: 2410.3, aKm: 1882709, color: 0x6e6255, type: 'rocky', texture: '2k_callisto.jpg',
                info: { rows: [[$t('Średnica'), $t('4 821 km')], [$t('Obiega Jowisza w'), $t('16,7 dnia')], [$t('Od Jowisza'), $t('1,88 mln km')]], fact: $t('Najbardziej pokryte kraterami ciało w Układzie Słonecznym.') } } ],
   saturn:  [ { name: 'Mimas', radiusKm: 198.2, aKm: 185539, color: 0xc9c9c9 },
-             { id: 'enceladus', name: 'Enceladus', radiusKm: 252.1, aKm: 237948, color: 0xf2f6ff, type: 'icy',
+             { id: 'enceladus', name: 'Enceladus', radiusKm: 252.1, aKm: 237948, color: 0xf2f6ff, type: 'icy', texture: '1k_enceladus.jpg',
                info: { rows: [[$t('Średnica'), '504 km'], [$t('Obiega Saturna w'), $t('1,37 dnia')], [$t('Od Saturna'), $t('238 000 km')]], fact: $t('Z gejzerów na biegunie południowym tryska woda z podziemnego oceanu.') } },
-             { name: $t('Tetyda'), radiusKm: 531.1, aKm: 294619, color: 0xdadada },
-             { name: 'Dione', radiusKm: 561.4, aKm: 377396, color: 0xcfcfcf },
-             { name: $t('Rea'), radiusKm: 763.8, aKm: 527108, color: 0xc4c4c4 },
-             { id: 'titan', name: $t('Tytan'), radiusKm: 2574.7, aKm: 1221870, color: 0xe3a857, type: 'ice',
+             { name: $t('Tetyda'), radiusKm: 531.1, aKm: 294619, color: 0xdadada, texture: '1k_tethys.jpg' },
+             { name: 'Dione', radiusKm: 561.4, aKm: 377396, color: 0xcfcfcf, texture: '1k_dione.jpg' },
+             { name: $t('Rea'), radiusKm: 763.8, aKm: 527108, color: 0xc4c4c4, texture: '1k_rhea.jpg' },
+             { id: 'titan', name: $t('Tytan'), radiusKm: 2574.7, aKm: 1221870, color: 0xe3a857, type: 'ice', texture: '1k_titan.jpg',
                info: { rows: [[$t('Średnica'), $t('5 150 km')], [$t('Obiega Saturna w'), $t('15,9 dnia')], [$t('Od Saturna'), $t('1,22 mln km')]], fact: $t('Ma gęstą atmosferę oraz jeziora i rzeki ciekłego metanu.') } },
-             { name: $t('Japet'), radiusKm: 734.5, aKm: 3560820, color: 0x9a8b78, incl: 15.5 } ],
+             { name: $t('Japet'), radiusKm: 734.5, aKm: 3560820, color: 0x9a8b78, texture: '1k_iapetus.jpg', incl: 15.5 } ],
   uranus:  [ { name: 'Miranda', radiusKm: 235.8, aKm: 129390, color: 0xb5b5b5 },
              { name: 'Ariel', radiusKm: 578.9, aKm: 191020, color: 0xc8c8c8 },
              { name: 'Umbriel', radiusKm: 584.7, aKm: 266000, color: 0x7d7d7d },
              { name: $t('Tytania'), radiusKm: 788.4, aKm: 435910, color: 0xb8aea4 },
              { name: 'Oberon', radiusKm: 761.4, aKm: 583520, color: 0xa69c92 } ],
   neptune: [ { name: 'Proteus', radiusKm: 210, aKm: 117647, color: 0x7a7a7a },
-             { id: 'triton', name: $t('Tryton'), radiusKm: 1353.4, aKm: 354759, color: 0xd9cbc2, incl: 157, type: 'icy',
+             { id: 'triton', name: $t('Tryton'), radiusKm: 1353.4, aKm: 354759, color: 0xd9cbc2, incl: 157, type: 'icy', texture: '2k_triton.jpg',
                info: { rows: [[$t('Średnica'), $t('2 707 km')], [$t('Obiega Neptuna w'), $t('5,88 dnia (wstecz!)')], [$t('Od Neptuna'), $t('354 800 km')]], fact: $t('Krąży „pod prąd” – to pewnie przechwycony obiekt z Pasa Kuipera.') } } ],
-  pluto:   [ { id: 'charon', name: 'Charon', radiusKm: 606, aKm: 19591, color: 0xa8a39a, type: 'rocky',
+  pluto:   [ { id: 'charon', name: 'Charon', radiusKm: 606, aKm: 19591, color: 0xa8a39a, type: 'rocky', texture: '1k_charon.jpg',
                info: { rows: [[$t('Średnica'), $t('1 212 km')], [$t('Obiega Plutona w'), $t('6,39 dnia')], [$t('Od Plutona'), $t('19 600 km')]], fact: $t('Tak duży, że Pluton i Charon krążą wokół punktu między nimi.') } } ],
 };
 
@@ -725,6 +731,8 @@ const models = {};
   const loaded = await Promise.all(keys.map(k => loadGLB(MODEL_FILES[k])));
   keys.forEach((k, i) => { models[k] = loaded[i]; });
 }
+// dodatkowe ruchy ludzika (taniec, siadanie, upadek…); bez tego pliku zostają proste ruchy z kodu
+const personMoves = models.person ? await loadPersonMoves(MODEL_PATH + 'person_moves.bin').catch(e => { console.warn('[modele] person_moves.bin', e); return null; }) : null;
 if (loadingEl) loadingEl.style.display = 'none';
 
 // Promień modelu (największe odchylenie od środka) – do normalizacji rozmiaru
@@ -794,10 +802,11 @@ function makeCanvas(w, h) {
 // Zastępcza tekstura ciała (gdy brak pliku w folderze textures/) – jedna na ciało, współdzielona
 const placeholderCache = new Map();
 function placeholderTexture(def) {
-  if (placeholderCache.has(def.id)) return placeholderCache.get(def.id);
+  const cacheKey = def.id || def.name;
+  if (placeholderCache.has(cacheKey)) return placeholderCache.get(cacheKey);
   const w = 256, h = 128;
   const [canvas, ctx] = makeCanvas(w, h);
-  const rnd = seededRandom(def.id);
+  const rnd = seededRandom(cacheKey);
   const type = def.type || 'rocky';
 
   if (type === 'gas' || type === 'ice' || type === 'star') {
@@ -853,7 +862,7 @@ function placeholderTexture(def) {
     }
   }
   const tex = canvasTexture(canvas);
-  placeholderCache.set(def.id, tex);
+  placeholderCache.set(cacheKey, tex);
   return tex;
 }
 
@@ -975,6 +984,7 @@ function useTextureFile(material, fileName) {
 // kopia materiału, która też dostanie teksturę z pliku, gdy ta się wczyta
 function cloneWithTexture(material) {
   const c = material.clone();
+  c.onBeforeCompile = material.onBeforeCompile; c.customProgramCacheKey = material.customProgramCacheKey;   // clone() tego nie kopiuje
   for (const e of fileTextures.values()) if (e.materials.has(material)) { e.materials.add(c); if (e.tex) c.map = e.tex; }
   return c;
 }
@@ -1123,9 +1133,9 @@ function radialRingGeometry(inner, outer, segments = 96) {
 
 // Pierścień w jednostkach promienia planety (dziecko kuli o promieniu 1)
 function makeRingMesh(def, ring, clippingPlanes = null) {
-  const mat = new THREE.MeshLambertMaterial({
+  const mat = patchRing(new THREE.MeshLambertMaterial({
     map: ringTexture(def, ring), side: THREE.DoubleSide, transparent: true, depthWrite: false, clippingPlanes,
-  });
+  }));
   useTextureFile(mat, ring.texture);
   const mesh = new THREE.Mesh(radialRingGeometry(ring.innerKm / def.radiusKm, ring.outerKm / def.radiusKm), mat);
   mesh.rotation.x = -Math.PI / 2;
@@ -1135,8 +1145,10 @@ function makeRingMesh(def, ring, clippingPlanes = null) {
 function makePlanetMaterial(def, clippingPlanes = null) {
   const opts = { map: placeholderTexture(def), clippingPlanes };
   const mat = def.type === 'star'
-    ? new THREE.MeshBasicMaterial(opts)              // Słońce świeci samo
+    ? patchStar(new THREE.MeshBasicMaterial(opts), { boil: 1 })      // Słońce świeci samo
     : new THREE.MeshLambertMaterial(opts);           // planety oświetlone
+  const bigRing = (def.rings || []).find(r => r.style === 'saturn');
+  if (bigRing) patchRingShadow(mat, bigRing.innerKm / def.radiusKm, bigRing.outerKm / def.radiusKm);
   useTextureFile(mat, def.texture);
   return mat;
 }
@@ -1148,24 +1160,8 @@ const ringExtent = def => Math.max(1, ...(def.rings || []).filter(r => r.style =
 //  GWIAZDY W TLE
 // =====================================================================
 const stars = (() => {
-  const R = 800;
-  const pos = new Float32Array(STAR_COUNT * 3);
-  const col = new Float32Array(STAR_COUNT * 3);
-  const rnd = seededRandom('stars');
-  for (let i = 0; i < STAR_COUNT; i++) {
-    const u = rnd() * 2 - 1, th = rnd() * Math.PI * 2, r = Math.sqrt(1 - u * u);
-    pos.set([r * Math.cos(th) * R, u * R, r * Math.sin(th) * R], i * 3);
-    const b = 0.25 + rnd() * 0.75;
-    col.set([b, b, b * (0.85 + rnd() * 0.3)], i * 3);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const p = new THREE.Points(g, new THREE.PointsMaterial({
-    size: 2, sizeAttenuation: false, vertexColors: true, depthTest: false, depthWrite: false,
-  }));
+  const p = makeStarField(STAR_COUNT, seededRandom('stars'));
   p.renderOrder = -100;           // rysowane jako pierwsze, wszystko inne je zasłania
-  p.frustumCulled = false;
   scene.add(p);
   return p;
 })();
@@ -1245,6 +1241,7 @@ for (const def of BODIES) {
   b.mesh.visible = false;
   b.pivot.add(b.mesh);
   for (const ring of def.rings || []) b.mesh.add(makeRingMesh(def, ring));
+  if (def.type === 'star') b.mesh.add(makeCorona(1));
 
   b.marker = makeMarker(def.color, def.type === 'star' ? SUN_MARKER_SIZE_PX : MARKER_SIZE_PX);
   b.pivot.add(b.marker);
@@ -1596,6 +1593,10 @@ function updateBodyView(b, s, pixelAngle, tanLabel) {
   const rWorld = b.radiusUnits * s;
   const px = b.dist > rWorld ? (2 * Math.atan(rWorld / b.dist)) / pixelAngle : Infinity;   // rozmiar na ekranie
   const showBody = px > BODY_SWITCH_PX;
+  if (showBody && b.kind === 'moon' && !b.textured) {      // mapa księżyca wczytuje się dopiero, gdy pierwszy raz widać jego tarczę
+    b.textured = true;
+    b.mesh.material = makePlanetMaterial(b.def);
+  }
   b.mesh.visible = showBody;
   b.marker.visible = !showBody;
 
@@ -1761,114 +1762,47 @@ function buildPlanetVisual(def, R, clip) {
   return { group, materials };
 }
 
-// --- Czarna dziura: czarny "cień", wirujący dysk akrecyjny, pierścień fotonowy i obraz dysku zagięty przez grawitację
-const blackHoleTextures = (() => {
-  // dysk akrecyjny (widziany z góry)
-  const S = 512, c = S / 2;
-  const [dc, dctx] = makeCanvas(S, S);
-  dctx.fillStyle = '#000'; dctx.fillRect(0, 0, S, S);
-  const inner = c * (1.2 / 5);
-  const g = dctx.createRadialGradient(c, c, inner, c, c, c);
-  g.addColorStop(0, 'rgba(255,250,225,1)');
-  g.addColorStop(0.12, 'rgba(255,215,140,1)');
-  g.addColorStop(0.35, 'rgba(255,140,40,0.85)');
-  g.addColorStop(0.7, 'rgba(170,40,10,0.45)');
-  g.addColorStop(1, 'rgba(0,0,0,0)');
-  dctx.fillStyle = g;
-  dctx.beginPath(); dctx.arc(c, c, c, 0, Math.PI * 2); dctx.arc(c, c, inner, 0, Math.PI * 2, true); dctx.fill();
-  const rnd = seededRandom('bh');
-  dctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < 260; i++) {                         // spiralne smugi gorącej materii
-    const r = inner + rnd() * (c - inner) * 0.9, a = rnd() * Math.PI * 2, len = 0.3 + rnd() * 0.9;
-    dctx.strokeStyle = `rgba(255,${(150 + rnd() * 90) | 0},${(60 + rnd() * 80) | 0},${0.08 + rnd() * 0.12})`;
-    dctx.lineWidth = 1 + rnd() * 3;
-    dctx.beginPath(); dctx.arc(c, c, r, a, a + len); dctx.stroke();
-  }
-  // obraz soczewkowany (zawsze zwrócony do patrzącego): pierścień fotonowy + łuk dysku, jaśniejszy z jednej strony
-  const [lc, lctx] = makeCanvas(S, S);
-  lctx.fillStyle = '#000'; lctx.fillRect(0, 0, S, S);
-  const k = c / 2.0;                                      // sprite obejmuje promień 2R
-  for (let deg = 0; deg < 360; deg += 1) {
-    const a = deg * DEG;
-    const boost = 0.55 + 0.45 * Math.cos(a - Math.PI);    // efekt Dopplera: lewa strona jaśniejsza
-    for (let r = 1.12; r < 1.6; r += 0.02) {
-      const fall = 1 - (r - 1.12) / 0.48;
-      lctx.fillStyle = `rgba(255,${(170 + 60 * fall) | 0},${(70 + 80 * fall) | 0},${0.05 * boost * fall})`;
-      lctx.fillRect(c + Math.cos(a) * r * k - 2, c + Math.sin(a) * r * k - 2, 4, 4);
-    }
-  }
-  lctx.strokeStyle = 'rgba(255,245,220,0.95)';             // cienki pierścień fotonowy
-  lctx.lineWidth = 3;
-  lctx.beginPath(); lctx.arc(c, c, 1.03 * k, 0, Math.PI * 2); lctx.stroke();
-  return { disk: canvasTexture(dc), lens: canvasTexture(lc) };
-})();
-
+// --- Czarna dziura: czarny cień, wirujący dysk i jego obraz zagięty przez grawitację (liczone w modes/looks.js)
 function buildBlackHole(def, R) {
-  const group = new THREE.Group();
-  const shadow = new THREE.Mesh(sphereGeometryHi, new THREE.MeshBasicMaterial({ color: 0x000000 }));
-  shadow.scale.setScalar(R);
-  const tilt = new THREE.Group();
-  tilt.rotation.x = -Math.PI / 2 + 0.28;                  // dysk lekko pochylony do patrzącego
-  const disk = new THREE.Mesh(new THREE.RingGeometry(1.2 * R, 5 * R, 128, 1), new THREE.MeshBasicMaterial({
-    map: blackHoleTextures.disk, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-  }));
-  // UV planarne pasujące do kwadratowej tekstury dysku
-  const p = disk.geometry.attributes.position, uv = disk.geometry.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / (10 * R), 0.5 + p.getY(i) / (10 * R));
-  tilt.add(disk);
-  const lens = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: blackHoleTextures.lens, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  }));
-  lens.scale.setScalar(4 * R);
-  group.add(shadow, tilt, lens);
-  return {
-    group, materials: [shadow.material, disk.material, lens.material],
-    update: dt => { disk.rotation.z += BLACK_HOLE_DISK_SPEED * dt; },
-  };
+  const group = new THREE.Group(), mesh = makeBlackHoleMesh(R, BLACK_HOLE_DISK_SPEED);
+  mesh.rotation.x = 0.2;                                  // dysk lekko pochylony do patrzącego
+  group.add(mesh);
+  return { group, materials: [mesh.material], update: () => {} };
 }
 
 // --- Pulsar: gorąca, mała gwiazda z dwoma wiązkami promieniowania obracającymi się razem z nią
-const beamTexture = (() => {
-  const [canvas, ctx] = makeCanvas(4, 128);
-  const g = ctx.createLinearGradient(0, 0, 0, 128);       // góra tekstury = wierzchołek stożka (przy gwieździe)
-  g.addColorStop(0, 'rgba(200,220,255,0.9)');
-  g.addColorStop(1, 'rgba(120,150,255,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 128);
-  return new THREE.CanvasTexture(canvas);
-})();
-
 function buildPulsar(def, R, clip) {
   const group = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ color: def.color, clippingPlanes: clip });
-  const star = new THREE.Mesh(sphereGeometryHi, mat);
-  star.scale.setScalar(R);
   const spin = new THREE.Group();                         // oś obrotu = Y
   const magnetic = new THREE.Group();                     // oś magnetyczna nachylona o 25°
   magnetic.rotation.z = 25 * DEG;
-  const beamMat = new THREE.MeshBasicMaterial({
-    map: beamTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clippingPlanes: clip,
-  });
-  const L = 6 * R;
-  const beamGeo = new THREE.ConeGeometry(1.4 * R, L, 24, 1, true).translate(0, -L / 2, 0);   // wierzchołek w środku gwiazdy
+  const mat = patchStar(new THREE.MeshBasicMaterial({ color: 0xb4ccff, clippingPlanes: clip }), { grain: 0.34, limb: [0.25, 0.38, 0.8], cap: [0, 1, 0, 1] });
+  const star = new THREE.Mesh(sphereGeometryHi, mat);     // gorące plamy leżą na biegunach magnetycznych, więc kręci się razem z nimi
+  star.scale.setScalar(R);
+  const beamMat = beamMaterial(0x86a8ff, clip);
+  const L = 7 * R;
+  const beamGeo = new THREE.ConeGeometry(1.05 * R, L, 40, 1, true).translate(0, -L / 2, 0);   // wierzchołek w środku gwiazdy
   const b1 = new THREE.Mesh(beamGeo, beamMat);
   b1.rotation.x = Math.PI;                                // w górę
   const b2 = new THREE.Mesh(beamGeo, beamMat);            // w dół
-  magnetic.add(b1, b2);
+  magnetic.add(star, b1, b2);
+  const mats = [mat, beamMat];
+  if (!clip) { const f = fieldLines(R, 0x5f86ff, 0.28); magnetic.add(f); mats.push(f.material); }
   spin.add(magnetic);
-  group.add(star, spin);
-  if (!clip) group.add(makeGlowSprite(0x9fb8ff, 5 * R, 0.8));
-  return { group, materials: [mat, beamMat], update: dt => { spin.rotation.y += PULSAR_SPIN_HZ * Math.PI * 2 * dt; } };
+  group.add(spin);
+  if (!clip) group.add(makeCorona(R, 0x7f9cff, 0.75));
+  return { group, materials: mats, update: dt => { spin.rotation.y += PULSAR_SPIN_HZ * Math.PI * 2 * dt; } };
 }
 
 // --- Biały karzeł: mała, bardzo gorąca, biało-niebieska kula
 function buildWhiteDwarf(def, R, clip) {
   const group = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ color: def.color, clippingPlanes: clip });
+  const mat = patchStar(new THREE.MeshBasicMaterial({ color: 0xf4f8ff, clippingPlanes: clip }), { grain: 0.22, limb: [0.36, 0.52, 0.92] });
   const star = new THREE.Mesh(sphereGeometryHi, mat);
   star.scale.setScalar(R);
   group.add(star);
-  if (!clip) group.add(makeGlowSprite(0xcfe0ff, 3.5 * R, 0.7));
-  return { group, materials: [mat] };
+  if (!clip) group.add(makeCorona(R, 0xa8c4ff, 0.7));
+  return { group, materials: [mat], update: dt => { star.rotation.y += dt * 0.12; } };
 }
 
 // --- Kometa: nieregularne, ciemne jądro ("kaczka" jak 67P), otoczka (koma) i dwa warkocze
@@ -1887,15 +1821,6 @@ function lumpyGeometry(seed, sx, sy, sz) {
   g.computeVertexNormals();
   return g;
 }
-const tailTexture = (() => {
-  const [canvas, ctx] = makeCanvas(4, 128);
-  const g = ctx.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0, 'rgba(255,255,255,0.55)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 4, 128);
-  return new THREE.CanvasTexture(canvas);
-})();
-
 function buildComet(def, R) {
   const group = new THREE.Group();
   const mat = new THREE.MeshLambertMaterial({ color: def.color });
@@ -1907,16 +1832,16 @@ function buildComet(def, R) {
   lobe2.position.set(R * 0.45, R * 0.15, 0);
   const coma = makeGlowSprite(0xbfd8ff, 3 * R, 0.35, softGlowTexture);
   const tails = new THREE.Group();
-  const mk = (len, rad, color, opacity) => {
-    const geo = new THREE.ConeGeometry(rad, len, 20, 1, true).translate(0, -len / 2, 0);
-    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      map: tailTexture, color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    }));
-    return m;                                            // wierzchołek przy jądrze, rozszerza się "w dół" (-Y)
+  // stożek miękki na brzegach; bend – wygięcie warkocza (pył zostaje w tyle za kometą)
+  const mk = (len, r0, r1, color, opacity, streaks, bend = 0) => {
+    const geo = new THREE.CylinderGeometry(r0, r1, len, 28, 14, true).translate(0, -len / 2, 0), p = geo.attributes.position;
+    if (bend) for (let i = 0; i < p.count; i++) { const t = -p.getY(i) / len; p.setX(i, p.getX(i) + bend * t * t * len); }
+    const m = new THREE.Mesh(geo, tailMaterial(color, opacity, streaks));
+    m.frustumCulled = false;
+    return m;
   };
-  const ion = mk(10 * R, 0.6 * R, 0x7fb0ff, 0.5);        // warkocz jonowy – prosty, niebieski
-  const dust = mk(6 * R, 1.5 * R, 0xffe8b0, 0.35);        // warkocz pyłowy – szerszy, zakrzywiony
-  dust.rotation.z = 0.25;
+  const ion = mk(10 * R, 0.55 * R, 0.8 * R, 0x4f86ff, 0.30, 1);              // warkocz jonowy – prosty, niebieski, smugi gazu
+  const dust = mk(7 * R, 0.62 * R, 2.0 * R, 0xffdca8, 0.22, 0.5, 0.34);      // warkocz pyłowy – szerszy, zakrzywiony
   tails.add(ion, dust);
   group.add(lobe1, lobe2, coma, tails);
   return {
@@ -2123,7 +2048,7 @@ function enterSurface(A, hitN = null) {
     const wrap = new THREE.Group();
     const vis = buildVisual(def, 1);
     wrap.add(vis.group);
-    if (isSun) wrap.add(makeGlowSprite(0xffd27a, 4, 0.6));
+    if (isSun) wrap.add(makeCorona(1));
     wrap.scale.setScalar(SURFACE_SKY_M * R / d);
     wrap.position.copy(eye).addScaledVector(dir, SURFACE_SKY_M);
     if (quat) wrap.quaternion.copy(quat);
@@ -2856,6 +2781,19 @@ const findClip = name => models.person
   ? (models.person.animations.find(a => a.name.toLowerCase().includes(name.toLowerCase())) || models.person.animations[0] || null)
   : null;
 const personBox = models.person ? new THREE.Box3().setFromObject(models.person.scene) : null;
+const personLodCache = new Map();
+function personLods(geo) {
+  if (!geo) return [geo, geo, geo];
+  if (!personLodCache.has(geo)) personLodCache.set(geo, [geo, ...(personMoves && geo.index && geo.index.count === PERSON_FULL_INDEX ? personMoves.lods : [null, null]).map(ix => {
+    if (!ix) return geo;
+    const g = new THREE.BufferGeometry();
+    for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+    g.setIndex(new THREE.BufferAttribute(ix, 1));
+    g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox;
+    return g;
+  })]);
+  return personLodCache.get(geo);
+}
 function makePersonModel(heightM, rnd = Math.random, animation = PERSON_ANIMATION) {
   if (!models.person) return null;
   const holder = new THREE.Group();
@@ -2865,7 +2803,8 @@ function makePersonModel(heightM, rnd = Math.random, animation = PERSON_ANIMATIO
   c.scale.setScalar(k);
   c.position.y = -personBox.min.y * k;             // stopy na ziemi
   c.rotation.y = PERSON_MODEL_YAW_DEG * DEG;
-  c.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  let mesh = null;
+  c.traverse(o => { if (o.isMesh) { o.frustumCulled = false; mesh = mesh || o; } });
   holder.add(c);
   const mixer = new THREE.AnimationMixer(c);
   const clip = findClip(animation);
@@ -2879,12 +2818,39 @@ function makePersonModel(heightM, rnd = Math.random, animation = PERSON_ANIMATIO
   const play = (name, fade = 0.4) => {
     const list = models.person.animations.filter(a => a.name.toLowerCase().includes(name.toLowerCase()));
     if (!list.length) return;
+    if (mover) mover.stop();
     const next = mixer.clipAction(list[Math.floor(rnd() * list.length)]);
     if (next === current) return;
-    next.reset().play();
-    if (current) current.crossFadeTo(next, fade, false);
+    next.reset();
+    fadeTo(next, fade);
+  };
+  // przejście: nowy ruch narasta, wszystkie poprzednie razem gasną (suma zawsze 1, więc postać nie „mięknie” przy przerwaniu w połowie)
+  const old = new Map();                             // akcja -> waga na początku przejścia
+  let fadeT = 1, fadeD = 1, w0 = 1;
+  const fadeTo = (next, fade) => {
+    const k = fadeW();
+    for (const [a, w] of old) old.set(a, w * (1 - k));
+    if (current && current !== next) old.set(current, w0 + (1 - w0) * k);
+    w0 = old.get(next) || 0; old.delete(next);
+    fadeT = 0; fadeD = Math.max(fade, 0.01);
+    next.enabled = true; next.setEffectiveTimeScale(1).setEffectiveWeight(w0).play();
     current = next;
   };
+  const fadeW = () => { const u = Math.min(1, fadeT / fadeD); return u * u * (3 - 2 * u); };
+  const update = dt => {
+    if (old.size || w0 < 1) {
+      fadeT += dt;
+      const k = fadeW();
+      current.setEffectiveWeight(w0 + (1 - w0) * k);
+      for (const [a, w] of old) { if (k >= 1) { a.stop(); old.delete(a); } else a.setEffectiveWeight(w * (1 - k)); }
+      if (k >= 1) w0 = 1;
+    }
+    mixer.update(dt);
+  };
+  const mover = personMoves ? createMover(mixer, personMoves.clips, fadeTo) : null;
+  // mniej szczegółowa siatka dla postaci widzianej z daleka: 0 = pełna, 1 i 2 = lżejsze
+  const geos = personLods(mesh && mesh.geometry);
+  const setDetail = i => { if (mesh && mesh.geometry !== geos[i]) mesh.geometry = geos[i]; };
   // kości do ruchów układanych w kodzie (machanie, kucanie, gesty)
   const bones = {};
   c.traverse(o => {
@@ -2893,9 +2859,22 @@ function makePersonModel(heightM, rnd = Math.random, animation = PERSON_ANIMATIO
       if (o.name.endsWith(k) && !(k === 'RightArm' && o.name.endsWith('ForeArm')) && !(k === 'LeftArm' && o.name.endsWith('ForeArm'))) bones[k] = o;
     }
   });
-  return { root: holder, mixer, play, bones };
+  return { root: holder, mixer, update, play, bones, mover, setDetail };
 }
 
+// Człowiek stojący na pokaz (Skala, Podróż): stoi, a co kilka sekund macha, przeciąga się, podskakuje…
+const SHOW_MOVES = ['wave', 'stretch', 'hips', 'think', 'wave', 'jacks', 'lookup', 'thumb', 'bow', 'dance', 'arms', 'salute', 'squats', 'shrug', 'jump'];
+function personShow(model) {
+  let wait = 2, i = 0;
+  return { update(dt) {
+    const m = model.mover;
+    if (m) {
+      if (m.name) { if (m.update(dt)) { model.play(PERSON_IDLE_ANIMATION); wait = 3 + Math.random() * 4; } }
+      else if ((wait -= dt) <= 0) m.perform(SHOW_MOVES[i++ % SHOW_MOVES.length], 5);
+    }
+    model.update(dt);
+  } };
+}
 // Ruchy dokładane do animacji stania: machanie, kucanie, gestykulacja przy rozmowie.
 // o = siła każdego ruchu (0..1, płynnie narasta i zanika); kąty dobrane do szkieletu Mixamo.
 const _eul = new THREE.Euler(), _qo = new THREE.Quaternion();
@@ -2926,6 +2905,15 @@ function pickBehavior(rnd = Math.random) {
     if ((r -= w) <= 0) return [name, t0 + rnd() * (t1 - t0)];
   }
   return ['walk', 5];
+}
+// ruch zależny od pogody: na mrozie trzęsie się z zimna, w upale ociera czoło i siada, inaczej dowolny
+function pickFreeMove(rnd = Math.random) {
+  const T = m3W.Tn;
+  if (T < -5 && rnd() < 0.75) return 'shiver';
+  if (T > 33 && rnd() < 0.7) return rnd() < 0.75 ? 'hot' : 'sit';
+  let k = rnd() * MODE3_FREE_MOVES.reduce((s, b) => s + b[1], 0);
+  for (const [name, w] of MODE3_FREE_MOVES) if ((k -= w) <= 0) return name;
+  return 'stretch';
 }
 
 
@@ -3359,6 +3347,18 @@ const people = [];
 }
 
 // --- "Kamera za ludzikiem": wybrany ludzik stoi przed Tobą (powiększony), a planeta kręci się pod nim ---
+const M3_MOVE_BUTTONS = [['wave', $t('Pomachaj')], ['dance', $t('Taniec')], ['floss', $t('Taniec 2')], ['clap', $t('Brawa')], ['cheer', $t('Radość')], ['backflip', $t('Salto')], ['jump', $t('Skok')], ['jacks', $t('Pajacyki')],
+  ['pushup', $t('Pompki')], ['squats', $t('Przysiady')], ['sit', $t('Usiądź')], ['lie', $t('Połóż się')], ['bow', $t('Ukłon')], ['salute', $t('Zasalutuj')], ['kick', $t('Kopniak')], ['cower', $t('Skul się')]];
+const MOVE_NAMES = { wave: $t('macha'), dance: $t('tańczy'), floss: $t('tańczy'), clap: $t('bije brawo'), cheer: $t('cieszy się'), backflip: $t('robi salto'), jump: $t('skacze'), jacks: $t('robi pajacyki'), pushup: $t('robi pompki'),
+  squats: $t('robi przysiady'), sit: $t('siedzi'), lie: $t('leży'), bow: $t('kłania się'), salute: $t('salutuje'), kick: $t('kopie'), cower: $t('kuli się'), stretch: $t('przeciąga się'), pickup: $t('podnosi coś z ziemi'), lookup: $t('patrzy w niebo'),
+  arms: $t('stoi z założonymi rękami'), hips: $t('trzyma ręce na biodrach'), think: $t('zastanawia się'), kneel: $t('klęczy'), shiver: $t('trzęsie się z zimna'), hot: $t('ociera pot z czoła'), stagger: $t('zatacza się'), fallBack: $t('przewrócił się'), fallForward: $t('przewrócił się') };
+const personDoing = P => (P.action === 'move' && MOVE_NAMES[P.moveName]) || ACTION_NAMES[P.action] || '';
+// przycisk ruchu w menu: śledzony ludzik, a gdy nikogo nie śledzisz – wszyscy naraz (tańczą równo)
+function m3DoMove(name) {
+  const who = state.follow ? [state.follow] : people;
+  for (const P of who) { P.goal = null; P.watch = null; personMove(P, name, state.follow ? 10 : 13); }
+  drawMenu();
+}
 const ACTION_NAMES = { walk: $t('idzie'), run: $t('biegnie'), idle: $t('rozgląda się'), wave: $t('macha'), squat: $t('kuca'), talk: $t('rozmawia'), approach: $t('idzie do kogoś') };
 const followAnchor = new THREE.Vector3(), followFwd = new THREE.Vector3(0, 0, -1);
 const _fqL = new THREE.Quaternion(), _fqW = new THREE.Quaternion(), _fm = new THREE.Matrix4();
@@ -3384,7 +3384,7 @@ function startFollow(P) {
   followFwd.copy(horizontalForward());
   followAnchor.copy(eyePos).addScaledVector(followFwd, MODE3_FOLLOW_DISTANCE_M);
   followAnchor.y = eyePos.y - MODE3_FOLLOW_DROP_M;
-  state.followYaw = 0;
+  state.followYaw = 0; state.followTurn = 0;
   state.followScale = MODE3_FOLLOW_SCALE;
   state.m3Saved = { pos: m3Planet.position.clone(), scale: m3Planet.scale.x };
   drawMenu();
@@ -3404,7 +3404,10 @@ function updateFollow(dt) {
   if (!P) return;
   const k = 1 - Math.exp(-dt * 5);
   // obrót planety: "góra" ludzika = w górę, jego przód = od Ciebie (widzisz go od tyłu)
-  const fwdW = _v3.copy(followFwd).applyAxisAngle(UP, state.followYaw);
+  // gdy tańczy, macha albo ćwiczy – widok płynnie obchodzi go dookoła, żebyś widział go z przodu
+  const front = P.action === 'move' || P.action === 'wave' ? Math.PI : 0;
+  state.followTurn += (front - state.followTurn) * (1 - Math.exp(-dt * 1.8));
+  const fwdW = _v3.copy(followFwd).applyAxisAngle(UP, state.followYaw + state.followTurn);
   _right.crossVectors(P.p, P.f).normalize();
   _fqL.setFromRotationMatrix(_fm.makeBasis(_right, P.p, P.f));
   _fqW.setFromRotationMatrix(_fm.makeBasis(_v2.crossVectors(UP, fwdW).normalize(), UP, fwdW));
@@ -3448,10 +3451,9 @@ if (MODE3_MINI_COSMOS) {
   m3Cosmos.add(plane);
   plane.add(m3Helio);
   const A = MODE3_ORBIT_RADIUS_M, RS = MODE3_SUN_RADIUS_M;
-  const sunBody = new THREE.Mesh(sphereGeometryHi, new THREE.MeshBasicMaterial({ map: placeholderTexture(BODIES[0]), color: 0xffe2a0 }));
+  const sunBody = new THREE.Mesh(sphereGeometryHi, makePlanetMaterial(BODIES[0]));
   sunBody.scale.setScalar(RS);
-  useTextureFile(sunBody.material, '2k_sun.jpg');
-  m3Helio.add(sunBody, makeGlowSprite(0xffd27a, RS * 3.6, 0.85), makeGlowSprite(0xff9a30, RS * 7.2, 0.3, softGlowTexture));
+  m3Helio.add(sunBody, makeCorona(RS, 0xffb860, 0.9), makeGlowSprite(0xff9a30, RS * 7.2, 0.3, softGlowTexture));
   m3CosmosParts.spinners.push({ obj: sunBody, speed: 0.05 });
   // światło od Słońca (dzień i noc) – punktowe, więc każda planeta jest oświetlona ze swojej strony
   const light = new THREE.PointLight(0xfff2dd, MODE3_SUN_LIGHT, 0, 0);
@@ -3482,7 +3484,7 @@ if (MODE3_MINI_COSMOS) {
     { a: 1400, r: 14, palette: 'earth', ring: true },
   ];
   planets.forEach((pd, i) => {
-    const pl = makeProceduralPlanet(pd.r, 'mini' + i, pd.palette, 24, 0.08);
+    const pl = makeProceduralPlanet(pd.r, 'mini' + i, pd.palette, 14, 0.08);
     pl.group.rotation.z = 0.4;
     m3Helio.add(pl.group);
     if (pd.ring) {
@@ -3545,8 +3547,25 @@ function updateM3Frame(dt) {
   m3Cosmos.quaternion.multiplyQuaternions(m3View, m3Base.cosmosQ);
 }
 
+// Ruch z pliku (taniec, siadanie, upadek…): trwa do końca, potem ludzik sam wybiera następną czynność
+function personMove(P, name, seconds = 5, fade = 0.35) {
+  if (P.hidden || !P.model || !P.model.mover || !P.model.mover.perform(name, seconds, fade)) return false;
+  P.action = 'move'; P.moveName = name; P.actionT = 60; P.target = null;
+  return true;
+}
+const M3_WATCH_MOVES = ['lookup', 'arms', 'hips', 'think'];
+// powalenie podmuchem od strony c: twarzą do wybuchu – pada na plecy, tyłem – na twarz
+function m3Knock(P, c) {
+  if (!personMoves) return startBehavior(P, 'squat', 1.5 + Math.random());
+  P.goal = null;
+  const front = P.f.dot(c) - P.f.dot(P.p) * c.dot(P.p) > 0;
+  faceToward(P, front ? c : m3AwayPoint(P, c, 0.2), 1);
+  personMove(P, front ? 'fallBack' : 'fallForward', 1, 0.15);
+}
 // Nowa czynność ludzika (z animacją)
 function startBehavior(P, action, duration) {
+  if (action === 'move') { if (personMove(P, pickFreeMove(), duration)) return; action = 'idle'; duration = 3; }
+  if (action === 'squat' && personMove(P, 'pickup')) return;
   if (action === 'social') {                         // znajdź kogoś w pobliżu (także już rozmawiającą grupkę)
     let best = null, bestA = MODE3_SOCIAL_RANGE_RAD;
     for (const Q of people) {
@@ -3562,11 +3581,17 @@ function startBehavior(P, action, duration) {
     }
   }
   if (action === 'talk' && P.target && P.target.action === 'approach' && P.target.target === P) {
-    P.target.action = 'talk'; P.target.actionT = duration; P.target.model && P.target.model.play(PERSON_IDLE_ANIMATION);
+    const Q = P.target;
+    Q.action = 'talk'; Q.actionT = duration; Q.speaks = false; Q.talkT = 2 + Math.random() * 2;
+    if (Q.model && !(Q.model.mover && Q.model.mover.perform('hips', 60))) Q.model.play(PERSON_IDLE_ANIMATION);
   }
   P.action = action;
   P.actionT = duration;
   if (!P.model) return;
+  if (P.model.mover) {                               // machanie i rozmowa mają własne ruchy
+    if (action === 'wave' && P.model.mover.perform('wave')) { P.actionT = 60; return; }
+    if (action === 'talk') { P.speaks = !(P.target && P.target.action === 'talk' && P.target.speaks); P.talkT = 2 + Math.random() * 2; P.model.mover.perform(P.speaks ? 'talk' : 'arms', 60); return; }
+  }
   P.model.play(action === 'run' ? PERSON_RUN_ANIMATION : (action === 'walk' || action === 'approach') ? PERSON_ANIMATION : PERSON_IDLE_ANIMATION);
 }
 // Obróć ludzika (płynnie) w stronę punktu na planecie
@@ -3581,9 +3606,23 @@ function eyeOnPlanet() {
   return _eyeLocal.copy(eyePos).applyMatrix4(_m3.copy(m3Planet.matrixWorld).invert()).normalize();
 }
 
+const M3_LISTEN = ['yes', 'arms', 'hips', 'think', 'no', 'shrug', 'yes'];
+const M3_TO_YOU = new Set(['salute', 'bow', 'cheer', 'dance', 'floss', 'thumb', 'beckon', 'backflip', 'jacks', 'clap']);   // te ruchy robi przodem do Ciebie
 const _right = new THREE.Vector3();
 const _ahead = new THREE.Vector3();
+const _eyeP = new THREE.Vector3(), _toP = new THREE.Vector3();
+let peopleFrame = 0;
+// czy ludzik jest po Twojej stronie planety (nie zasłania go kula planety)?
+function personInSight(P) {
+  _toP.copy(P.p).multiplyScalar(P.r + MODE3_PERSON_HEIGHT_M).sub(_eyeP);
+  const L = _toP.length(); _toP.divideScalar(L);
+  const t = -_eyeP.dot(_toP);
+  P.dist = L;
+  return t <= 0 || t >= L || _eyeP.lengthSq() - t * t > (M3_R * 0.93) ** 2;
+}
 function updatePeople(dt) {
+  _eyeP.copy(eyePos).applyMatrix4(_m3.copy(m3Planet.matrixWorld).invert());
+  peopleFrame++;
   const H = MODE3_PERSON_HEIGHT_M / PERSON_UNITS;
   _scale.setScalar(H);
   for (let i = 0; i < N3; i++) {
@@ -3604,6 +3643,7 @@ function updatePeople(dt) {
         P.goal = null;
         if (then === 'hide') P.hidden = true;
         else startBehavior(P, 'idle', then === 'watch' ? 12 : 2 + Math.random() * 3);
+        if (then === 'watch' && P.watch && P.model && P.model.mover) P.model.mover.perform(M3_WATCH_MOVES[Math.floor(Math.random() * M3_WATCH_MOVES.length)], 60, 0.4);
       }
     }
     if (P.watch && !P.goal && P.action === 'idle') faceToward(P, P.watch, dt * 3);
@@ -3613,11 +3653,19 @@ function updatePeople(dt) {
       else if (P.p.angleTo(T.p) < MODE3_PERSON_HEIGHT_M * 2.4 / M3_R) startBehavior(P, 'talk', 5 + Math.random() * 5);
       else faceToward(P, T.p, dt * 5);
     }
-    if (P.action === 'talk' && P.target) faceToward(P, P.target.p, dt * 3);
-    if (P.action === 'wave') faceToward(P, eyeOnPlanet(), dt * 3);
+    if (P.action === 'talk' && P.target) {
+      faceToward(P, P.target.p, dt * 3);
+      if (P.model && P.model.mover && (P.talkT -= dt) <= 0) {      // na zmianę: jeden mówi, drugi słucha, kiwa głową albo się dziwi
+        P.talkT = 2.2 + Math.random() * 2.5;
+        P.speaks = !P.speaks && !(P.target.action === 'talk' && P.target.speaks);
+        P.model.mover.perform(P.speaks ? 'talk' : M3_LISTEN[Math.floor(Math.random() * M3_LISTEN.length)], 60);
+      }
+    }
+    if (P !== state.follow && P.action === 'move' && M3_TO_YOU.has(P.moveName)) faceToward(P, eyeOnPlanet(), dt * 3);
+    if (P.action === 'wave' && P !== state.follow) faceToward(P, eyeOnPlanet(), dt * 3);
     const speedK = P.action === 'run' ? MODE3_RUN_SPEED_FACTOR : (P.action === 'walk' || P.action === 'approach') ? 1 : 0;
     const v = P.speed * speedK * (P.hidden ? 0 : m3W.speedK || 1);
-    for (const k of ['wave', 'squat', 'talk']) {     // płynne narastanie/zanikanie ruchów
+    if (!personMoves) for (const k of ['wave', 'squat', 'talk']) {     // płynne narastanie/zanikanie ruchów (gdy brak pliku z ruchami)
       const goal = P.action === k ? 1 : 0;
       P.ov[k] += THREE.MathUtils.clamp(goal - P.ov[k], -dt * 2.5, dt * 2.5);
     }
@@ -3649,11 +3697,24 @@ function updatePeople(dt) {
     _right.crossVectors(P.p, P.f);                       // x = prawo, y = góra (od środka planety), z = przód
     _v1.copy(P.p).multiplyScalar(P.r);
     if (P.model) {
-      P.model.root.visible = !P.hidden;
-      P.model.root.matrix.makeBasis(_right, P.p, P.f).setPosition(_v1);
-      P.model.root.matrixWorldNeedsUpdate = true;
-      P.model.mixer.update(dt * (speedK === 1 ? P.speed / MODE3_PERSON_SPEED_MPS : 1));
-      applyPersonOverlay(P);
+      const M = P.model;
+      const seen = !P.hidden && personInSight(P);
+      M.root.visible = seen;
+      M.root.matrix.makeBasis(_right, P.p, P.f).setPosition(_v1);
+      M.root.matrixWorldNeedsUpdate = true;
+      if (M.mover && M.mover.name) {
+        if (M.mover.update(dt) && (P.action === 'move' || P.action === 'wave')) P.actionT = 0;
+        const [mx, mz] = M.mover.move;                   // krok w bok, wstawanie z przesunięciem – ludzik naprawdę zmienia miejsce
+        if (mx || mz) {
+          const k = MODE3_PERSON_HEIGHT_M / 1.7 / P.r;
+          P.p.addScaledVector(_right, mx * k).addScaledVector(P.f, mz * k).normalize();
+        }
+      }
+      // z daleka: lżejsza siatka i ruch liczony co drugą klatkę; niewidocznych (za planetą) nie liczymy wcale
+      const size = MODE3_PERSON_HEIGHT_M / Math.max(1e-4, P.dist);
+      M.setDetail(size > 0.1 ? 0 : size > 0.028 ? 1 : 2);
+      P.animDt = (P.animDt || 0) + dt * (speedK === 1 ? P.speed / MODE3_PERSON_SPEED_MPS : 1);
+      if (!seen ? P.animDt > 0.5 : size > 0.028 || !personMoves || (peopleFrame + i) % 2 === 0) { M.update(P.animDt); P.animDt = 0; if (!personMoves) applyPersonOverlay(P); }
       continue;
     }
     _m1.makeBasis(_right, P.p, P.f).scale(_scale).setPosition(_v1);
@@ -3896,7 +3957,11 @@ function m3Go(P, dir, then = 'idle', run = false, watch = null) {
   P.watch = watch ? watch.clone() : null;
   startBehavior(P, run ? 'run' : 'walk', 30);
 }
-function m3Watch(P, dir, dur = 8) { if (P.hidden) return; P.goal = null; P.watch = dir.clone(); startBehavior(P, 'idle', dur); }
+function m3Watch(P, dir, dur = 8) {
+  if (P.hidden) return;
+  P.goal = null; P.watch = dir.clone(); startBehavior(P, 'idle', dur);
+  if (P.model && P.model.mover) P.model.mover.perform('lookup', 60, 0.4);
+}
 // punkt dalej od c (o kąt ang) – ucieczka
 function m3AwayPoint(P, c, ang) {
   const axis = new THREE.Vector3().crossVectors(c, P.p);
@@ -3938,7 +4003,14 @@ function m3PeopleNear(c, ang) { return people.filter(P => !P.hidden && P.p.angle
 function m3Panic(c, ang, how) {
   for (const P of people) {
     if (P.p.angleTo(c) > ang) continue;
-    if (how === 'fall') { startBehavior(P, 'squat', 1.5 + Math.random()); continue; }
+    if (how === 'fall') {                                    // blisko – przewraca się albo kuli, dalej – zatacza
+      const a = P.p.angleTo(c), q = Math.random();
+      if (!personMoves) startBehavior(P, 'squat', 1.5 + Math.random());
+      else if (P.hidden) continue;
+      else if (a < ang * 0.45 && q < 0.6) m3Knock(P, c);
+      else { P.goal = null; personMove(P, q < 0.75 ? 'cower' : 'stagger', 3 + Math.random() * 3, 0.2); }
+      continue;
+    }
     startBehavior(P, 'run', 4 + Math.random() * 3);
     faceToward(P, _w1.copy(P.p).multiplyScalar(2).sub(c).normalize(), 1);
   }
@@ -4495,7 +4567,7 @@ const M3_SCENARIOS = {
       U.uShock.value.set(c.x, c.y, c.z, sh); U.uShockK.value = 0.9 * Math.exp(-sh / 0.5) * Math.max(0, 1 - q / 7);
       U.uSeis.value.set(c.x, c.y, c.z, q); U.uSeisK.value = 0.0032 * Math.min(1, q * 4) * Math.max(0, 1 - q / 6);
       m3FellTrees(c, sh, 0.3, ev.felled);
-      for (const P of people) if (!P.hidden && !ev.fell.has(P)) { const a = P.p.angleTo(c); if (a < sh && a < 0.75) { ev.fell.add(P); startBehavior(P, 'squat', 1.5 + Math.random()); } }     // podmuch dociera do każdego w innej chwili
+      for (const P of people) if (!P.hidden && !ev.fell.has(P)) { const a = P.p.angleTo(c); if (a < sh && a < 0.75) { ev.fell.add(P); m3Knock(P, c); } }     // podmuch dociera do każdego w innej chwili
       // las w okolicy płonie
       if (!ev.lit && q > 0.7) {
         ev.lit = true;
@@ -4655,8 +4727,8 @@ const M3_SCENARIOS = {
       }
       // widzowie śledzą rakietę wzrokiem, po wejściu na orbitę machają
       ev.watchT = (ev.watchT || 0) - dt;
-      if (T > 5 && ev.watchT <= 0) { ev.watchT = 0.4; for (const P of ev.viewers) if (!P.goal && !P.hidden) { P.watch = pos.clone().normalize(); if (P.action !== 'idle' && P.action !== 'wave') startBehavior(P, 'idle', 6); } }
-      if (!ev.waved && T > 10.5) { ev.waved = true; for (const P of ev.viewers) if (!P.goal && !P.hidden && Math.random() < 0.7) startBehavior(P, 'wave', 3); }
+      if (T > 5 && ev.watchT <= 0) { ev.watchT = 0.4; for (const P of ev.viewers) if (!P.goal && !P.hidden) { P.watch = pos.clone().normalize(); if (P.action !== 'idle' && P.action !== 'wave' && P.action !== 'move') startBehavior(P, 'idle', 6); } }
+      if (!ev.waved && T > 10.5) { ev.waved = true; for (const P of ev.viewers) if (!P.goal && !P.hidden && Math.random() < 0.85 && !personMove(P, ['cheer', 'clap', 'wave', 'jump', 'cheer'][Math.floor(Math.random() * 5)], 4)) startBehavior(P, 'wave', 3); }
       return note;
     },
   },
@@ -5404,7 +5476,7 @@ const SCALE_BUILDERS = {
   },
   human() {
     const model = makePersonModel(1, Math.random, PERSON_IDLE_ANIMATION);
-    if (model) { model.root.userData.mixer = model.mixer; return model.root; }
+    if (model) { model.root.userData.mixer = personShow(model); return model.root; }
     const g = new THREE.Group();
     const skin = stdMat(0xf0c8a0), shirt = stdMat(0x3a78c8), pants = stdMat(0x2c3e50), hair = stdMat(0x3a2a1a), shoe = stdMat(0x222222);
     for (const sx of [-1, 1]) {
@@ -6315,10 +6387,9 @@ const mw = (() => {
   solar.add(earthOrbit);
   const oort = starPoints(3000, 'mwoort', (v, r) => v.normalize().multiplyScalar(2000 + 98000 * Math.sqrt(r())), [0.7, 0.8, 1]);
   solar.add(oort);
-  const sunMesh = new THREE.Mesh(sphereGeometryHi, new THREE.MeshBasicMaterial({ map: placeholderTexture(BODIES[0]), color: 0xffe2a0 }));
-  useTextureFile(sunMesh.material, '2k_sun.jpg');
+  const sunMesh = new THREE.Mesh(sphereGeometryHi, makePlanetMaterial(BODIES[0]));
   sunMesh.scale.setScalar(SUN_R_AU);
-  solar.add(sunMesh, makeGlowSprite(0xffd27a, SUN_R_AU * 4, 0.5));
+  solar.add(sunMesh, makeCorona(SUN_R_AU));
   mode7Group.add(solar);
 
   // Ziemia i Księżyc (osobno, bez przenikania – oświetla je Słońce)
@@ -7736,10 +7807,9 @@ const stObjects = ST_OBJECTS.map(def => {
   let vis;
   if (def.id === 'sun') {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(sphereGeometryHi, new THREE.MeshBasicMaterial({ map: placeholderTexture(BODIES[0]), color: 0xffe2a0 }));
-    useTextureFile(body.material, '2k_sun.jpg');
+    const body = new THREE.Mesh(sphereGeometryHi, makePlanetMaterial(BODIES[0]));
     body.scale.setScalar(def.R);
-    g.add(body, makeGlowSprite(0xffd27a, def.R * 4, 0.6));
+    g.add(body, makeCorona(def.R));
     vis = { group: g, update: dt => { body.rotation.y += dt * 0.1; } };
   } else if (def.id === 'earth') vis = buildVisual(BODIES.find(b => b.id === 'earth'), def.R);
   else if (def.id === 'neutron') vis = buildVisual(OBJECTS.find(o => o.id === 'neutronstar'), def.R);
@@ -10762,10 +10832,15 @@ const menuButtons = [
   { id: 'atomBohr', label: () => (state.atom.bohr ? $t('Chmury (model kwantowy)') : $t('Model Bohra (stary)')), x: 18, y: 588, w: 490, h: 116, modes: [11], small: true },
   { id: 'atomReset', label: 'Reset', x: 518, y: 588, w: 488, h: 116, modes: [11], small: true },
   // Tryb 3: temperatura i scenariusze
-  ...M3_TEMPS.map((T, i) => ({ id: 'temp' + T, label: T === -30 ? $t('Lód −30°C') : T + '°C', x: 18 + i * 199, y: 456, w: 191, h: 116, modes: [3], small: true, font: 'bold 32px system-ui, sans-serif', active: () => m3W.T === T })),
+  ...M3_TEMPS.map((T, i) => ({ id: 'temp' + T, label: T === -30 ? $t('Lód −30°C') : T + '°C', x: 18 + i * 199, y: 456, w: 191, h: 116, modes: [3], show: () => !state.m3Moves, small: true, font: 'bold 32px system-ui, sans-serif', active: () => m3W.T === T })),
   ...M3_EVENTS.map((e, i) => ({ id: 'ev_' + e, label: { quake: $t('Płyty'), volcano: $t('Wulkan'), tornado: 'Tornado', tsunami: 'Tsunami', meteor: $t('Meteoryt'), rocket: $t('Rakieta'), astronaut: $t('Astronauta'), greenhouse: $t('Cieplarnia') }[e],
-    x: 18 + i * 124, y: 588, w: 118, h: 116, modes: [3], small: true, font: 'bold 22px system-ui, sans-serif', active: () => !!(m3W.event && m3W.event.type === e) })),
-  { id: 'reset', label: 'Reset', x: 18, y: 332, w: 300, h: 112, modes: [2, 3, 4, 8] },
+    x: 18 + i * 124, y: 588, w: 118, h: 116, modes: [3], show: () => !state.m3Moves, small: true, font: 'bold 22px system-ui, sans-serif', active: () => !!(m3W.event && m3W.event.type === e) })),
+  // ruchy ludzików: dla śledzonego ludzika, a bez śledzenia – dla wszystkich naraz
+  ...M3_MOVE_BUTTONS.map(([m, label], i) => ({ id: 'mv_' + m, label, x: 18 + (i % 8) * 124, y: 456 + Math.floor(i / 8) * 132, w: 118, h: 116, modes: [3], show: () => state.m3Moves, small: true, font: 'bold 21px system-ui, sans-serif',
+    active: () => !!state.follow && state.follow.action === 'move' && state.follow.moveName === m })),
+  { id: 'moves', label: () => (state.m3Moves ? $t('Pogoda ▸') : $t('Ruchy ▸')), sub: () => (state.m3Moves ? $t('i katastrofy') : $t('taniec, salto…')), x: 790, y: 332, w: 216, h: 112, modes: [3], small: true, active: () => !!state.m3Moves },
+  { id: 'reset', label: 'Reset', x: 18, y: 332, w: 300, h: 112, modes: [2, 4, 8] },
+  { id: 'reset', label: 'Reset', x: 18, y: 332, w: 170, h: 112, modes: [3], small: true },
   { id: 'stSheet', label: () => (state.stSheet ? $t('Pokaż siatkę 3D') : $t('Pokaż płachtę 2D')), x: 330, y: 332, w: 676, h: 112, modes: [8] },
   { id: 'stInside', label: () => (state.stInside ? $t('Siatka przed Tobą') : $t('Wejdź do środka')), x: 18, y: 456, w: 320, h: 116, modes: [8], small: true },
   { id: 'stProbes', label: () => (state.stProbes ? $t('Schowaj sondy') : $t('Sondy-bliźniaki')), x: 350, y: 456, w: 320, h: 116, modes: [8], small: true },
@@ -10775,7 +10850,7 @@ const menuButtons = [
   { id: 'srShip', label: () => (state.srShip ? $t('Widok z boku') : $t('Widok z pokładu')), x: 682, y: 456, w: 324, h: 116, modes: [9], small: true },
   { id: 'stAge', label: $t('Wyzeruj wiek sond'), x: 682, y: 456, w: 324, h: 116, modes: [8], small: true },
   { id: 'pick', label: () => (state.follow ? $t('Puść ludzika (B)') : state.m3Pick ? $t('Wyceluj w ludzika, naciśnij spust…') : $t('Kamera za ludzikiem (B)')),
-    x: 330, y: 332, w: 676, h: 112, modes: [3] },
+    x: 200, y: 332, w: 578, h: 112, modes: [3], small: true, font: 'bold 34px system-ui, sans-serif' },
   { id: 'reset', label: 'Reset', x: 18, y: 332, w: 200, h: 112, modes: [1], small: true },
   { id: 'track', label: $t('Planeta (B)'), sub: () => (state.track ? $t('trzymana') : $t('puszczona')), x: 230, y: 332, w: 230, h: 112, modes: [1], small: true },
   { id: 'timeSlow', label: $t('◀◀ Wolniej'), x: 472, y: 332, w: 172, h: 112, modes: [1], small: true },
@@ -10917,6 +10992,8 @@ function onMenuButton(button) {
   if (button.id.startsWith('orb_')) { atomSet({ kind: 'orbital', orb: button.id.slice(4), variant: 0 }); return; }
   if (button.id.startsWith('el_')) { atomSet({ kind: 'element', el: button.id.slice(3) }); return; }
   if (button.id.startsWith('temp')) { setM3Temperature(+button.id.slice(4)); return; }
+  if (button.id.startsWith('mv_')) { m3DoMove(button.id.slice(3)); return; }
+  if (button.id === 'moves') { state.m3Moves = !state.m3Moves; drawMenu(); return; }
   if (button.id.startsWith('ev_')) { m3StartEvent(button.id.slice(3)); return; }
   if (button.id.startsWith('t4')) { t4Menu(button.id); drawMenu(); return; }
   if (button.id.startsWith('bh')) { bhMenu(button.id); return; }
@@ -11721,7 +11798,7 @@ function updateStatus(time) {
     const extra = mode === 2 ? `1 cm = ${formatKm(EARTH_RADIUS_KM / MODE2_EARTH_RADIUS_M / 100)} km` : $t('obiekty nie w skali');
     text = $t`Nóż: ${state.knife ? $t('WŁĄCZONY') : $t('wyłączony')}  ·  ${extra}  ·  ${state.fps} FPS`;
   } else if (mode === 3 && state.follow) {
-    text = $t`Kamera za ludzikiem  ·  ${ACTION_NAMES[state.follow.action] || ''}  ·  powiększenie ×${state.followScale.toFixed(0)}  ·  ${state.fps} FPS`;
+    text = $t`Kamera za ludzikiem  ·  ${personDoing(state.follow)}  ·  powiększenie ×${state.followScale.toFixed(0)}  ·  ${state.fps} FPS`;
   } else if (mode === 3) {
     text = m3W.note ? `${m3W.note}  ·  ${state.fps} FPS`
       : $t`Skala ×${m3Planet.scale.x.toFixed(2)}  ·  ${m3W.T}°C  ·  rok planety: ${(MODE3_YEAR_S / 60).toLocaleString(LOCALE)} min  ·  ${state.fps} FPS`;
@@ -11872,6 +11949,7 @@ renderer.setAnimationLoop((time, frame) => {
   if (help) help.update(helpPressed, hovered);
   if (hovered !== state.hoveredButton) { state.hoveredButton = hovered; drawMenu(); }
 
+  tickLooks(dt);
   updateFocus(dt);
   if (shelf) updateGlue(shelf, dt);
   updateFloaters(dt);
@@ -11945,7 +12023,7 @@ window.solar = {
   toggleHelp, helpPressed, get help() { return help; },
   shelf2, shelf4, m3Planet, people, universe, galaxies, cosmos, menuMesh, menuTab, floaters, controllers,
   setMode, startFocus, cutItem, glueAll, startGrab, endGrab, updateGrabs, grabs, zoomSystemAround,
-  setKnife, updateKnife, tryKnifeCut, grabShelf, setMenuHidden, onPressStart, onPressEnd, startBehavior, startFollow, stopFollow, m3Extras, m3Features, setM3Zoom, rotateM3Planet, m3CosmosParts,
+  setKnife, updateKnife, tryKnifeCut, grabShelf, setMenuHidden, onPressStart, onPressEnd, startBehavior, personMove, m3DoMove, updatePeople, startFollow, stopFollow, m3Extras, m3Features, setM3Zoom, rotateM3Planet, m3CosmosParts,
   m3W, m3StartEvent, m3EndEvent, setM3Temperature, stepM3: updateM3World, m3Atmo, mwSkyUniforms, mwPivot, jSlow, jSlowAction, jBarPress, jBarDrag, stars, makeGlobeSampler, mwQuatSol,
   models, scaleItems, scaleJump, scaleZoom, m3Surface, layoutMode, mwGoTo, mwZoom, mw, stObjects, stRoot, toggleSheet, mwPath, stProbes, toggleProbes, toggleInside, sr, setSrSpeed, toggleSrShip, srShip, journey, layoutMode10, surfaceAction, atom, atomSet, hist, HIST, histSeek, histSetPlaying, t4, T4_SHAPES, t4Menu, t4SetW, m3Ride, enterSurface, exitSurface, scaleFocusClick, turnAroundFocus, pitchSystem,
   bh, bhInfo, bhSeek, bhMenu, bhTab, bhU, ext: () => ext,
