@@ -72,7 +72,7 @@ uniform vec4 uRegRect, uFineRect;      // wycinki dokładniejszych map: dł0, sz
 uniform vec4 uHas;          // czy wczytane: jasność 8k, chmury 8k; szerokość przejścia chmur z wycinka na mapę świata [m]: duży, mały (0 = nie wczytany)
 uniform vec4 uClear;        // rejon bez chmur (pogoda startowa): kierunek xyz, promień kątowy [rad]
 uniform float uClearK;       // 0 – nad tym rejonem nie ma chmur z mapy, 1 – są (przejście bez przesuwania się krawędzi)
-uniform float uExposure, uStars, uCloudK, uNight, uTime, uNoDepthNear, uGlow, uClock;
+uniform float uExposure, uStars, uCloudK, uNight, uTime, uNoDepthNear, uNoDepthFar, uGlow, uClock;
 #ifdef EARTH_FX
 // efekty scenariuszy z orbity (wybuch, wulkan, uderzenie planetoidy, zorza)
 uniform vec3 uFxC;          // środek zdarzenia (kierunek ECEF)
@@ -81,6 +81,7 @@ uniform vec4 uScar;         // teren: promień kątowy zmiany, siła, promień �
 uniform vec3 uScarCol;      // mnożnik koloru terenu (popiół, spalenizna, wyrzucona skała)
 uniform vec4 uRing;         // fala uderzeniowa: promień kątowy, szerokość, siła w chmurach, podgląd ciśnienia
 uniform vec4 uWave;         // fala na wodzie (tsunami): promień kątowy, szerokość, siła
+uniform vec4 uOccC;         // kula rzucająca cień (spadający Księżyc): środek względem środka Ziemi [m], promień
 uniform vec4 uOcc;          // cień płaskiej chmury nad zdarzeniem: wysokość [m], promień [m], krycie
 uniform vec4 uSkyFx;        // żarzące się niebo (powrót wyrzuconej skały): czoło [rad], jasność, szerokość zaniku [rad], gęstość pyłu
 uniform vec4 uCrater;       // krater: promień kątowy, jasność stopionej skały
@@ -230,6 +231,7 @@ ${FILM}
 #ifdef EARTH_FX
 // cień płaskiej chmury (parasola / grzyba) nad punktem P powierzchni
 float occShadow(vec3 P, vec3 n, float hP) {
+  if (uOccC.w > 0.0) { vec3 D = uOccC.xyz - P; float al = dot(D, uSun), pr = length(D - uSun * al), pen = 0.0047 * abs(al) + 2e4; return al < 0.0 ? 0.0 : 0.985 * (1.0 - smoothstep(uOccC.w - pen, uOccC.w + pen, pr)); }
   if (uOcc.z <= 0.0) return 0.0;
   float ns = max(dot(n, uSun), 0.03);
   vec3 Q = P + uSun * ((uOcc.x - hP) / ns);
@@ -566,7 +568,7 @@ void main() {
   gl_FragColor = vec4(film(L * uExposure) + (hash13(vec3(gl_FragCoord.xy, fract(uTime))) - 0.5) / 255.0, 1.0);   // ziarno: bez pasków na przejściach barw
   // głębia: obiekty za horyzontem / pod chmurami są zasłonięte
   #if defined( USE_LOGDEPTHBUF ) && defined( EARTH_DEPTH )
-    if (depthT > uNoDepthNear) {
+    if (depthT > uNoDepthNear && depthT < uNoDepthFar) {
       #ifdef EARTH_SCALED
       depthT *= uK;
       #endif
@@ -591,12 +593,12 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
     uRegRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uFineRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uHas: { value: new THREE.Vector4() },
     uGlow: { value: 0.016 }, uClock: { value: 0 },
     uClear: { value: new THREE.Vector4(0, 0, 1, 0) }, uClearK: { value: 0 },
-    uExposure: { value: 1.6 }, uStars: { value: 1 }, uCloudK: { value: 1 }, uNight: { value: 1 }, uTime: { value: 0 }, uNoDepthNear: { value: 0 },
+    uExposure: { value: 1.6 }, uStars: { value: 1 }, uCloudK: { value: 1 }, uNight: { value: 1 }, uTime: { value: 0 }, uNoDepthNear: { value: 0 }, uNoDepthFar: { value: 1e12 },
   };
   if (fx) Object.assign(U, {
     uFxC: { value: new THREE.Vector3(1, 0, 0) }, uLP: { value: new THREE.Vector3() }, uLI: { value: new THREE.Vector3() },
     uScar: { value: new THREE.Vector4() }, uScarCol: { value: new THREE.Vector3(1, 1, 1) }, uRing: { value: new THREE.Vector4(0, 1, 0, 0) },
-    uWave: { value: new THREE.Vector4(0, 1, 0, 0) }, uOcc: { value: new THREE.Vector4() }, uSkyFx: { value: new THREE.Vector4(0, 0, 1, 0) },
+    uWave: { value: new THREE.Vector4(0, 1, 0, 0) }, uOcc: { value: new THREE.Vector4() }, uOccC: { value: new THREE.Vector4() }, uSkyFx: { value: new THREE.Vector4(0, 0, 1, 0) },
     uCrater: { value: new THREE.Vector4() },
   });
   if (ecl) Object.assign(U, { uMoonP: { value: new THREE.Vector3(1e12, 0, 0) }, uEcl: { value: new THREE.Vector4(0.004653, 0.00484, 0, 0) } });

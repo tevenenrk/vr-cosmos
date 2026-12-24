@@ -1044,6 +1044,7 @@ export default {
   "Księżyc spada na Ziemię": "The Moon falls onto the Earth",
   "eksperyment myślowy, nad Afryką": "thought experiment, over Africa",
   "20 tys. km": "20,000 km",
+  "15 tys. km": "15,000 km",
   "30 tys. km": "30,000 km",
   "75 tys. km": "75,000 km",
   "Spadek": "Fall",

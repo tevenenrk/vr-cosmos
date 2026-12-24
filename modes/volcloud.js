@@ -86,7 +86,8 @@ float shape(vec3 P, out float den, out vec3 alb, out vec3 em) {
   d = d - am * (n - 0.42);
   float w = mix(0.05 * rx, 0.35 * B.y, ks);
   den = clamp(-d / w, 0.0, 1.0) * mix(9.0 / rx, 3.0 / max(B.y, 1.0), ks);
-  alb = mix(uAlb, uAlb2, ks) * (0.5 + 0.75 * n);
+  float low = 1.0 - smoothstep(-0.55 * ry, 0.35 * ry, v.y);
+  alb = mix(mix(uAlb, uAlb2 * vec3(0.92, 0.84, 0.76), 0.75 * low * m), uAlb2, ks) * (0.5 + 0.75 * n);
   em = uGlow * (1.0 - ks) * mix(1.0, (1.0 - smoothstep(0.2, 0.62, n)) * 2.0, uGlowDeep) ;
   return d * 0.75;
 }`,
@@ -164,6 +165,40 @@ float shape(vec3 P, out float den, out vec3 alb, out vec3 em) {
   gS = max(min(gS, 20000.0), uMin); if (den > 0.0) { alb /= den; em /= den; }
   return d;
 }`,
+  // zderzenie Księżyca z Ziemią: A = (promień styku, wysokość korony, jej grubość, siła), B = (promień ognistej fali, wysokość jej czoła, krycie, czoło widoczne 0/1)
+  moon: `
+float shape(vec3 P, out float den, out vec3 alb, out vec3 em) {
+  float h = height(P), sf = length(P.xz); vec2 dir = P.xz / max(sf, 1.0);
+  float s = 6371e3 * atan(sf, 6371e3 + P.y);
+  den = 0.0; alb = vec3(0.0); em = vec3(0.0); gS = 2e5;
+  float d = 1e9, dn;
+  if (A.w > 0.0) {                                       // korona: cienka, postrzępiona ściana stopionej skały, wywinięta na zewnątrz
+    float u = clamp(h / A.y, 0.0, 1.0), a1 = noise(vec3(dir * 0.9, 0.2)), top = A.y * (0.45 + 1.1 * a1);
+    float sc = A.x + A.y * (0.18 * u + 0.75 * u * u), w = A.z * (1.0 - 0.45 * u), dk = max((abs(sf - sc) - w) * 0.72, (h - top) * 0.8);
+    if (dk < w * 1.2) {
+      float n = noise(vec3(dir * 1.7, u * 0.8 - uT * 1.5e-4)), f = noise(vec3(dir * 5.5, u * 0.5 - uT * 2.5e-4 + 0.3));      // jęzory biegnące w górę
+      dk -= w * 2.4 * (0.5 * n + 0.5 * f - 0.40) * (1.0 - 0.3 * u) - w * 0.7 * u;
+      dn = clamp(-dk / (0.5 * w), 0.0, 1.0) * A.w * mix(4.5, 0.9, u) / w * (0.25 + 1.5 * f);
+      float ho = 1.0 - smoothstep(0.22, 0.62, mix(n, f, 0.6));
+      den += dn; alb += dn * uAlb * (0.5 + 0.9 * f); em += dn * uGlow * (0.25 + 1.9 * ho * ho) * mix(1.3, 0.3, smoothstep(0.0, 0.9, u)) * mix(vec3(1.0), vec3(1.0, 0.62, 0.38), u);
+      d = min(d, dk * 0.6); gS = min(gS, 0.32 * w);
+    } else d = min(d, dk - w * 0.8);
+  }
+  if (B.z > 0.0) {                                       // ściana ognistej pary pędząca po powierzchni
+    float n0 = noise(vec3(dir * 1.3, uT * 1e-4)), Rf = B.x * (0.86 + 0.3 * n0), x = (s - Rf + B.y * 1.2) / (B.y * 1.5);
+    float hh = B.y * (0.3 + 0.9 * exp(-x * x)), am = 0.55 * hh, dd = max(h - hh, s - Rf) * 0.8;
+    if (dd < am) {
+      float n = noise(vec3(P.x - dir.x * uT * 900.0, h * 1.3 - uT * 250.0, P.z - dir.y * uT * 900.0) / 2.6e6) * 0.7 + 0.3 * noise(vec3(P.x, h * 1.2 - uT * 400.0, P.z) / 5.2e5);
+      dd -= am * 1.4 * (n - 0.42);
+      dn = clamp(-dd / (0.2 * hh), 0.0, 1.0) * B.z * 1.6 / hh * exp(-max(0.0, Rf - s) / (B.y * 5.0));
+      float ho = 1.0 - smoothstep(0.2, 0.6, n);
+      den += dn; alb += dn * uAlb2 * (0.5 + 0.8 * n); em += dn * uGlow2 * (0.15 + 1.8 * ho * ho) * exp(-max(h, 0.0) / (1.1 * hh));
+      d = min(d, dd * 0.75); gS = min(gS, 0.14 * B.y + 0.01 * s);
+    } else d = min(d, dd - am * 0.6);
+  }
+  gS = max(gS, uMin); if (den > 0.0) { alb /= den; em /= den; }
+  return d;
+}`,
 };
 
 const FRAG = kind => /* glsl */`#include <common>
@@ -238,7 +273,7 @@ export function createVolClouds(parent) {
       // promień i wysokość obszaru, najmniejszy krok; reszta parametrów – patrz opisy kształtów
       show(o) {
         m.visible = true;
-        U.uBox.value.set(o.r, -o.r * o.r / (2 * 6371e3) * 1.1 - 100, o.h, 0);
+        const dr = o.r < 6.2e6 ? 6371e3 - Math.sqrt(6371e3 ** 2 - o.r ** 2) : 6371e3; U.uBox.value.set(o.r, -dr * 1.1 - 100, o.h, 0);
         U.A.value.set(...o.A); U.B.value.set(...o.B); U.C.value.set(...(o.C || [0, 0, 0, 0]));
         U.uMin.value = o.step; U.uT.value = o.t; U.uOp.value = o.op ?? 1; U.uGlowDeep.value = o.deep ?? 1;
         U.uAlb.value.set(...o.alb); U.uAlb2.value.set(...o.alb2); U.uGlow.value.set(...(o.glow || [0, 0, 0])); U.uGlow2.value.set(...(o.glow2 || [0, 0, 0]));
