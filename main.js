@@ -349,7 +349,7 @@ const SCALE_OBJECTS = [
 ];
 
 // --- Tryb 7: Droga Mleczna – od całej Galaktyki do Słońca ---------------------
-const MW_POINTS = 260000;              // gwiazdy (punkty) tworzące Galaktykę
+const MW_POINTS = 150000;              // gwiazdy (punkty) tworzące Galaktykę
 const MW_START_SIZE_M = 2.4;           // na starcie cała Galaktyka (100 000 lat św.) ma tyle metrów
 const MW_DISTANCE_M = 1.3;             // Słońce (punkt, wokół którego jest zoom) tyle przed oczami
 const MW_TILT_DEG = 40;                // pochylenie dysku Galaktyki w Twoją stronę
@@ -365,13 +365,9 @@ const MW_STAR_DENSITY = 0.004;         // gwiazdy na rok świetlny³ w sąsiedzt
 const MW_NEAR_REAL_LY = 160;           // do tej odległości od Słońca gwiazdy mają prawdziwą gęstość (ok. 55 tys. gwiazd)
 const MW_NEAR_SLOPE = 3.8;             // dalej gęstość maleje jak (160/r)^3,8 (mniej = więcej gwiazd dalej; razem ok. 170 tys.)
 const MW_NEAR_RADIUS_LY = 4000;        // gęsty fragment ramienia wokół Słońca ma taki promień (dalej Galaktykę tworzą jej własne gwiazdy)
-const MW_NEAR_THIN = 1.3;              // przy oddalaniu o 10× pokazywana gęstość maleje 10^1,3 ≈ 20× (mniej = gwiazdy gasną wolniej)
-const MW_NEAR_FADE_FROM = -4.6;        // gęsty fragment znika dopiero między tymi skalami (log10 m/rok św.) –
-const MW_NEAR_FADE_TO = -5.3;          // gdy widać już całą Galaktykę
-const MW_FAR_EVEN_FROM = -2.3, MW_FAR_EVEN_TO = -3.5;   // Podróż: tu jasność Galaktyki się wyrównuje (bez jasnej plamy „skąd lecimy”)
-const MW_FAR_NEAR_DIM = 0.08;          // …gęsty fragment wokół Słońca tyle razy ciemniejszy
-const MW_FAR_BOOST = 1.8;              // …a cała Galaktyka tyle razy jaśniejsza
-const MW_NEAR_GAIN = 0.12;             // jasność gęstego fragmentu: ile „pełnych” gwiazd może nałożyć się na piksel (więcej = jaśniej)
+const MW_NEAR_THIN = 3;              // przy oddalaniu o 10× pokazywana gęstość maleje 10^1,3 ≈ 20× (mniej = gwiazdy gasną wolniej)
+const MW_NEAR_FADE_FROM = -3.0;        // gęsty fragment znika dopiero między tymi skalami (log10 m/rok św.) –
+const MW_NEAR_FADE_TO = -3.9;          // gdy widać już całą Galaktykę
 const MW_ECLIPTIC_TILT_DEG = 60;       // płaszczyzna orbit planet jest nachylona do dysku Galaktyki o ok. 60°
 const MW_SKY_M = 3000;                 // dalsze gwiazdy są rysowane na niebie (sfera o tym promieniu) – Droga Mleczna zawsze widoczna
 
@@ -388,7 +384,7 @@ const J_SCALE_START_M = 1;             // na starcie 1 m w goglach = 1 m naprawd
 // Podróż, etap Ziemi (L = log10 m w goglach na rok św.; mniej = dalej):
 //  środek widoku cały czas na człowieku; kamera odjeżdża ukośnie (45° do gruntu), mijając autobus, wieżę Eiffla
 //  i Mount Everest (stoją za Tobą, więc przelatują obok), potem schodzi do widoku prostopadle na grunt;
-//  z boku wyłania się Tokio, a dalej cała Ziemia i Księżyc
+//  pod Tobą maleją Kołobrzeg, Polska i Europa, a dalej cała Ziemia i Księżyc
 const J_TILT45_FROM = 15.4, J_TILT45_TO = 13.9;            // tu kamera unosi się do 45° nad gruntem
 const J_TILT_FROM = 11.8, J_TILT_TO = 11.2;                 // tu (po minięciu Everestu) – do widoku prostopadle na grunt
 const J_UNTILT_FROM = 8.3, J_UNTILT_TO = 7.6;              // tu (cała Ziemia jest już mała) widok wraca do poziomu
@@ -400,11 +396,7 @@ const J_MOON_PASS_R_M = 0.5;    // promień Księżyca w goglach, gdy go mijasz 
 const J_MOON_SKIM = 1.5;        // jego środek tyle promieni od Twojej drogi – lecisz pół promienia nad powierzchnią
 const J_MOON_BIG_HALF = 0.25, J_MOON_BIG_RAMP = 0.5;   // tak długo (rzędy wielkości) jest powiększony i tak płynnie wraca do prawdziwej wielkości
 const J_MOON_AWAY = 0.75;       // po minięciu przesuwa się na bok Ziemi (do tylu rzędów wielkości dalej) – widać odległość między nimi
-const J_BUS_POS_M = [7, 26], J_EIFFEL_POS_M = [-160, 430], J_EVEREST_POS_M = [4500, 12500];   // (x w prawo, z do tyłu) [m]
-const J_CITY_POS_M = [-70000, -30000];                     // środek Tokio względem człowieka (x, z) [m]
-const J_CITY_SIZE_M = 130000;                              // bok obrazka miasta [m] (zabudowa ok. 100 km średnicy)
-const J_CITY_MARK_DEG = 0.9;    // z daleka Tokio zaznacza świecący punkt (tyle stopni) z podpisem – aż do połowy drogi do Księżyca
-const J_ATMOSPHERE_KM = 100;           // Podróż: grubość atmosfery (niebieskie niebo z bliska, poświata nad brzegiem Ziemi z kosmosu)
+const J_BUS_POS_M = [7, 26], J_EIFFEL_POS_M = [-150, 330], J_EVEREST_POS_M = [4500, 12500];   // (x w prawo, z do tyłu) [m]
 const J_SUN_ELEVATION_DEG = 55;        // Podróż: Słońce tak wysoko nad człowiekiem (dzień)
 // Podróż: w tych miejscach (log10 m/rok św.) przelot zwalnia na kilka sekund, żeby nacieszyć się widokiem:
 //  7,5 – mijasz Księżyc · 3,3 – cały Układ Słoneczny przed Tobą · −0,6 – gwiazdy mijają Cię koło głowy ·
@@ -1029,6 +1021,28 @@ function placeLabel(label, pos, lift, angleDeg) {
 function formatKm(km) {
   if (km < 10) return km.toLocaleString(LOCALE, { maximumFractionDigits: 1 });
   return Math.round(km).toLocaleString(LOCALE);
+}
+
+// Podpisy, które nie mogą się nakładać: ważniejszy zostaje, mniej ważny płynnie gaśnie (list: [{ l, pr }], M – układ podpisów → świat)
+const _dcA = new THREE.Vector3(), _dcF = new THREE.Vector3(), _dcR = new THREE.Vector3(), _dcU = new THREE.Vector3(), _dcList = [];
+function declutter(groups, dt) {
+  _dcF.set(0, 0, -1).applyQuaternion(headQuat); _dcR.set(1, 0, 0).applyQuaternion(headQuat); _dcU.set(0, 1, 0).applyQuaternion(headQuat);
+  _dcList.length = 0;
+  for (const { M, items } of groups) for (const it of items) {
+    const l = it.l, u = l.userData;
+    if (!l.visible) { u.dc = 0; continue; }
+    _dcA.copy(l.position); if (M) _dcA.applyMatrix4(M); _dcA.sub(eyePos);
+    const z = _dcA.dot(_dcF), d = Math.max(0.05, _dcA.length()), q = Math.max(z, 0.05 * d);
+    u.dx = _dcA.dot(_dcR) / q; u.dy = _dcA.dot(_dcU) / q; u.dw = l.scale.x / q * 0.5; u.dh = l.scale.y / q; u.pr = it.pr + (u.dc > 0.5 ? 0.7 : 0);
+    u.skip = z <= 0; _dcList.push(l);
+  }
+  _dcList.sort((a, b) => b.userData.pr - a.userData.pr);
+  for (let i = 0; i < _dcList.length; i++) {
+    const a = _dcList[i].userData; a.ok = true;
+    if (!a.skip) for (let j = 0; j < i; j++) { const b = _dcList[j].userData; if (b.ok && !b.skip && Math.abs(a.dx - b.dx) < (a.dw + b.dw) * 1.03 && a.dy < b.dy + b.dh * 1.1 && b.dy < a.dy + a.dh * 1.1) { a.ok = false; break; } }
+    a.dc = THREE.MathUtils.clamp((a.dc || 0) + (a.ok ? 1 : -1) * Math.min(dt, 0.05) * 5, 0, 1);
+    _dcList[i].material.opacity = a.dc * (a.alpha === undefined ? 1 : a.alpha); _dcList[i].visible = a.dc > 0.01 || a.ok;
+  }
 }
 
 // Tabliczka z nazwą, danymi, ciekawostką i legendą warstw wnętrza (z głębokościami)
@@ -5046,66 +5060,56 @@ mode5Group.add(universe);
 const mode5Labels = new THREE.Group();
 mode5Group.add(mode5Labels);
 
-// Obrazki galaktyk (rysowane na czarnym tle, dodawane światłem – czarne = przezroczyste)
-function makeGalaxyTexture(kind, seed) {
-  const S = 512, c = S / 2, q = S / 256;              // 512 px – ostrzejsze galaktyki z bliska
-  const [canvas, ctx] = makeCanvas(S, S);
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S);
-  ctx.globalCompositeOperation = 'lighter';
-  const rnd = seededRandom(seed), gauss = gaussian(rnd);
-  const dot = (x, y, r, rgb, a) => { ctx.fillStyle = `rgba(${rgb},${a})`; ctx.beginPath(); ctx.arc(x, y, r * q, 0, Math.PI * 2); ctx.fill(); };
-  const bulge = (r, a) => {
-    const g = ctx.createRadialGradient(c, c, 0, c, c, r);
-    g.addColorStop(0, `rgba(255,245,215,${a})`);
-    g.addColorStop(0.4, `rgba(255,220,160,${a * 0.45})`);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
-  };
-  if (kind === 'elliptical') {
-    bulge(c * 0.95, 0.9);
-    bulge(c * 0.35, 0.8);
-  } else if (kind === 'irregular') {
-    for (let k = 0; k < 10; k++) {
-      const cx = c + gauss() * c * 0.25, cy = c + gauss() * c * 0.2;
-      for (let i = 0; i < 140; i++) dot(cx + gauss() * 10 * q, cy + gauss() * 10 * q, 0.6 + rnd() * 1.2, rnd() < 0.2 ? '255,140,190' : '170,200,255', 0.22);
-    }
-    bulge(c * 0.3, 0.25);
-  } else {
-    const arms = kind === 'spiral3' ? 3 : 2;
-    const bar = kind === 'barred';
-    const wind = kind === 'spiral3' ? 3.0 : 4.4;
-    const r0 = bar ? 0.2 : 0.06;
-    for (let i = 0; i < 6000; i++) {
-      const arm = i % arms;
-      const t = Math.pow(rnd(), 0.75);
-      const r = (r0 + t * (0.92 - r0)) * c;
-      const th = arm * (Math.PI * 2 / arms) + t * wind + gauss() * 0.22;
-      const pink = rnd() < 0.06;
-      dot(c + Math.cos(th) * r + gauss() * 3 * q, c + Math.sin(th) * r + gauss() * 3 * q, 0.5 + rnd() * 1.1,
-        pink ? '255,120,180' : '170,200,255', (pink ? 0.4 : 0.18) * (1 - 0.6 * t));
-    }
-    for (let i = 0; i < 1800; i++) {                    // rozmyty dysk między ramionami
-      const r = Math.abs(gauss()) * c * 0.35, th = rnd() * Math.PI * 2;
-      dot(c + Math.cos(th) * r, c + Math.sin(th) * r, 1, '255,230,200', 0.06);
-    }
-    if (bar) {
-      const g = ctx.createLinearGradient(c - c * 0.32, c, c + c * 0.32, c);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(255,225,170,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.ellipse(c, c, c * 0.32, c * 0.06, 0, 0, Math.PI * 2); ctx.fill();
-    }
-    bulge(c * 0.28, 0.95);
-  }
-  return canvasTexture(canvas);
+// Obrazy galaktyk (textures/cosmos, na czarnym tle – dodawane światłem). Wczytywane dopiero przy wejściu do kosmosu.
+const cosmosTextures = [];
+function cosmosTexture(file, repeat = false) {
+  const t = new THREE.Texture();
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (repeat) t.wrapS = THREE.RepeatWrapping;
+  t.userData = { file, wait: null };
+  cosmosTextures.push(t);
+  return t;
 }
-
+function loadCosmosTextures() {
+  return Promise.all(cosmosTextures.map(t => (t.userData.wait = t.userData.wait || new THREE.ImageLoader().loadAsync('textures/cosmos/' + t.userData.file)
+    .then(img => { t.image = img; t.needsUpdate = true; renderer.initTexture(t); }).catch(e => { console.warn(e); t.userData.wait = null; }))));
+}
+const GALAXY_ATLAS = cosmosTexture('galaktyki.webp');       // 4 × 4 różne galaktyki
 const GALAXY_KINDS = [
-  { kind: 'spiral2', share: 0.3, tint: [0.85, 0.92, 1.0], billboard: false },
-  { kind: 'barred', share: 0.2, tint: [0.95, 0.95, 1.0], billboard: false },
-  { kind: 'spiral3', share: 0.15, tint: [0.8, 0.9, 1.0], billboard: false },
-  { kind: 'elliptical', share: 0.25, tint: [1.0, 0.85, 0.65], billboard: true },
-  { kind: 'irregular', share: 0.1, tint: [0.8, 0.9, 1.0], billboard: true },
+  { kind: 'spiral2', share: 0.3, tint: [1.0, 1.0, 1.0], billboard: false, cells: [0, 3, 5, 8] },
+  { kind: 'barred', share: 0.2, tint: [1.0, 1.0, 1.0], billboard: false, cells: [1, 6] },
+  { kind: 'spiral3', share: 0.2, tint: [1.0, 1.0, 1.0], billboard: false, cells: [2, 4, 7, 9] },
+  { kind: 'elliptical', share: 0.2, tint: [0.8, 0.72, 0.62], billboard: true, cells: [10, 11, 12] },
+  { kind: 'irregular', share: 0.1, tint: [1.0, 1.0, 1.0], billboard: true, cells: [13, 14, 15] },
 ];
+// Materiał galaktyk: wycinek atlasu dla każdej sztuki; galaktyka nigdy nie jest cieńsza ani mniejsza niż kilka pikseli
+// (mniejsze zamiast migotać – ciemnieją), widziana z boku jest jaśniejsza, a tuż przy oczach miękko znika.
+const galaxyU = { uPx: { value: 0.002 }, uNear: { value: 0.25 } };
+function galaxyMaterial() {
+  const m = new THREE.MeshBasicMaterial({ map: GALAXY_ATLAS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, galaxyU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCell; uniform float uPx, uNear; varying float vGa;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv = (uv * 0.985 + 0.0075 + vec2(mod(aCell, 4.0), 3.0 - floor(aCell / 4.0 + 0.01))) * 0.25;')
+      .replace('#include <project_vertex>', `
+        mat4 gm = modelMatrix * instanceMatrix;
+        vec3 gc = (gm * vec4(0.0, 0.0, 0.0, 1.0)).xyz, gx = gm[0].xyz * position.x, gy = gm[1].xyz * position.y, off = gx + gy;
+        vec3 vd = gc - cameraPosition; float gd = max(length(vd), 1e-5); vd /= gd;
+        vec3 gn = normalize(cross(gm[0].xyz, gm[1].xyz)); float cs = dot(gn, vd);
+        vec3 ma = cross(gn, vd); float ml = length(ma); vGa = 1.0;
+        if (ml > 0.05) {                                    // widok z boku: minimalna grubość dysku
+          ma /= ml; vec3 mi = cross(ma, gn), sc = cross(vd, ma); float b = dot(off, mi);
+          off += sc * b * sign(dot(mi, sc) + 1e-6) * max(0.0, 0.17 - abs(cs)); vGa = min(2.2, inversesqrt(max(abs(cs), 0.17)));
+        }
+        float ang = length(gm[0].xyz) / gd, k = max(1.0, 3.2 * uPx / ang); off *= k; vGa /= k * k; vGa = max(vGa, k > 1.0 ? 0.10 : 0.0) * smoothstep(1.2, 9.0, 40.0 / k);
+        vGa *= smoothstep(uNear * 0.35, uNear, gd);
+        vec4 mvPosition = viewMatrix * vec4(gc + off, 1.0);
+        gl_Position = projectionMatrix * mvPosition;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGa;').replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= vGa;');
+  };
+  m.customProgramCacheKey = () => 'galaktyki';
+  return m;
+}
 
 const galaxyMeshes = [];       // jedno InstancedMesh na rodzaj galaktyki = kilka wywołań rysowania
 const galaxies = [];           // { mesh, index, pos, vel, quat, spin, size, aspect, fixed }
@@ -5204,7 +5208,7 @@ const cosmos = (() => {
   const push = (v, warm) => {
     if (v.length() < GALAXY_FIELD_RADIUS_M * 0.8) return;   // blisko są obrazki galaktyk
     pos.push(v.x, v.y, v.z);
-    const b = 0.35 + rnd() * 0.5;
+    const b = Math.min(0.9, 0.05 * Math.pow(1 - rnd(), -0.7));
     if (warm) col.push(b, b * 0.82, b * 0.6); else col.push(b * 0.78, b * 0.82, b);
   };
   edgeList.forEach(([i, j], e) => {
@@ -5222,7 +5226,7 @@ const cosmos = (() => {
   webGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   webGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const web = new THREE.Points(webGeo, new THREE.PointsMaterial({
-    size: 2.2, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    size: 1.7, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.6,
   }));
   web.frustumCulled = false;
   universe.add(web);
@@ -5231,7 +5235,7 @@ const cosmos = (() => {
   const specs = [];
   // Nasza Grupa Lokalna w prawdziwej skali (1 m = 1 mln lat św.)
   specs.push({ kind: 'barred', pos: new THREE.Vector3(0, -0.35, -0.7), size: 0.1, fixed: true, isMW: true, name: $t('Droga Mleczna – tu jesteśmy'), normal: new THREE.Vector3(0.2, 1, 0.3) });
-  specs.push({ kind: 'spiral2', pos: new THREE.Vector3(0.55, 0.25, -0.8).normalize().multiplyScalar(2.5), size: 0.22, fixed: true, name: $t('Galaktyka Andromedy (2,5 mln lat św.)'), normal: new THREE.Vector3(0.9, 0.35, 0.3) });
+  specs.push({ kind: 'spiral2', pos: new THREE.Vector3(0.55, 0.25, -0.8).normalize().multiplyScalar(2.5), size: 0.22, fixed: true, cell: 3, name: $t('Galaktyka Andromedy (2,5 mln lat św.)'), normal: new THREE.Vector3(0.9, 0.35, 0.3) });
   const pickKind = () => { let r = rnd(); for (const k of GALAXY_KINDS) { if ((r -= k.share) <= 0) return k.kind; } return 'spiral2'; };
   while (specs.length < GALAXY_COUNT) {
     let p;
@@ -5248,15 +5252,15 @@ const cosmos = (() => {
   }
   for (const k of GALAXY_KINDS) {
     const list = specs.filter(s => s.kind === k.kind);
-    const mesh = new THREE.InstancedMesh(quad, new THREE.MeshBasicMaterial({
-      map: makeGalaxyTexture(k.kind, k.kind), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-    }), list.length);
+    const geo = quad.clone();
+    geo.setAttribute('aCell', new THREE.InstancedBufferAttribute(new Float32Array(list.map((q, i) => (q.cell !== undefined ? q.cell : k.cells[(i * 7 + (i >> 2)) % k.cells.length]))), 1));
+    const mesh = new THREE.InstancedMesh(geo, galaxyMaterial(), list.length);
     mesh.frustumCulled = false;
     const color = new THREE.Color();
     list.forEach((s, index) => {
       const g = {
         mesh, index, billboard: k.billboard, pos: s.pos.clone(), size: s.size, fixed: !!s.fixed, isMW: !!s.isMW,
-        aspect: k.billboard ? 0.6 + rnd() * 0.4 : 1,
+        aspect: k.billboard ? 0.8 + rnd() * 0.2 : 1,
         vel: s.fixed ? new THREE.Vector3() : new THREE.Vector3(gauss(), gauss(), gauss()).normalize().multiplyScalar(GALAXY_DRIFT_MPS * (0.3 + rnd())),
         quat: new THREE.Quaternion().setFromUnitVectors(Z_AXIS, (s.normal || new THREE.Vector3(gauss(), gauss(), gauss())).normalize()),
         spin: (0.03 + rnd() * 0.12) * (rnd() < 0.5 ? -1 : 1),
@@ -5276,6 +5280,7 @@ const cosmos = (() => {
 
 const _spinQ = new THREE.Quaternion();
 function updateGalaxies(dt) {
+  galaxyU.uPx.value = getPixelAngle(); galaxyU.uNear.value = 0.3;
   cosmos.sky.position.copy(eyePos);
   cosmos.sky.quaternion.copy(universe.quaternion);
   universe.updateMatrixWorld(true);
@@ -5294,7 +5299,8 @@ function updateGalaxies(dt) {
       g.quat.multiply(_spinQ.setFromAxisAngle(Z_AXIS, g.spin * dt));            // spirale powoli wirują
       _q1.copy(g.quat);
     }
-    _scale.set(g.size, g.size * g.aspect, 1);
+    const tp = state.journey && !g.fixed ? 1 - 0.97 * THREE.MathUtils.smoothstep(g.pos.length(), 6, 13.5) : 1;      // Podróż: brzeg gromadki galaktyk płynnie przechodzi w sieć
+    _scale.set(g.size * tp, g.size * tp * g.aspect, 1);
     if (g.isMW && state.journey) _scale.setScalar(1e-9);          // w Podróży Drogę Mleczną rysuje jej własny obraz dysku
     _m2.compose(g.pos, _q1, _scale);
     g.mesh.setMatrixAt(g.index, _m2);
@@ -5396,11 +5402,11 @@ function cometCloud(n, r0, r1, flat) {
   g.add(sun);
   return g;
 }
-const galaxyTextureCache = {};
 function galaxyQuad(kind, size, y, tilt) {
-  galaxyTextureCache[kind] = galaxyTextureCache[kind] || makeGalaxyTexture(kind, kind + '6');
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
-    map: galaxyTextureCache[kind], transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+  const cell = { spiral2: 3, barred: 1, spiral3: 2, elliptical: 11, irregular: 14 }[kind], g = new THREE.PlaneGeometry(size, size), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 0.985 + 0.0075 + cell % 4) / 4, (uv.getY(i) * 0.985 + 0.0075 + 3 - Math.floor(cell / 4)) / 4);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({
+    map: GALAXY_ATLAS, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
   }));
   m.position.y = y;
   m.rotation.x = tilt;
@@ -6202,114 +6208,80 @@ function skyPointsMaterial(size, extra = null) {
   return mat;
 }
 
-// Pas Drogi Mlecznej na niebie (miękka poświata – miliardy gwiazd, których nie da się narysować osobno)
-function makeMilkyWayBandTexture() {
-  const W = 1536, H = 192;
-  const [canvas, ctx] = makeCanvas(W, H);
-  const img = ctx.createImageData(W, H);
-  const n0 = makeNoise3('mwband'), n1 = makeNoise3('mwpyl');
-  const noise = (...a) => 0.5 + 0.9 * n0(...a), dust = (...a) => 0.5 + 0.9 * n1(...a);           // 0…1
-  for (let x = 0; x < W; x++) {
-    const lon = x / W * Math.PI * 2, cx = Math.cos(lon), cz = Math.sin(lon);
-    const dl = Math.abs(lon - Math.PI);                   // u = 0,5 -> kierunek do centrum Galaktyki
-    const core = Math.exp(-((dl / 0.62) ** 2)), bulge = Math.exp(-((dl / 0.24) ** 2));
-    const base = 0.34 + 0.62 * core;
-    const width = 0.24 + 0.14 * core, mid = 0.05 * Math.sin(lon * 2 + 1) - 0.02;
-    for (let y = 0; y < H; y++) {
-      const v = y / (H - 1) * 2 - 1;
-      const fall = Math.exp(-((v / width) ** 2) * 1.6) + 0.55 * bulge * Math.exp(-((v / 0.42) ** 2) * 2) + 0.22 * Math.exp(-((v / 0.55) ** 2) * 2.5);
-      const cloud = 0.55 + 0.75 * noise(cx * 5, cz * 5, v * 3.4, 4);               // jaśniejsze i ciemniejsze obłoki gwiazd
-      // pył: postrzępione, ciemne pasmo przez środek i odnogi w bok
-      const d1 = dust(cx * 7 + 3, cz * 7, v * 5, 5), d2 = dust(cx * 17, cz * 17 + 9, v * 10, 3);
-      const lane = Math.exp(-(((v - mid - (d1 - 0.5) * 0.30) / (0.05 + 0.07 * d1)) ** 2));
-      const wisp = THREE.MathUtils.smoothstep(d1 * 0.7 + d2 * 0.3, 0.52, 0.74) * Math.exp(-((v / (width * 1.3)) ** 2));
-      const ext = Math.min(1, lane * (0.62 + 0.3 * core) + wisp * 0.6);
-      const edge = THREE.MathUtils.smoothstep(1 - Math.abs(v), 0, 0.25);
-      const I = Math.max(0, base * fall * cloud * (1 - 0.88 * ext) * edge);
-      const warm = Math.min(1, 0.35 * core + 0.5 * bulge + 0.5 * ext), k = 235 * Math.min(1, I), i = (y * W + x) * 4;   // pył zaczerwienia światło
-      img.data[i] = k; img.data[i + 1] = k * (0.95 - 0.17 * warm); img.data[i + 2] = k * (0.98 - 0.42 * warm); img.data[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  return canvasTexture(canvas);
-}
-
-// Obraz dysku Galaktyki narysowany z tych samych gwiazd (widok z góry): przy oddalaniu gwiazdy płynnie
-// przechodzą w ten obraz, a on jest tym, co dalej widać wśród innych galaktyk – bez przeskoku.
+// Droga Mleczna: ten sam obraz z daleka (dysk z ramionami i pyłem), z bliska (gwiazdy wylosowane z tego obrazu)
+// i od środka (pas na niebie policzony z tego samego modelu z miejsca Słońca) – wszystko do siebie pasuje.
+const mwEarthDir = new THREE.Vector3(1, 0, 0);          // kierunek Słońce -> Ziemia (w płaszczyźnie orbit, j.a.)
 const MW_DISK_SIZE_LY = 110000;
-const MW_TO_DISK_FROM = -5.2, MW_TO_DISK_TO = -4.4;         // w tym zakresie skali gwiazdy Galaktyki przechodzą w jej obraz
-const MW_DISK_FAR_OPACITY = 0.85;
-const MW_SKY_BAND_BRIGHTNESS = 0.003;     // jasność gwiazd Galaktyki widzianych z jej wnętrza (pas Drogi Mlecznej na niebie)
-function mwDiskTexture(pos, col) {
-  const W = 1024, S = MW_DISK_SIZE_LY, acc = new Float32Array(W * W * 3);
-  for (let i = 0; i < pos.length; i += 3) {
-    const px = Math.floor((pos[i] / S + 0.5) * W), py = Math.floor((pos[i + 2] / S + 0.5) * W);
-    if (px < 0 || py < 0 || px >= W || py >= W) continue;
-    const k = (py * W + px) * 3;
-    acc[k] += col[i]; acc[k + 1] += col[i + 1]; acc[k + 2] += col[i + 2];
-  }
-  const [canvas, ctx] = makeCanvas(W, W);
-  const img = ctx.createImageData(W, W);
-  for (let j = 0; j < W * W; j++) {
-    const top = Math.max(acc[j * 3], acc[j * 3 + 1], acc[j * 3 + 2], 1e-6), k = 255 * (1 - Math.exp(-top * 0.9)) / top;      // ściszamy jasność, ale zostawiamy barwę
-    for (let c = 0; c < 3; c++) img.data[j * 4 + c] = acc[j * 3 + c] * k;
-    img.data[j * 4 + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  const [glow, gctx] = makeCanvas(W / 4, W / 4);              // rozmyta poświata (miliardy gwiazd między punktami)
-  gctx.filter = 'blur(2px)';
-  gctx.drawImage(canvas, 0, 0, W / 4, W / 4);
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = 0.8;
-  ctx.drawImage(glow, 0, 0, W, W);
-  return canvasTexture(canvas);
+const MW_DISK_TEX = cosmosTexture('droga_mleczna.webp'), MW_BAND_TEX = cosmosTexture('pas_drogi_mlecznej.webp', true);
+const mwDiskU = { map: { value: MW_DISK_TEX }, uA: { value: 0 }, uNear: { value: 1 } };
+function mwDiskMaterial(w) {
+  return new THREE.ShaderMaterial({
+    uniforms: { map: mwDiskU.map, uA: mwDiskU.uA, uNear: mwDiskU.uNear, uW: { value: w } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: `#include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec2 vU; varying vec3 vW, vN;
+      void main() { vU = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0)); gl_Position = projectionMatrix * viewMatrix * w;
+      #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `#include <common>
+      #include <logdepthbuf_pars_fragment>
+      uniform sampler2D map; uniform float uA, uW, uNear; varying vec2 vU; varying vec3 vW, vN;
+      float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 d = vW - cameraPosition; float l = length(d), c = abs(dot(d / l, vN));
+        vec3 col = texture2D(map, vU).rgb;
+        float fw = length(fwidth(vU)) * 2048.0, k = 0.0, a = 0.55; vec2 q = vU * 420.0;      // z bliska: drobniejsze obłoki, których nie ma w obrazie
+        for (int i = 0; i < 4; i++) { k += (n2(q) - 0.5) * a * (1.0 - smoothstep(0.35, 1.1, fw * float(1 << i) * 0.2)); q = q * 2.03 + 17.7; a *= 0.7; }
+        col *= mix(0.55, 1.0, smoothstep(0.02, 0.6, fw)) * max(0.0, 1.0 + 1.9 * k) * min(2.0, inversesqrt(max(c, 0.12)));
+        col = pow(min(col, vec3(1.0)), vec3(0.4545));                   // sumowanie warstw w jasności ekranu – bez białych plam
+        gl_FragColor = vec4(col * uA * uW * smoothstep(0.05, uNear, l), 1.0);
+      }`, toneMapped: false,
+  });
 }
 
 const mw = (() => {
   const rnd = seededRandom('milkyway'), gauss = gaussian(rnd);
-  const pos = [], col = [];
-  const add = (x, y, z, r, g, b) => { pos.push(x, y, z); col.push(r * MW_BRIGHTNESS, g * MW_BRIGHTNESS, b * MW_BRIGHTNESS); };
-  const B = Math.tan(12 * DEG);                         // skok ramion spiralnych (12°)
-  for (let i = 0; i < MW_POINTS; i++) {
-    const u = rnd();
-    if (u < 0.17) {                                     // zgrubienie centralne i poprzeczka
-      const bar = rnd() < 0.5;
-      const x = gauss() * (bar ? 6000 : 2600), z = gauss() * (bar ? 1500 : 2600), y = gauss() * 1000;
-      const k = 0.7 + rnd() * 0.3;
-      const c = Math.cos(0.45), s2 = Math.sin(0.45);
-      add(x * c - z * s2, y, x * s2 + z * c, k, k * 0.82, k * 0.55);
-    } else if (u < 0.82) {                              // 4 ramiona spiralne (Perseusza, Strzelca, Tarczy–Centaura, Węgielnicy)
-      const arm = Math.floor(rnd() * 4);
-      const r = 4500 + Math.min(48000, -Math.log(1 - rnd() * 0.98) * 12000);
-      const th = Math.log(r / 4500) / B + arm * Math.PI / 2 + gauss() * 0.11;
-      const spread = 700 + r * 0.03;
-      const x = Math.cos(th) * r + gauss() * spread, z = Math.sin(th) * r + gauss() * spread, y = gauss() * (300 + r * 0.004);
-      const pink = rnd() < 0.04, k = 0.55 + rnd() * 0.45;
-      if (pink) add(x, y, z, 1, 0.45, 0.7); else add(x, y, z, k * 0.75, k * 0.85, k);
-    } else {                                            // dysk między ramionami
-      const r = -Math.log(1 - rnd() * 0.99) * 11000, th = rnd() * Math.PI * 2;
-      const k = 0.35 + rnd() * 0.35;
-      add(Math.cos(th) * r, gauss() * 500, Math.sin(th) * r, k, k * 0.92, k * 0.8);
+  const geo = new THREE.BufferGeometry(), pos = new Float32Array(MW_POINTS * 3), col = new Float32Array(MW_POINTS * 3);
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setDrawRange(0, 0);
+  // gwiazdy losowane z obrazu dysku (jaśniejsze miejsce = więcej gwiazd) – po kawałku, żeby nic się nie zacięło
+  const sow = { n: 0, cdf: null, px: null, N: 512 };
+  const sowStep = () => {
+    if (sow.n >= MW_POINTS || !MW_DISK_TEX.image) return;
+    const N = sow.N;
+    if (!sow.cdf) {
+      const [cv, g] = makeCanvas(N, N); g.drawImage(MW_DISK_TEX.image, 0, 0, N, N);
+      sow.px = g.getImageData(0, 0, N, N).data; sow.cdf = new Float64Array(N * N + 1);
+      for (let k = 0; k < N * N; k++) { const v = (sow.px[k * 4] + sow.px[k * 4 + 1] + sow.px[k * 4 + 2]) / 765; sow.cdf[k + 1] = sow.cdf[k] + (v > 0.03 ? Math.pow(v, 1.5) : 0); }
+      return;
     }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  // im bliżej środka, tym gęściej leżą punkty – tam są ciemniejsze i cieplejsze, więc centrum świeci na złoto, a nie jest białą plamą
-  const colP = new Float32Array(col.length);
-  for (let i = 0; i < pos.length; i += 3) {
-    const r = Math.hypot(pos[i], pos[i + 2]), t = THREE.MathUtils.smoothstep(r, 1000, 14000), k = 0.007 + 0.993 * Math.pow(Math.min(1, r / 27000), 2.4);
-    col[i + 1] *= 0.80 + 0.20 * t; col[i + 2] *= 0.50 + 0.50 * t;
-    for (let c = 0; c < 3; c++) colP[i + c] = col[i + c] * k;
-  }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colP, 3));
+    const tot = sow.cdf[N * N], a0 = sow.n, a1 = Math.min(MW_POINTS, a0 + 6000);
+    for (let q = a0; q < a1; q++) {
+      const x = rnd() * tot; let lo = 0, hi = N * N;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (sow.cdf[m] <= x) lo = m; else hi = m; }
+      const X = ((lo % N) + rnd()) / N - 0.5, Z = (Math.floor(lo / N) + rnd()) / N - 0.5, r = Math.hypot(X, Z) * MW_DISK_SIZE_LY, k = q * 3;
+      pos[k] = X * MW_DISK_SIZE_LY; pos[k + 2] = Z * MW_DISK_SIZE_LY; pos[k + 1] = gauss() * (320 + 2300 * Math.exp(-((r / 5200) ** 2)));
+      const mx = Math.max(sow.px[lo * 4], sow.px[lo * 4 + 1], sow.px[lo * 4 + 2], 1), b = MW_BRIGHTNESS * Math.min(2.2, 0.16 * Math.pow(1 - rnd(), -0.55));
+      for (let c = 0; c < 3; c++) col[k + c] = b * (0.35 + 0.65 * Math.pow(sow.px[lo * 4 + c] / mx, 1.6));
+    }
+    for (const at of [geo.attributes.position, geo.attributes.color]) { at.addUpdateRange(a0 * 3, (a1 - a0) * 3); at.needsUpdate = true; }
+    sow.n = a1; geo.setDrawRange(0, a1);
+    if (a1 === MW_POINTS) sow.cdf = sow.px = null;
+  };
+  geo.attributes.position.onUpload(function () { this.clearUpdateRanges(); }); geo.attributes.color.onUpload(function () { this.clearUpdateRanges(); });
   const galaxy = new THREE.Group();
-  const galUniforms = { uGal: { value: 1 } };                       // 1 = gwiazdy, 0 = sam obraz dysku (z daleka)
-  const stars = new THREE.Points(geo, skyPointsMaterial(1.8, { key: 'gal', uniforms: galUniforms, head: 'uniform float uGal;\n', body: 'vFade *= uGal;' }));
+  const galUniforms = { uGal: { value: 1 } };
+  const stars = new THREE.Points(geo, skyPointsMaterial(1.7, { key: 'gal', uniforms: galUniforms, head: 'uniform float uGal;\n', body: 'vFade *= uGal;' }));
   stars.frustumCulled = false;
-  const bulge = makeGlowSprite(0xffd8a0, 14000, 0.35, softGlowTexture);
-  const disk = new THREE.Mesh(new THREE.PlaneGeometry(MW_DISK_SIZE_LY, MW_DISK_SIZE_LY).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
-    map: mwDiskTexture(pos, col), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, opacity: 0.35,
-  }));
+  const bulge = makeGlowSprite(0xffd8a0, 15000, 0.22, softGlowTexture);
+  const disk = new THREE.Group();
+  for (const [y, w] of [[0, 0.62], [420, 0.24], [-420, 0.24]]) {            // trzy warstwy – dysk ma grubość
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(MW_DISK_SIZE_LY, MW_DISK_SIZE_LY).rotateX(-Math.PI / 2), mwDiskMaterial(w));
+    m.position.y = y; m.frustumCulled = false; disk.add(m);
+  }
   galaxy.add(disk, stars, bulge);
   mode7Group.add(galaxy);
 
@@ -6324,12 +6296,12 @@ const mw = (() => {
     body: `float rn = length(position / uR);
         float frac = min(1.0, uDisp / dens);
         float de = distance(wp.xyz, cameraPosition);
-        vFade *= uAlpha * uGain * clamp((frac - rank) / (0.05 * frac + 1e-5), 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.0, rn)) * clamp(pow(1.5 / de, 1.3), 0.04, 1.0);
+        vFade *= uAlpha * uGain * clamp((frac - rank) / (0.05 * frac + 1e-5), 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.0, rn)) * mix(clamp(pow(1.8 / de, 1.2), 0.05, 1.0), 0.62, smoothstep(60.0, 900.0, de));
         sizeK = 1.0 + 1.2 * clamp(1.0 - de / 1.2, 0.0, 1.0);`,
   };
   const nrnd = seededRandom('mwnear3');
   const tints = [[1, 0.72, 0.5], [1, 0.9, 0.75], [1, 0.97, 0.92], [0.92, 0.95, 1], [0.72, 0.82, 1]];
-  const sets = [{ size: 1.7, p: [], c: [], r: [], d: [] }, { size: 3.2, p: [], c: [], r: [], d: [] }];   // zwykłe i jasne
+  const sets = [{ size: 1.7, p: [], c: [], r: [], d: [] }, { size: 2.7, p: [], c: [], r: [], d: [] }];   // zwykłe i jasne
   // gęstość: prawdziwa do MW_NEAR_REAL_LY, dalej maleje płynnie jak (R0/r)^MW_NEAR_SLOPE; w pionie dysk (wysokość skali Hz).
   // Losujemy dokładnie z tego rozkładu (odległość z tablicy, potem wysokość), bez warstw – nigdzie nie ma skoku gęstości.
   const Hz = 300, R0 = MW_NEAR_REAL_LY, RN = MW_NEAR_RADIUS_LY;           // grubość dysku (wysokość skali) ~300 lat św.
@@ -6347,9 +6319,9 @@ const mw = (() => {
     const r = (lo + (x - cdf[lo]) / (cdf[hi] - cdf[lo] || 1)) / NB * RN;
     const au = -Hz / r * Math.log(1 - nrnd() * (1 - Math.exp(-r / Hz)));  // |u| z rozkładu ~exp(-r|u|/Hz)
     const u = Math.min(1, au) * (nrnd() < 0.5 ? -1 : 1), th = nrnd() * Math.PI * 2, q = Math.sqrt(1 - u * u);
-    const set = sets[nrnd() < 0.012 ? 1 : 0];
+    const set = sets[nrnd() < 0.006 ? 1 : 0];
     set.p.push(r * q * Math.cos(th), r * u, r * q * Math.sin(th));
-    const t = tints[Math.floor(nrnd() * tints.length)], b = set === sets[1] ? 0.7 + nrnd() * 0.3 : 0.3 + nrnd() * 0.7;
+    const t = tints[Math.floor(nrnd() * tints.length)], b = set === sets[1] ? 0.12 + nrnd() * nrnd() * 0.88 : Math.min(0.8, 0.011 * Math.pow(1 - nrnd(), -0.72));
     set.c.push(t[0] * b, t[1] * b, t[2] * b);
     set.r.push(nrnd()); set.d.push(MW_STAR_DENSITY * fR(r) * Math.exp(-Math.abs(r * u) / Hz));
   }
@@ -6380,12 +6352,9 @@ const mw = (() => {
   // pas Drogi Mlecznej i jasne centrum na niebie (gdy jesteś w środku Galaktyki)
   const band = new THREE.Group();
   const BR = MW_SKY_M * 0.9;
-  const bandMesh = new THREE.Mesh(new THREE.CylinderGeometry(BR, BR, 2 * BR * Math.tan(14 * DEG), 128, 1, true),
-    new THREE.MeshBasicMaterial({ map: makeMilkyWayBandTexture(), transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const bandMesh = new THREE.Mesh(new THREE.SphereGeometry(BR, 96, 24, 0, Math.PI * 2, 58 * DEG, 64 * DEG),
+    new THREE.MeshBasicMaterial({ map: MW_BAND_TEX, transparent: true, opacity: 0, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending }));
   band.add(bandMesh);
-  const core = makeGlowSprite(0xffe2b0, 2 * BR * Math.tan(10 * DEG), 0, softGlowTexture);
-  core.position.set(0, 0, -BR);
-  band.add(core);
   mode7Group.add(band);
 
   // Układ Słoneczny (jednostki: j.a.) i obłok Oorta
@@ -6396,6 +6365,24 @@ const mw = (() => {
   solar.add(earthOrbit);
   const oort = starPoints(3000, 'mwoort', (v, r) => v.normalize().multiplyScalar(2000 + 98000 * Math.sqrt(r())), [0.7, 0.8, 1]);
   solar.add(oort);
+  // planety: kulki z prawdziwą powierzchnią na swoich orbitach (z daleka powiększone, żeby było je widać) i podpisy
+  const planets = [];
+  const orbitAng = { mercury: 2.3, venus: 4.1, mars: 1.15, jupiter: 5.35, saturn: 0.35, uranus: 2.9, neptune: 4.55, pluto: 1.75, earth: 0 };
+  for (const b of BODIES) if (orbitAng[b.id] !== undefined) {
+    if (b.id === 'pluto') solar.add(makeCircleLineXZ(b.au, 256, b.color, 0.35));
+    const v = buildVisual(b, 1), g = new THREE.Group(), a = orbitAng[b.id], label = makeLabel(b.name);
+    g.add(v.group); g.position.set(Math.cos(a) * b.au, 0, Math.sin(a) * b.au); g.visible = label.visible = false;
+    g.traverse(o => { o.frustumCulled = false; });
+    g.traverse(o => { const m = o.material; if (m && m.map && m.emissive) { m.emissive.setHex(0xffffff); m.emissiveMap = m.map; m.emissiveIntensity = 0.42; if (b.id === 'earth') { m.emissive.setHex(0x4a9cff); m.emissiveIntensity = 1.5; } } });
+    solar.add(g); mode7Group.add(label);
+    if (b.id === 'earth') g.position.copy(mwEarthDir);
+    planets.push({ b, g, spin: v.group, label, R: b.radiusKm / KM_PER_AU, a });
+  }
+  // pas planetoid (między Marsem a Jowiszem) i pas Kuipera (za Neptunem)
+  const belt = (n, a0, a1, h, col) => starPoints(n, 'pas' + a0, (v, rr) => { const q = rr() * 6.2832, d = a0 + (a1 - a0) * (rr() + rr()) / 2; return v.set(Math.cos(q) * d, (rr() - 0.5) * h * d, Math.sin(q) * d); }, col);
+  const belts = [belt(2600, 2.1, 3.4, 0.09, [0.75, 0.68, 0.58]), belt(3400, 31, 52, 0.16, [0.55, 0.66, 0.8])];
+  solar.add(...belts);
+  const beltLabels = [[makeLabel($t('Pas planetoid')), 2.75, 3.6], [makeLabel($t('Pas Kuipera')), 42, 0.9]].map(([label, au, a]) => { label.visible = false; mode7Group.add(label); return { label, au, a }; });
   const sunMesh = new THREE.Mesh(sphereGeometryHi, makePlanetMaterial(BODIES[0]));
   sunMesh.scale.setScalar(SUN_R_AU);
   solar.add(sunMesh, makeCorona(SUN_R_AU));
@@ -6403,7 +6390,8 @@ const mw = (() => {
 
   // Ziemia i Księżyc (osobno, bez przenikania – oświetla je Słońce)
   const earthSys = new THREE.Group();
-  earthSys.add(new THREE.PointLight(0xfff4e8, 2.6, 0, 0));          // światło Słońca (w środku układu)
+  const sunLight = new THREE.PointLight(0xfff4e8, 2.6, 0, 0);        // światło Słońca (w środku układu; zawsze włączone)
+  mode7Group.add(sunLight);
   const earthPivot = new THREE.Group();
   const earth = buildVisual(BODIES.find(b => b.id === 'earth'), EARTH_R_AU);
   earthPivot.add(earth.group);
@@ -6424,9 +6412,10 @@ const mw = (() => {
     neptune: makeLabel($t('Orbita Neptuna')),
   };
   for (const l of Object.values(labels)) mode7Group.add(l);
-  const matsOf = g => { const m = []; g.traverse(o => { if (o.material) { o.material.transparent = true; o.material.userData.baseOpacity = o.material.opacity; m.push(o.material); } }); return m; };
-  return { galaxy, stars, galUniforms, disk, near, nearUniforms, named, band, bandMesh, core, solar, earthOrbit, oort, sunMesh, earthSys, earthPivot, earth: earth.group, moon: moon.group,
-    marker, earthMarker, labels, nep, mats: { glow: [disk.material, bulge.material], solar: matsOf(solar) } };
+  const inPlanet = o => { for (let q = o; q; q = q.parent) if (planets.some(e => e.g === q)) return true; return false; };
+  const matsOf = g => { const m = []; g.traverse(o => { if (o.material && !inPlanet(o)) { o.material.transparent = true; o.material.userData.baseOpacity = o.material.opacity; m.push(o.material); } }); return m; };
+  return { planets, belts, beltLabels, galaxy, stars, galUniforms, sowStep, sunLight, disk, near, nearUniforms, named, band, bandMesh, solar, earthOrbit, oort, sunMesh, earthSys, earthPivot, earth: earth.group, moon: moon.group,
+    marker, earthMarker, labels, nep, mats: { glow: [bulge.material], solar: matsOf(solar) } };
 })();
 for (const m of mw.mats.glow) m.userData.baseOpacity = m.opacity;
 
@@ -6438,211 +6427,30 @@ for (const m of mw.mats.glow) m.userData.baseOpacity = m.opacity;
 //   Punkt zoomu: człowiek → (Ziemia schodzi w dół, widać jej krzywiznę) → środek Ziemi → Słońce → Galaktyka.
 // =====================================================================
 const J_EARTH_R = 6.371e6;
-// mgła powietrza nad dalekim gruntem (w dzień) i drobne szczegóły gruntu z bliska – dopisywane do materiałów Ziemi
-function jHazeShader(mat, U, detail) {
-  mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLP;\nvarying float vVD;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\n  vLP = position;\n  vVD = -mvPosition.z;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vLP; varying float vVD;
-      uniform float uDetail; uniform vec3 uHaze; uniform float uHazeK; uniform float uDay;
-      float jH(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
-      float jN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(jH(i), jH(i + vec2(1.0, 0.0)), f.x), mix(jH(i + vec2(0.0, 1.0)), jH(i + vec2(1.0, 1.0)), f.x), f.y); }
-      float jDetail(vec2 p) {
-        float fw = max(length(fwidth(p)), 1e-3), k = 0.0, wl = 24000.0;
-        for (int i = 0; i < 10; i++) { k += (jN(p / wl + float(i) * 7.31) - 0.5) * 0.34 * smoothstep(3.0, 8.0, wl / fw); wl *= 0.5; }
-        return k;
-      }`);
-    if (detail) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      { float k = jDetail(vLP.xz) * uDetail; diffuseColor.rgb *= vec3(1.0 + k * 1.1, 1.0 + k, 1.0 + k * 0.8); }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
-      gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, (1.0 - exp(-vVD * uHazeK)) * uDay);`);
-  };
-  mat.customProgramCacheKey = () => 'jhaze' + (detail ? 'd' : '');
-  mat.needsUpdate = true;
-}
-const J_ATMO_VERTEX = `
-#include <common>
-#include <logdepthbuf_pars_vertex>
-varying vec3 vW;
-void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vW = w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
-  #include <logdepthbuf_vertex>
-}`;
-// rozpraszanie Rayleigha: niebieskie światło rozprasza się mocniej; gęstość powietrza maleje wykładniczo z wysokością.
-// Odległości liczone względem środka Ziemi z wartości podanych z JS (podwójna precyzja) – działa i przy 1 m = 1 m.
-const J_ATMO_FRAGMENT = `
-#include <common>
-#include <logdepthbuf_pars_fragment>
-uniform vec3 uUp, uSun;
-uniform float uRh, uR, uHs, uCG, uCA, uI;
-varying vec3 vW;
-void main() {
-  #include <logdepthbuf_fragment>
-  vec3 d = normalize(vW - cameraPosition);
-  float b = uRh * dot(d, uUp);
-  float da = b * b - uCA;
-  if (da <= 0.0) discard;
-  float sq = sqrt(da);
-  float t0 = max(0.0, -b - sq), t1 = -b + sq;
-  float dg = b * b - uCG;
-  if (b < 0.0 && dg > 0.0) t1 = min(t1, max(t0, -b - sqrt(dg)));
-  if (t1 <= t0) discard;
-  const int N = 12;
-  float len = t1 - t0;
-  vec3 beta = vec3(0.16, 0.37, 0.85);
-  vec3 sum = vec3(0.0);
-  float od = 0.0;
-  for (int i = 0; i < N; i++) {
-    float fa = float(i) / float(N), fb = float(i + 1) / float(N);
-    float ta = t0 + len * fa * fa, tb = t0 + len * fb * fb;          // gęściej blisko oka (tam powietrze jest gęste)
-    vec3 p = uUp * uRh + d * (0.5 * (ta + tb));
-    float r = length(p);
-    float dens = exp(-max(0.0, r - uR) / uHs) * (tb - ta) / uHs;
-    float lit = smoothstep(-0.12, 0.08, dot(p / r, uSun));
-    sum += (exp(-beta * od) - exp(-beta * (od + dens))) * lit;      // światło rozproszone na tym odcinku i osłabione po drodze
-    od += dens;
-  }
-  float mu = dot(d, uSun);
-  vec3 col = sum * 0.75 * (1.0 + mu * mu) * uI;
-  col = 1.0 - exp(-col * 1.3);
-  gl_FragColor = vec4(col, exp(-0.45 * od));
-}`;
-// Próbnik kuli Ziemi: kierunek (z jej środka) → współrzędne tekstury i kolor. Model ma własny układ tekstury,
-// więc szukamy trójkąta, przez który przechodzi ten kierunek (kosze wg kierunku przyspieszają szukanie).
-function makeGlobeSampler(root) {
-  let mesh = null;
-  root.traverse(o => { if (!mesh && o.isMesh && o.geometry.attributes.uv && o.material.map && o.material.map.image) mesh = o; });
-  if (!mesh) return null;
-  root.updateMatrixWorld(true);
-  const M = new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(mesh.matrixWorld);
-  const g = mesh.geometry, P = g.attributes.position, U = g.attributes.uv, I = g.index;
-  const vp = new Float32Array(P.count * 3), v = new THREE.Vector3();
-  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); vp[i * 3] = v.x; vp[i * 3 + 1] = v.y; vp[i * 3 + 2] = v.z; }
-  const nT = (I ? I.count : P.count) / 3, tri = new Uint32Array(nT * 3);
-  for (let k = 0; k < nT * 3; k++) tri[k] = I ? I.getX(k) : k;
-  const BW = 96, BH = 48, bins = Array.from({ length: BW * BH }, () => []);
-  const binOf = (x, y, z) => {
-    const l = Math.hypot(x, y, z) || 1;
-    const bi = Math.min(BH - 1, Math.floor(Math.acos(Math.max(-1, Math.min(1, y / l))) / Math.PI * BH));
-    return [bi, Math.floor((Math.atan2(z, x) + Math.PI) / (2 * Math.PI) * BW) % BW];
-  };
-  for (let t = 0; t < nT; t++) {
-    let x = 0, y = 0, z = 0;
-    for (let k = 0; k < 3; k++) { const j = tri[t * 3 + k] * 3; x += vp[j]; y += vp[j + 1]; z += vp[j + 2]; }
-    const [bi, bj] = binOf(x, y, z);
-    bins[bi * BW + bj].push(t);
-  }
-  const out = { u: 0, v: 0 };
-  const hit = (t, dx, dy, dz) => {                      // promień ze środka (Möller–Trumbore)
-    const a = tri[t * 3] * 3, b = tri[t * 3 + 1] * 3, c = tri[t * 3 + 2] * 3;
-    const e1x = vp[b] - vp[a], e1y = vp[b + 1] - vp[a + 1], e1z = vp[b + 2] - vp[a + 2];
-    const e2x = vp[c] - vp[a], e2y = vp[c + 1] - vp[a + 1], e2z = vp[c + 2] - vp[a + 2];
-    const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
-    const det = e1x * px + e1y * py + e1z * pz;
-    if (Math.abs(det) < 1e-12) return false;
-    const inv = 1 / det, tx = -vp[a], ty = -vp[a + 1], tz = -vp[a + 2];
-    const bu = (tx * px + ty * py + tz * pz) * inv;
-    if (bu < -1e-6 || bu > 1 + 1e-6) return false;
-    const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
-    const bv = (dx * qx + dy * qy + dz * qz) * inv;
-    if (bv < -1e-6 || bu + bv > 1 + 1e-6) return false;
-    if ((e2x * qx + e2y * qy + e2z * qz) * inv <= 0) return false;
-    const ia = tri[t * 3], ib = tri[t * 3 + 1], ic = tri[t * 3 + 2], w = 1 - bu - bv;
-    out.u = U.getX(ia) * w + U.getX(ib) * bu + U.getX(ic) * bv;
-    out.v = U.getY(ia) * w + U.getY(ib) * bu + U.getY(ic) * bv;
-    return true;
-  };
-  let last = 0;
-  function uvAt(d) {
-    if (hit(last, d.x, d.y, d.z)) return out;
-    const [bi, bj] = binOf(d.x, d.y, d.z);
-    const wide = bi <= 1 || bi >= BH - 2;
-    for (let i = Math.max(0, bi - 1); i <= Math.min(BH - 1, bi + 1); i++) {
-      for (let jj = wide ? 0 : -1; jj <= (wide ? BW - 1 : 1); jj++) {
-        const j = wide ? jj : (bj + jj + BW) % BW;
-        for (const t of bins[i * BW + j]) if (hit(t, d.x, d.y, d.z)) { last = t; return out; }
-      }
-    }
-    return null;
-  }
-  // piksele tekstury (kolor w danym miejscu)
-  const map = mesh.material.map, img = map.image;
-  const TW = Math.min(2048, img.width), TH = Math.min(2048, img.height);
-  const [cv, ctx] = makeCanvas(TW, TH);
-  ctx.drawImage(img, 0, 0, TW, TH);
-  const px = ctx.getImageData(0, 0, TW, TH).data;
-  function colorAt(u, v, res) {
-    u = u - Math.floor(u); v = v - Math.floor(v);
-    if (map.flipY) v = 1 - v;
-    const x = u * TW - 0.5, y = v * TH - 0.5, x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
-    for (let c = 0; c < 3; c++) {
-      const g2 = (xx, yy) => px[((Math.min(TH - 1, Math.max(0, yy)) * TW) + ((xx % TW + TW) % TW)) * 4 + c];
-      res[c] = (g2(x0, y0) * (1 - fx) + g2(x0 + 1, y0) * fx) * (1 - fy) + (g2(x0, y0 + 1) * (1 - fx) + g2(x0 + 1, y0 + 1) * fx) * fy;
-    }
-    return res;
-  }
-  return { uvAt, colorAt, map, mesh };
-}
+// podpisy na Ziemi: nazwa, szerokość i długość geograficzna, od – do jakiej wysokości [km] widać podpis, ważność
+const J_PLACES = [
+  [$t('Molo w Kołobrzegu'), 54.1892, 15.5629, 0.25, 6, 5], [$t('Kołobrzeg – tu stoisz'), 54.1762, 15.5763, 4, 2600, 9], [$t('Latarnia morska'), 54.1866, 15.5548, 0.2, 2.2, 3],
+  ['Grzybowo', 54.155, 15.487, 7, 45, 2], ['Ustronie Morskie', 54.214, 15.756, 7, 60, 2], ['Koszalin', 54.194, 16.172, 25, 260, 4], ['Białogard', 54.007, 15.987, 22, 150, 3], [$t('Morze Bałtyckie'), 54.62, 15.35, 30, 900, 6],
+  ['Szczecin', 53.428, 14.553, 60, 620, 5], ['Gdańsk', 54.352, 18.646, 90, 900, 6], ['Poznań', 52.406, 16.925, 110, 800, 4], ['Berlin', 52.52, 13.405, 110, 3200, 6], [$t('Bornholm'), 55.13, 14.92, 60, 420, 3],
+  [$t('Warszawa'), 52.23, 21.012, 180, 3600, 8], ['Kraków', 50.062, 19.94, 240, 1300, 4], ['Wrocław', 51.108, 17.038, 200, 900, 3], [$t('Kopenhaga'), 55.676, 12.568, 160, 1700, 4], [$t('Sztokholm'), 59.329, 18.069, 420, 3600, 5], [$t('Praga'), 50.075, 14.437, 300, 1500, 3],
+  [$t('Londyn'), 51.507, -0.128, 800, 9000, 7], [$t('Paryż'), 48.857, 2.352, 800, 6500, 6], [$t('Rzym'), 41.903, 12.496, 900, 9000, 6], [$t('Madryt'), 40.417, -3.704, 1300, 9000, 5], [$t('Moskwa'), 55.756, 37.617, 1100, 11000, 6], [$t('Oslo'), 59.913, 10.752, 600, 2600, 3],
+  [$t('Kijów'), 50.45, 30.523, 800, 4000, 4], [$t('Ateny'), 37.984, 23.728, 1200, 6000, 4], [$t('Stambuł'), 41.008, 28.978, 1200, 7000, 4], [$t('Kair'), 30.044, 31.236, 2200, 15000, 5], [$t('Polska'), 52.0, 19.3, 3600, 21000, 8],
+];
 const J_LOG_MAX = Math.log10(M_PER_LY / J_SCALE_START_M);        // 1 m w goglach = J_SCALE_START_M m naprawdę
 const J_LOG_MIN = -10.85;                                          // koniec: cały obserwowalny Wszechświat (93 mld lat św.) ~1,3 m przed Tobą
 const J_BELOW_FROM = 8.7, J_BELOW_TO = 9.15;                      // tu punkt centralny przechodzi z człowieka na całą Ziemię
 const J_MOON_L = Math.log10(Math.hypot(MW_DISTANCE_M, 0.15) * M_PER_LY / 384400e3);   // tu mijasz Księżyc
-const J_CITY_UNTIL = J_MOON_L + Math.log10(2);                    // do tego miejsca (połowa drogi do Księżyca) widać Tokio
 const J_COSMOS_LOG = Math.log10(MODE5_SCALE_MAX * 1e-6);             // dalej: pełna scena z Trybu 5 (galaktyki, sieć, tło)
 state.journey = false;
 const journey = (() => {
   const layer = new THREE.Group();                                // powierzchnia: jednostki = metry, (0,0,0) = stopy człowieka
   mode7Group.add(layer);
-  // grunt: czasza kuli (promień Ziemi) – gęsta siatka blisko człowieka, rzadsza dalej. Kolory bierze z tej samej
-  // tekstury co kula Ziemi (wypalane przy pierwszym wejściu, journeyPrepare), więc przy oddalaniu grunt płynnie
-  // przechodzi w Ziemię; z bliska dochodzą drobne szczegóły (szum w kilku skalach).
-  // czasza sięga ok. 3800 km od człowieka (A = 0,6 rad) – dalej niż horyzont, aż Ziemia jest mała; tekstura ma
-  // nieliniowe współrzędne (CAP_P), więc blisko człowieka jest szczegółowa, a przy brzegu rzadsza
-  const A = 0.6, NR = 140, NS = 160, CAP_W = J_EARTH_R * Math.sin(A), CAP_P = 0.6;
-  const pos = [], col = [], uv = [], idx = [];
-  const c = new THREE.Color(), c2 = new THREE.Color();
+  // prawdziwa Ziemia (Kołobrzeg → Polska → Europa → cała planeta) – modes/journey-earth.js, wczytywana przy wejściu
   const EV = new THREE.Vector3(J_EVEREST_POS_M[0], 0, J_EVEREST_POS_M[1]);   // Everest: za Tobą, w prawo
-  const vtx = (x, y, z) => {
-    pos.push(x, y, z);
-    const rho = Math.hypot(x, z), rq = Math.pow(rho / CAP_W, CAP_P);
-    uv.push(rho > 0 ? 0.5 + 0.5 * x / rho * rq : 0.5, rho > 0 ? 0.5 + 0.5 * z / rho * rq : 0.5);
-    const dEv = Math.hypot(x - EV.x, z - EV.z);
-    c.setRGB(1, 1, 1);
-    if (dEv < 40000) c.lerp(c2.setRGB(0.85, 0.8, 0.75), 1 - dEv / 40000);   // Himalaje: skały
-    col.push(c.r, c.g, c.b);
-  };
-  vtx(0, 0, 0);
-  for (let i = 1; i <= NR; i++) {
-    const a = A * Math.pow(i / NR, 2.2);
-    for (let j = 0; j < NS; j++) {
-      const f = j / NS * Math.PI * 2;
-      vtx(J_EARTH_R * Math.sin(a) * Math.cos(f), J_EARTH_R * (Math.cos(a) - 1), J_EARTH_R * Math.sin(a) * Math.sin(f));
-    }
-  }
-  for (let j = 0; j < NS; j++) idx.push(0, 1 + (j + 1) % NS, 1 + j);
-  for (let i = 1; i < NR; i++) for (let j = 0; j < NS; j++) {
-    const a0 = 1 + (i - 1) * NS + j, a1 = 1 + (i - 1) * NS + (j + 1) % NS, b0 = a0 + NS, b1 = a1 + NS;
-    idx.push(a0, a1, b0, a1, b1, b0);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const skyU = { uDetail: { value: 1 }, uHaze: { value: new THREE.Color(0.72, 0.8, 0.9) }, uHazeK: { value: 0 }, uDay: { value: 1 } };
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0x8a8a6a, vertexColors: true, roughness: 0.92, metalness: 0, transparent: true,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  jHazeShader(groundMat, skyU, true);
-  const ground = new THREE.Mesh(geo, groundMat);
-  ground.frustumCulled = false;
-  ground.renderOrder = -1;
-  layer.add(ground, new THREE.HemisphereLight(0xcfe4ff, 0x5a6a4a, 0.55));
+  const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x6a7a5a, 1.1);
+  mode7Group.add(hemi);                                           // (światła zawsze włączone – zmiana ich liczby zacinałaby obraz)
+  // miękki cień na ziemi pod człowiekiem, autobusem i wieżą
+  const shadowTex = (() => { const [cv, g] = makeCanvas(128, 128), q = g.createRadialGradient(64, 64, 4, 64, 64, 62); q.addColorStop(0, 'rgba(0,0,0,.75)'); q.addColorStop(0.5, 'rgba(0,0,0,.42)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return canvasTexture(cv); })();
   // obiekty w prawdziwej wielkości (modele z Trybu 6)
   const drop = d => J_EARTH_R * (Math.cos(d / J_EARTH_R) - 1);       // krzywizna: ile grunt opada na odległość d
   const put = (id, x, z, yaw = 0) => {
@@ -6651,6 +6459,12 @@ const journey = (() => {
     const g = new THREE.Group();
     g.add(m);
     m.traverse(o => { o.frustumCulled = false; });
+    const sz = { human: [0.62, 0.5], bus: [3.4, 12.6], eiffel: [150, 150] }[id];
+    let shadow = null;
+    if (sz) {
+      shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, opacity: id === 'eiffel' ? 0.5 : 0.85 }));
+      shadow.scale.set(sz[0], 1, sz[1]); shadow.rotation.y = yaw; shadow.renderOrder = -2; shadow.frustumCulled = false; layer.add(shadow);
+    }
     g.scale.setScalar(def.sizeM);
     g.position.set(x, drop(Math.hypot(x, z)), z);
     g.rotation.y = yaw;
@@ -6658,26 +6472,9 @@ const journey = (() => {
     const label = makeLabel(`${def.name} · ${def.sizeText}`);
     label.material.depthTest = false; label.renderOrder = 40;
     mode7Group.add(label);
-    return { def, g, label, mixer: m.userData.mixer || null, top: def.sizeM };
+    return { def, g, label, shadow, mixer: m.userData.mixer || null, top: def.sizeM };
   };
   const items = [put('human', 0, 0, Math.PI), put('bus', J_BUS_POS_M[0], J_BUS_POS_M[1], 0.4), put('eiffel', J_EIFFEL_POS_M[0], J_EIFFEL_POS_M[1], 0.3), put('everest', EV.x, EV.z, 0)];
-  // Ziemia (model z teksturą) – zastępuje Ziemię z Trybu 7; ląd u góry
-  const earthV = buildVisual(BODIES.find(b => b.id === 'earth'), 1), earth = earthV.group;
-  for (const m of earthV.materials || []) jHazeShader(m, skyU, false);
-  const earthWrap = new THREE.Group();
-  earthWrap.add(earth);
-  mode7Group.add(earthWrap);
-  // atmosfera: powłoka nad Ziemią; jej kolor liczy shader (rozpraszanie światła w powietrzu wzdłuż promienia wzroku):
-  // z dołu niebieskie niebo i jaśniejszy horyzont, z kosmosu cienka niebieska poświata nad brzegiem Ziemi
-  const atmoU = { uUp: { value: new THREE.Vector3() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uRh: { value: 1 }, uR: { value: 1 }, uHs: { value: 1 },
-    uCG: { value: 0 }, uCA: { value: 0 }, uI: { value: 1.6 } };
-  const atmo = new THREE.Mesh(new THREE.SphereGeometry(1, 128, 64), new THREE.ShaderMaterial({
-    uniforms: atmoU, vertexShader: J_ATMO_VERTEX, fragmentShader: J_ATMO_FRAGMENT, side: THREE.BackSide, transparent: true, depthWrite: false,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendEquation: THREE.AddEquation,
-  }));
-  atmo.frustumCulled = false;
-  atmo.renderOrder = 5;
-  mode7Group.add(atmo);
   const sun = makeGlowSprite(0xfff0d0, 1, 1), sunCore = makeGlowSprite(0xffffff, 1, 1);
   sun.renderOrder = sunCore.renderOrder = 6;
   mode7Group.add(sun, sunCore);
@@ -6704,7 +6501,16 @@ const journey = (() => {
     .map(([t, p]) => { const l = makeLabel(t); mode7Group.add(l); return { l, p }; });
   const mats = [webPts.material, nearGal.material, andro.material];
   for (const m of mats) m.userData.baseOpacity = m.opacity;
-  return { ev: EV, layer, ground, groundMat, skyU, items, earth, earthWrap, earthLabel, atmo, atmoU, sun, sunCore, capW: CAP_W, capP: CAP_P, Qa: new THREE.Quaternion(), ready: false, bake: null,
+  // miasta: im wyżej jesteś, tym większe i dalsze (od – do: wysokość oczu w km)
+  const loading = makeLabel($t('Wczytuję Ziemię…')); loading.visible = false; mode7Group.add(loading);
+  const places = [];
+  for (const [name, lat, lon, h0, h1, pr] of J_PLACES) {
+    const l = makeLabel(name), dot = makeGlowSprite(0xffe2a0, 1, 0);
+    l.material.depthTest = dot.material.depthTest = false; l.renderOrder = 41; dot.renderOrder = 39; l.visible = dot.visible = false;
+    mode7Group.add(l, dot);
+    places.push({ l, dot, lat, lon, h0, h1, pr, p: null });
+  }
+  return { ev: EV, layer, hemi, items, earthLabel, sun, sunCore, places, loading, world: null, token: 0,
     web, webLabels, mats, mwPosInWeb: new THREE.Vector3(0, -0.35, -0.7) };
 })();
 async function loadJourneyAssets() {
@@ -6719,68 +6525,66 @@ async function loadJourneyAssets() {
     it.g.add(model);
   }
 }
-journey.layer.visible = journey.earthWrap.visible = journey.atmo.visible = journey.sun.visible = journey.sunCore.visible = false;
-// Tokio – największe miasto świata (37 mln ludzi): zabudowa ok. 100 km średnicy położona na gruncie obok człowieka
-// (obrazek rysowany w kodzie: kwartały, główne drogi, parki, Zatoka Tokijska od południa)
-journey.city = (() => {
-  const N = 1024, [cv, ctx] = makeCanvas(N, N), c = N / 2, R0 = N * 0.4;
-  const rnd = seededRandom('tokio');
-  const rad = a => R0 * (0.78 + 0.13 * Math.sin(3 * a + 1) + 0.08 * Math.sin(5 * a + 2.3) + 0.05 * Math.sin(9 * a + 0.4));
-  // Zatoka Tokijska: owalna zatoka na południe od centrum i wąskie wyjście na ocean
-  const bay = (x, y) => { const u = x / N - 0.53, v = y / N - 0.72; return u * u / 0.0049 + v * v / 0.0144 < 1 || (Math.abs(x / N - 0.55 + (y / N - 0.82) * 0.2) < 0.022 && y / N > 0.8); };
-  for (let i = 0; i < 26000; i++) {                                       // kwartały zabudowy
-    const a = rnd() * Math.PI * 2, r = Math.pow(rnd(), 0.6) * rad(a), x = c + Math.cos(a) * r, y = c + Math.sin(a) * r;
-    if (bay(x, y)) continue;
-    const g = 95 + rnd() * 80 - 40 * (r / R0);
-    ctx.fillStyle = `rgba(${g + 8 | 0},${g + 2 | 0},${g - 6 | 0},${0.75 + 0.25 * (1 - r / rad(a))})`;
-    const w = 4 + rnd() * 9;
-    ctx.fillRect(x - w / 2, y - w / 2, w, 4 + rnd() * 9);
-  }
-  ctx.fillStyle = 'rgba(70,110,60,0.85)';                                  // parki
-  for (let i = 0; i < 30; i++) { const a = rnd() * 6.283, r = rnd() * R0 * 0.8; if (!bay(c + Math.cos(a) * r, c + Math.sin(a) * r)) { ctx.beginPath(); ctx.arc(c + Math.cos(a) * r, c + Math.sin(a) * r, 4 + rnd() * 10, 0, 6.283); ctx.fill(); } }
-  ctx.strokeStyle = 'rgba(215,210,195,0.8)'; ctx.lineCap = 'round';      // drogi: promieniste i obwodnice
-  for (let i = 0; i < 12; i++) {
-    const a = i / 12 * 6.283 + rnd() * 0.3;
-    ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(c, c);
-    for (let r = 20; r < rad(a) * 1.05; r += 20) { const x = c + Math.cos(a + Math.sin(r * 0.02) * 0.06) * r, y = c + Math.sin(a + Math.sin(r * 0.02) * 0.06) * r; if (bay(x, y)) break; ctx.lineTo(x, y); }
-    ctx.stroke();
-  }
-  ctx.strokeStyle = 'rgba(215,210,195,0.45)';
-  for (const rr of [0.18, 0.42]) { ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(c, c, R0 * rr, -2.6, 0.9); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(30,62,96,0.95)';                                   // Zatoka Tokijska
-  for (let y = 0; y < N; y += 2) for (let x = 0; x < N; x += 2) if (bay(x, y)) ctx.fillRect(x, y, 2, 2);
-  const tex = canvasTexture(cv);
-  tex.anisotropy = 4;
-  // siatka dopasowana do kuli Ziemi (lekko nad gruntem)
-  const M = 48, S = J_CITY_SIZE_M, [cx, cz] = J_CITY_POS_M, R = J_EARTH_R, pos = [], uv = [], idx = [];
-  for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) {
-    const x = cx + (i / M - 0.5) * S, z = cz + (j / M - 0.5) * S;
-    pos.push(x, Math.sqrt(R * R - x * x - z * z) - R + 700, z); uv.push(i / M, 1 - j / M);
-  }
-  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const a = j * (M + 1) + i; idx.push(a, a + M + 1, a + 1, a + 1, a + M + 1, a + M + 2); }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.9, metalness: 0,
-    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  jHazeShader(mat, journey.skyU, false);
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.frustumCulled = false;
-  journey.layer.add(mesh);
-  const label = makeLabel($t('Tokio – największe miasto świata · 37 mln ludzi · ok. 100 km średnicy'));
-  label.material.depthTest = false; label.renderOrder = 40;
-  mode7Group.add(label);
-  // z daleka (miasto mniejsze niż piksel): świecący punkt w miejscu Tokio i krótki podpis
-  const mark = makeGlowSprite(0xffd890, 1, 0);
-  mark.material.depthTest = false; mark.renderOrder = 39;
-  const label2 = makeLabel($t('Tokio'));
-  label2.material.depthTest = false; label2.renderOrder = 40;
-  mark.visible = label2.visible = false;
-  mode7Group.add(mark, label2);
-  return { mesh, mat, label, mark, label2, top: new THREE.Vector3(cx, Math.sqrt(R * R - cx * cx - cz * cz) - R + 3000, cz) };
-})();
+journey.layer.visible = journey.sun.visible = journey.sunCore.visible = false;
+// Ziemia do Podróży: wczytywana przy wejściu w tryb, usuwana przy wyjściu (dużo tekstur)
+async function journeyLoadEarth() {
+  const J = journey, tk = ++J.token;
+  if (J.world) return;
+  try {
+    const mod = await import('./modes/journey-earth.js');
+    await new Promise(r => setTimeout(r, 60));
+    if (tk !== J.token || state.mode !== 10) return;
+    const W = mod.createJourneyEarth({ renderer });
+    J.world = W;
+    J.layer.add(W.pad); mode7Group.add(W.shell);
+    journeyWarm();
+    const setPlaces = () => { for (const q of J.places) q.p = W.fromLatLon(q.lat, q.lon, 60); };
+    setPlaces();
+    W.ready.then(() => {
+      if (J.world !== W) return;
+      for (const it of J.items) {
+        const { x, z } = it.g.position, ev = it.def.id === 'everest';
+        it.g.position.y = W.groundAt(x, z) - (ev ? 60 : 0);
+        if (it.shadow) it.shadow.position.set(x, it.g.position.y + (it.def.id === 'eiffel' ? 0.6 : 0.03), z);
+      }
+      setPlaces();
+      W.set = true;
+    });
+  } catch (e) { console.error(e); }
+}
+// Narysuj coś raz „na próbę” w obrazku 4 × 4 piksele: programy, siatki i tekstury trafiają do karty graficznej od razu
+let warmRT = null;
+function warmRender(roots, alt = null) {
+  if (!warmRT) { warmRT = new THREE.WebGLRenderTarget(4, 4); warmRT.texture.colorSpace = renderer.outputColorSpace; warmRT.isXRRenderTarget = true; }   // te same programy co na ekranie
+  const vis = [], cul = [], top = new Set();
+  for (const root of roots) { let q = root; while (q.parent && q.parent !== scene) { if (!q.visible) { vis.push([q, false]); q.visible = true; } q = q.parent; } top.add(q); if (!q.visible) { vis.push([q, false]); q.visible = true; }
+    root.traverse(o => { if (!o.visible) { vis.push([o, false]); o.visible = true; } if (o.frustumCulled) { cul.push(o); o.frustumCulled = false; } }); }
+  for (const c of scene.children) if (!top.has(c) && !c.isLight && c.visible) { vis.push([c, true]); c.visible = false; }
+  const xr = renderer.xr.enabled, rt = renderer.getRenderTarget();
+  renderer.xr.enabled = false; renderer.setRenderTarget(warmRT);
+  try { renderer.render(scene, camera); if (alt) { alt(true); renderer.render(scene, camera); alt(false); } } catch (e) { console.warn(e); }
+  renderer.setRenderTarget(rt); renderer.xr.enabled = xr;
+  for (const [o, v] of vis.reverse()) o.visible = v;
+  for (const o of cul) o.frustumCulled = true;
+}
+// Rozgrzewka: karta graficzna przygotowuje wszystkie programy i tekstury od razu po wejściu, a nie w trakcie lotu
+function journeyWarm() {
+  const seen = new Set(), list = [];
+  for (const g of [mode7Group, mode5Group]) g.traverse(o => {
+    for (const m of o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []) for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap', 'alphaMap'])
+      if (m[k] && m[k].image && !seen.has(m[k])) { seen.add(m[k]); list.push(m[k]); }
+  });
+  const step = () => { if (state.mode !== 10) return; for (const t0 = performance.now(); list.length && performance.now() - t0 < 2;) { const t = list.pop(); if (t.image) renderer.initTexture(t); } if (list.length) setTimeout(step, 14); };
+  step();
+  const go = () => { if (state.mode !== 10) return; const W = journey.world; warmRender([mode7Group, mode5Group], W && (on => { W.shell.material = W.earth.materials[on ? 0 : 1]; })); journey.warm = true; };
+  loadCosmosTextures().then(() => renderer.compileAsync(mode7Group, camera, scene)).then(() => renderer.compileAsync(mode5Group, camera, scene)).then(go).catch(e => { console.warn(e); });
+}
+function journeyFreeEarth() {
+  const J = journey, W = J.world;
+  J.token++; J.world = null;
+  if (!W) return;
+  W.pad.removeFromParent(); W.shell.removeFromParent(); W.dispose();
+}
 // jak bardzo widok jest obrócony „w dół” (0 = normalnie, 0,5 = kamera 45° nad gruntem, 1 = prostopadle na grunt)
 function jTilt(L) {
   const up45 = 1 - THREE.MathUtils.smoothstep(L, J_TILT45_TO, J_TILT45_FROM);
@@ -6800,74 +6604,11 @@ journey.em = (() => {
   return { line, label };
 })();
 
-// raz, przy pierwszym wejściu: miejsce człowieka na kuli Ziemi (ląd, nie ocean ani chmury) i tekstura gruntu
-// wycięta z tekstury kuli – dzięki temu grunt i kula Ziemi wyglądają tak samo i przechodzą w siebie bez przeskoku
-function journeyPrepare() {
-  const J = journey;
-  if (J.ready) return;
-  J.ready = true;
-  J.earthWrap.position.set(0, 0, 0); J.earthWrap.quaternion.identity(); J.earthWrap.scale.setScalar(1);
-  const smp = makeGlobeSampler(J.earthWrap);
-  if (!smp) return;
-  const res = [0, 0, 0], e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), d2 = new THREE.Vector3();
-  const axis = new THREE.Vector3(0, 1, 0).applyQuaternion(J.earth.quaternion);
-  const land = d => {
-    const uv = smp.uvAt(d);
-    if (!uv) return 0;
-    const [r, g, b] = smp.colorAt(uv.u, uv.v, res);
-    if (b > r + 12 && b >= g - 6) return 0;                       // ocean
-    if (r > 165 && g > 165 && b > 165) return 0;                  // chmury, lód
-    if (Math.max(r, g, b) < 25) return 0;
-    return g >= b && g >= r * 0.8 ? 1.3 : 1;                      // zielony ląd – najlepiej
-  };
-  let best = new THREE.Vector3(0, 1, 0), bestS = -1;
-  for (const d of fibonacciDirs(400)) {
-    if (Math.abs(d.dot(axis)) > 0.8) continue;                    // nie przy biegunach
-    e1.crossVectors(d, Math.abs(d.y) < 0.9 ? UP : new THREE.Vector3(1, 0, 0)).normalize();
-    e2.crossVectors(d, e1);
-    let sc = land(d) * 3;
-    for (const r of [0.012, 0.03, 0.05, 0.07]) for (let k = 0; k < 8; k++) {
-      const a = k * Math.PI / 4 + r * 10;
-      sc += land(d2.copy(d).addScaledVector(e1, Math.cos(a) * r).addScaledVector(e2, Math.sin(a) * r).normalize());
-    }
-    if (sc > bestS) { bestS = sc; best = d.clone(); }
-  }
-  J.Qa.setFromUnitVectors(best, UP);
-  const N = 1024, [cv, ctx] = makeCanvas(N, N);
-  J.bake = { smp, N, cv, ctx, img: ctx.createImageData(N, N), row: 0, QaI: J.Qa.clone().invert() };
-}
-// tekstura gruntu wypalana po kilkadziesiąt wierszy na klatkę (żeby nie było przycięcia przy wejściu w tryb)
-function journeyBakeStep() {
-  const J = journey, B = J.bake;
-  if (!B) return;
-  const res = [0, 0, 0], d = _jC, W = J.capW, N = B.N;
-  for (const end = Math.min(N, B.row + 64); B.row < end; B.row++) {
-    const py = B.row;
-    for (let px = 0; px < N; px++) {
-      const qx = (px + 0.5) / N * 2 - 1, qz = (py + 0.5) / N * 2 - 1, rq = Math.hypot(qx, qz);
-      const rho = W * Math.pow(rq, 1 / J.capP), a = Math.asin(Math.min(1, rho / J_EARTH_R)), sa = Math.sin(a);
-      d.set(rq > 0 ? sa * qx / rq : 0, Math.cos(a), rq > 0 ? sa * qz / rq : 0).applyQuaternion(B.QaI);
-      const uv = B.smp.uvAt(d);
-      if (uv) B.smp.colorAt(uv.u, uv.v, res);
-      const k = (py * N + px) * 4;
-      B.img.data[k] = res[0]; B.img.data[k + 1] = res[1]; B.img.data[k + 2] = res[2]; B.img.data[k + 3] = 255;
-    }
-  }
-  if (B.row < N) return;
-  B.ctx.putImageData(B.img, 0, 0);
-  const tex = canvasTexture(B.cv);
-  tex.flipY = false;
-  tex.anisotropy = 4;
-  J.groundMat.map = tex;
-  J.groundMat.color.setHex(0xffffff);
-  J.groundMat.needsUpdate = true;
-  J.bake = null;
-}
 function layoutMode10() {
   state.journey = true;
   layoutMode7();
   state.journey = true;
-  journeyPrepare();
+  journeyLoadEarth();
   // Słońce wysoko nad człowiekiem (dzień): miejsce Ziemi na orbicie dobrane tak, żeby Słońce było jak najbliżej
   // wysokości J_SUN_ELEVATION_DEG, z przodu (raczej z boku niż prosto w oczy)
   mwOrientation(99);
@@ -6902,58 +6643,44 @@ const _jSun = new THREE.Vector3(), _jE = new THREE.Vector3(), _jA = new THREE.Ve
 // co klatkę (z updateMode7): powierzchnia Ziemi, Ziemia, sieć kosmiczna
 function updateJourney(dt, L, s, w, w2, Rk, piv, sAU, sunW) {
   const J = journey, on = state.journey;
-  J.layer.visible = J.earthWrap.visible = J.web.visible = on && true;
-  J.atmo.visible = J.sun.visible = J.sunCore.visible = false;
+  J.layer.visible = J.web.visible = on;
+  J.sun.visible = J.sunCore.visible = J.loading.visible = false;
   for (const it of J.items) it.label.visible = false;
   J.earthLabel.visible = false;
   for (const wl of J.webLabels) wl.l.visible = false;
-  J.city.label.visible = J.city.mark.visible = J.city.label2.visible = false;
+  for (const q of J.places) q.want = 0;
   mwSkyUniforms.uDim.value = 1;
   stars.material.color.setScalar(1);
-  if (!on) return;
+  if (!on) { for (const q of J.places) q.l.visible = q.dot.visible = false; return; }
   mw.earth.visible = false;
   mw.labels.earth.visible = mw.labels.earth.visible && L < 8.6;
   const k = s / M_PER_LY;                                          // metry w goglach na 1 m naprawdę
   // środek Ziemi (dokładnie, w liczbach podwójnej precyzji) i punkt pod stopami człowieka
   const C = _jCe.copy(mwEarthDir).multiplyScalar(1 - w).multiplyScalar(sAU).applyQuaternion(mwQuatSol).add(piv);
-  J.earthWrap.position.copy(C);
-  J.earthWrap.scale.setScalar(Rk);
-  J.earthWrap.visible = L > 3 && L < 10.8;          // bliżej – grunt (czasza) z tą samą teksturą, ale ostrzejszą
   // stopy człowieka: "szczyt" Ziemi (nad środkiem)
   // człowiek na „szczycie” Ziemi – pod punktem zoomu
   J.layer.quaternion.setFromAxisAngle(UP, state.mwYaw).multiply(_jQ.setFromUnitVectors(_jQ2v.set(0, 0, -1), state.mwFwd));
   J.layer.position.copy(C).add(_jB.set(0, Rk, 0).applyQuaternion(J.layer.quaternion));
   J.layer.scale.setScalar(k);
   J.layer.updateMatrix();
-  J.earthWrap.quaternion.copy(J.layer.quaternion).multiply(J.Qa);   // kula Ziemi obrócona tak, jak wycięty z niej grunt
   J.layer.visible = L > 8;                          // obiekty na gruncie – aż będą niewidocznie małe
-  // grunt → kula Ziemi: grunt (ta sama tekstura) płynnie znika, odsłaniając kulę pod spodem
-  journeyBakeStep();
-  const capA = THREE.MathUtils.smoothstep(L, 10.2, 10.7);
-  J.groundMat.opacity = capA;
-  J.ground.visible = capA > 0.003;
-  J.skyU.uDetail.value = THREE.MathUtils.smoothstep(L, 11.9, 12.6);
-  // niebo i atmosfera (liczone w podwójnej precyzji względem środka Ziemi)
-  const eye = viewEye || eyePos;
-  const dC = _jD.copy(eye).sub(C), dist = dC.length(), h = dist - Rk, At = J_ATMOSPHERE_KM * 1000 * k, U = J.atmoU;
-  J.atmo.visible = L > 6;
-  J.atmo.position.copy(C);
-  J.atmo.scale.setScalar(Rk + At);
-  U.uUp.value.copy(dC).divideScalar(dist).applyQuaternion(mode7Group.quaternion);   // shader liczy w świecie
-  U.uRh.value = dist; U.uR.value = Rk; U.uHs.value = 8000 * k;
-  U.uCG.value = h * (2 * Rk + h); U.uCA.value = (h - At) * (2 * Rk + h + At);
+  const eye = viewEye || eyePos, W = J.world;
+  const h = _jD.copy(eye).sub(C).length() - Rk, hM = h / k;       // wysokość oczu: w goglach i naprawdę [m]
   const sunDir = _jE.copy(sunW).sub(C).normalize();
-  U.uSun.value.copy(sunDir).applyQuaternion(mode7Group.quaternion);
-  const day = 1 - THREE.MathUtils.smoothstep(Math.log10(Math.max(1, h / k)), 3.9, 4.8);   // wysokość oczu naprawdę: do ~8 km dzień
-  J.skyU.uDay.value = day;
-  J.skyU.uHazeK.value = 1 / (35000 * k);
+  const small = Rk / Math.max(0.1, h + Rk) < 1.2 * getPixelAngle();   // Ziemia mniejsza niż piksel – zostaje sam znacznik
+  if (W) {
+    J.layer.updateMatrix();
+    _jM.multiplyMatrices(mode7Group.matrix, J.layer.matrix);
+    _jQ.copy(mode7Group.quaternion).multiply(J.layer.quaternion);
+    W.update(dt, { M: _jM, quat: _jQ, k, eyeW: eyePos, sun: _jC.copy(sunDir).applyQuaternion(_jQ2.copy(J.layer.quaternion).invert()), parentInv: _jTinv, parentQuat: mode7Group.quaternion, visible: !small });
+  } else if (L > 7) { J.loading.visible = true; placeLabel(J.loading, _jB.copy(piv).addScaledVector(viewUp || UP, 0.35 * MW_DISTANCE_M), 0.02, LABEL_ANGLE_DEG * 1.6); }
+  const day = W ? 1 - THREE.MathUtils.smoothstep(Math.log10(Math.max(1, hM)), 4.2, 4.95) : 0;     // do ~16 km dzień, od ~90 km gwiazdy
   const dim = 1 - day;                              // w dzień gwiazd nie widać
   mwSkyUniforms.uDim.value = dim;
   stars.material.color.setScalar(dim);
   mw.bandMesh.material.opacity *= dim;
-  mw.core.material.opacity *= dim;
   for (const n of mw.named) n.sprite.material.opacity *= dim;
-  const sunA = THREE.MathUtils.smoothstep(L, 9.2, 9.8);
+  const sunA = THREE.MathUtils.smoothstep(L, 9.2, 9.8) * THREE.MathUtils.smoothstep(Math.log10(Math.max(1, hM)), 4.6, 5.0);   // niżej tarczę Słońca rysuje niebo
   J.sun.visible = J.sunCore.visible = sunA > 0.01;
   J.sun.position.copy(eye).addScaledVector(sunDir, 2500);
   J.sunCore.position.copy(J.sun.position);
@@ -6961,35 +6688,29 @@ function updateJourney(dt, L, s, w, w2, Rk, piv, sAU, sunW) {
   J.sunCore.scale.setScalar(2500 * 0.05); J.sunCore.material.opacity = sunA;
   for (const it of J.items) {
     if (it.mixer) it.mixer.update(dt);
+    if (it.shadow) it.shadow.visible = J.layer.visible && L > 11.5 && !!(W && W.set);
     const h = it.top * k;                                          // wysokość w goglach
     const dItem = Math.max(0.05, _jA.copy(it.g.position).applyMatrix4(J.layer.matrix).distanceTo(eye));
     it.g.visible = J.layer.visible && h / dItem > 0.4 * getPixelAngle();   // znika dopiero, gdy jest mniejszy niż piksel
-    it.label.visible = it.def.id !== 'human' && J.layer.visible && h > 0.02 && h < 60;   // człowiek – bez podpisu
+    it.label.visible = it.def.id !== 'human' && J.layer.visible && h > 0.06 && h < 60;   // człowiek – bez podpisu
     if (it.label.visible) placeLabel(it.label, _jA.copy(it.g.position).setY(it.g.position.y + it.top).applyMatrix4(J.layer.matrix), 0.02, LABEL_ANGLE_DEG * 1.2);
   }
   J.layer.updateMatrixWorld(true);
-  // Tokio: widać je, aż jest bardzo małe; podpis, gdy miasto ma w goglach od ok. 0,25 do 4 m
-  const cityW = J_CITY_SIZE_M * 0.8 * k;
-  J.city.mat.opacity = THREE.MathUtils.smoothstep(cityW, 0.006, 0.02);
-  J.city.mesh.visible = J.city.mat.opacity > 0.003;
-  J.city.mat.depthTest = L > 10.75;                 // z daleka rysowane na wierzchu – kula Ziemi ma chmury nad gruntem
-  J.city.mesh.renderOrder = L > 10.75 ? 0 : 4;
-  J.city.label.visible = J.layer.visible && cityW > 0.25 && cityW < 4;
-  if (J.city.label.visible) placeLabel(J.city.label, _jA.copy(J.city.top).applyMatrix4(J.layer.matrix), 0.02, LABEL_ANGLE_DEG * 1.2);
-  // dalej (aż do połowy drogi do Księżyca): świecący punkt w miejscu Tokio, podpis z lewej strony punktu
-  const markA = (1 - THREE.MathUtils.smoothstep(cityW, 0.006, 0.02)) * THREE.MathUtils.smoothstep(L, J_CITY_UNTIL - 0.04, J_CITY_UNTIL + 0.04);
-  const cityP = _jA.copy(J.city.top).applyMatrix4(J.layer.matrix), dCity = Math.max(0.05, cityP.distanceTo(eye));
-  J.city.mark.visible = markA > 0.003;
-  if (J.city.mark.visible) {
-    J.city.mark.position.copy(cityP);
-    J.city.mark.scale.setScalar(Math.max(cityW * 1.5, dCity * J_CITY_MARK_DEG * DEG));
-    J.city.mark.material.opacity = markA;
+  // podpisy miast i mórz: zależnie od wysokości, tylko po tej stronie Ziemi, którą widać
+  const hKm = hM / 1000;
+  if (W && L < 14.6) for (const q of J.places) {
+    if (hKm < q.h0 * 0.8 || hKm > q.h1 * 1.25) continue;
+    const P = _jA.copy(q.p).applyMatrix4(J.layer.matrix), toEye = _jB.copy(eye).sub(P), d = toEye.length();
+    const up = _jC.copy(P).sub(C).normalize(), face = up.dot(toEye) / d;
+    if (face < 0.12 && hKm > 3) continue;
+    q.want = Math.min(THREE.MathUtils.smoothstep(hKm, q.h0 * 0.8, q.h0 * 1.2), 1 - THREE.MathUtils.smoothstep(hKm, q.h1 * 0.85, q.h1 * 1.25), hKm > 3 ? THREE.MathUtils.smoothstep(face, 0.12, 0.3) : 1);
+    q.dot.position.copy(P); q.dot.scale.setScalar(d * 0.013);
+    placeLabel(q.l, P, d * 0.007, LABEL_ANGLE_DEG * (q.pr > 7 ? 1.15 : 0.9));
   }
-  J.city.label2.visible = markA > 0.3 && cityW < 0.25 && !J.city.label.visible;
-  if (J.city.label2.visible) {
-    const hL = dCity * Math.tan(LABEL_ANGLE_DEG * 1.1 * DEG), wL = hL * J.city.label2.userData.aspect;
-    placeLabel(J.city.label2, cityP, -hL * 0.5 - dCity * 0.01, LABEL_ANGLE_DEG * 1.1);
-    J.city.label2.position.addScaledVector(_jB.crossVectors(state.mwFwd, UP).normalize(), -(wL * 0.5 + dCity * J_CITY_MARK_DEG * DEG * 0.6));
+  for (const q of J.places) {
+    q.a = (q.a || 0) + ((q.want || 0) - (q.a || 0)) * Math.min(1, dt * 7);
+    q.l.visible = q.dot.visible = q.a > 0.02 && q.want > 0;
+    q.l.userData.alpha = q.a; q.dot.material.opacity = 0.9 * q.a;
   }
   J.earthLabel.visible = Rk > 0.05 && Rk < 2.5 && L > 6;
   if (J.earthLabel.visible) {                       // nad podpisem „Ziemia – tu jesteśmy” (gdy jest), żeby się nie nakładały
@@ -7020,7 +6741,9 @@ function journeyFocusText(L) {
   if (m < 60) return 'autobus';
   if (m < 2000) return $t('wieża Eiffla');
   if (m < 20000) return 'Mount Everest';
-  if (m < 5e5) return $t('Tokio – największe miasto świata · widok z góry');
+  if (m < 4e4) return $t('Kołobrzeg i okolice');
+  if (m < 3e5) return $t('polskie wybrzeże Bałtyku');
+  if (m < 8e5) return $t('Polska i Bałtyk');
   if (m < 2e6) return $t('krzywizna Ziemi');
   if (m < 4e7) return $t`cała Ziemia – Everest byłby na niej wysoki na ${evMm < 1 ? evMm.toFixed(2) : evMm.toFixed(1)} mm`;
   if (m < 2e9) return $t('Ziemia i Księżyc');
@@ -7036,7 +6759,6 @@ function journeyFocusText(L) {
 
 const mwPivot = new THREE.Vector3();
 const mwQuat = new THREE.Quaternion();
-const mwEarthDir = new THREE.Vector3(1, 0, 0);          // kierunek Słońce -> Ziemia (w płaszczyźnie orbit, j.a.)
 state.mwLog = Math.log10(MW_START_SIZE_M / 100000);
 state.mwYaw = 0;
 state.mwAnim = null;
@@ -7180,7 +6902,7 @@ function jZoneSeconds(z) {
   return t + (2 * z.half) / state.mwSpeed;            // dodatkowy czas + przelot przez środek
 }
 // miejsca na pasku (log10 m w goglach na rok św.)
-const J_BAR_MARKS = [[J_LOG_MAX, $t('Człowiek')], [12.1, 'Everest'], [10.9, $t('Tokio')], [8.9, $t('Ziemia')], [J_MOON_L, $t('Księżyc')], [3.3, $t('Układ Słoneczny')], [-0.6, $t('Gwiazdy')], [-4.6, $t('Droga Mleczna')], [-6.4, $t('Galaktyki')], [-8.2, $t('Sieć')], [J_LOG_MIN, $t('Wszechświat')]];
+const J_BAR_MARKS = [[J_LOG_MAX, $t('Człowiek')], [12.1, 'Everest'], [12.95, 'Kołobrzeg'], [9.95, $t('Polska')], [8.9, $t('Ziemia')], [J_MOON_L, $t('Księżyc')], [3.3, $t('Układ Słoneczny')], [-0.6, $t('Gwiazdy')], [-4.6, $t('Droga Mleczna')], [-6.4, $t('Galaktyki')], [-8.2, $t('Sieć')], [J_LOG_MIN, $t('Wszechświat')]];
 function drawJourneyBar(ctx, b) {
   const x0 = b.x + 30, x1 = b.x + b.w - 30, yT = b.y + 70, X = f => x0 + (x1 - x0) * THREE.MathUtils.clamp(f, 0, 1);
   const z = state.jSlows[state.jSel], now = performance.now();
@@ -7265,43 +6987,49 @@ const J_OBS_R = 46500;
 const J_WEB_N0 = 3200;                // węzłów najgrubszego poziomu (odstęp ok. 5 mld lat św.)
 const J_WEB_LEVELS = 5;               // tyle drobniejszych poziomów (odstęp węzłów: 1300, 320, 80, 20 i 5 mln lat św.)
 const J_WEB_SUB_R = 8;                // drobny poziom: promień kuli = tyle odstępów węzłów (ok. 2100 węzłów)
-const J_WEB_ON_FIL = 0.6, J_WEB_ON_NODE = 0.15;   // tyle drobnych węzłów leży wzdłuż grubszych włókien / przy grubszych węzłach
-const J_WEB_SHOW_M = [20, 8];         // poziom pojawia się, gdy odstęp jego węzłów (w goglach) maleje z 20 do 8 m
+const J_WEB_ON_FIL = 0.84, J_WEB_ON_NODE = 0.12;   // tyle drobnych węzłów leży wzdłuż grubszych włókien / przy grubszych węzłach
 const J_WEB_HIDE_M = [3.5, 1.1];      // i gaśnie, gdy promień jego kuli maleje z 3,5 do 1,1 m (wtedy widać już grubszy)
-const J_WEB_SUB_GAIN = 1.25;          // jasność drobnych poziomów (mają mniej punktów na włókno)
-const J_SKY_FADE_FROM = -5.9, J_SKY_FADE_TO = -7.0;   // płaskie tło sieci (z Trybu 5) gaśnie – zastępują je poziomy pajęczyny
-const J_GAL_FADE_FROM = -8.4, J_GAL_FADE_TO = -9.1;   // tu znikają obrazki galaktyk (są już mniejsze od piksela)
+const J_WEB_SUB_GAIN = 1.7;          // jasność drobnych poziomów (mają mniej punktów na włókno)
+const J_GAL_FADE_FROM = -7.7, J_GAL_FADE_TO = -8.4;   // tu znikają obrazki galaktyk (są już mniejsze od piksela)
 const J_CMB_FROM = -9.7, J_CMB_TO = -10.3;          // tu pojawia się brzeg – promieniowanie tła
 // punkty pajęczyny: stały rozmiar w pikselach; gasną, gdy odstęp węzłów widziany z oka jest za mały (zlewałyby się w plamę)
 // i przy brzegu kuli poziomu
+// aGlow: 0 = galaktyka (punkt), 1 = miękka poświata włókna; dalekie włókna wyłaniają się z ciemności, gdy się zbliżają
 const J_WEB_VERT = `
-  uniform float uCell, uR, uSize;
-  attribute vec3 aCol;
-  varying vec3 vCol;
+  uniform float uCell, uR, uSize, uPx, uFar;
+  attribute vec3 aCol; attribute float aGlow;
+  varying vec3 vCol; varying float vG;
   #include <common>
   #include <logdepthbuf_pars_vertex>
   void main() {
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = uSize;
-    float ang = uCell / max(length(mv.xyz), 1e-6);
-    vCol = aCol * smoothstep(0.015, 0.04, ang) * (1.0 - smoothstep(0.55 * uR, uR, length(position)));
+    float d = max(length(mv.xyz), 1e-6), ang = uCell / d;
+    vG = aGlow;
+    float f = smoothstep(0.018, 0.075, ang) * (1.0 - smoothstep(0.5 * uR, uR, length(position))) * smoothstep(0.03, 0.35, d);
+    f *= 1.0 / (1.0 + d * d * uFar);
+    float glow = clamp(0.09 * ang / 0.25, 0.012, 0.035);                  // rozmiar kątowy poświaty [rad]
+    gl_PointSize = aGlow > 0.5 ? glow / uPx : uSize * (1.0 + 0.9 * smoothstep(3.0, 0.8, d));
+    vCol = aCol * f * (aGlow > 0.5 ? smoothstep(0.25, 1.2, d) : 1.0);
+    if (max(vCol.r, vCol.b) < 0.002) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     #include <logdepthbuf_vertex>
   }`;
 const J_WEB_FRAG = `
   uniform float uAlpha;
-  varying vec3 vCol;
+  varying vec3 vCol; varying float vG;
   #include <common>
   #include <logdepthbuf_pars_fragment>
   void main() {
     #include <logdepthbuf_fragment>
-    gl_FragColor = vec4(vCol * uAlpha, 1.0);
+    vec2 q = gl_PointCoord * 2.0 - 1.0; float r = dot(q, q), a = vG > 0.5 ? max(0.0, 1.0 - r) : clamp(1.35 - r, 0.0, 1.0);
+    gl_FragColor = vec4(vCol * uAlpha * a * a, 1.0);
   }`;
 let jObs = null;
 // 3 najbliższych sąsiadów każdego węzła (węzły posortowane wzdłuż x – szukamy tylko w pobliżu)
-function jWebKnn(nodes) {
+function* jWebKnn(nodes) {
   const N = nodes.length, ord = nodes.map((_, i) => i).sort((a, b) => nodes[a].x - nodes[b].x), edges = new Set();
   for (let oi = 0; oi < N; oi++) {
+    if (oi % 24 === 0) yield;
     const i = ord[oi], p = nodes[i], bd = [Infinity, Infinity, Infinity], bj = [-1, -1, -1];
     const visit = j => {
       const d = p.distanceToSquared(nodes[j]);
@@ -7317,7 +7045,7 @@ function jWebKnn(nodes) {
   return [...edges].map(e => [Math.floor(e / N), e % N]);
 }
 // jeden poziom pajęczyny: k = 0 – cały Wszechświat, k = 1, 2, … – coraz drobniejsze, w coraz mniejszej kuli wokół nas
-function jWebLevel(k, parent) {
+function* jWebLevel(k, parent) {
   const rnd = seededRandom(k ? 'web' + k : 'obs'), gauss = gaussian(rnd);
   const cell = k ? parent.cell / 4 : J_OBS_R * Math.cbrt(4.18879 / J_WEB_N0);   // odstęp węzłów
   const R = k ? cell * J_WEB_SUB_R : J_OBS_R, N = k ? Math.round(4.18879 * J_WEB_SUB_R ** 3) : J_WEB_N0;
@@ -7336,16 +7064,18 @@ function jWebLevel(k, parent) {
       tot += t.length(); pe.push([a, b]); cum.push(tot);
     }
     const pn = parent.nodes.filter(q => q.length() < R * 1.1);
+    let it = 0;
     while (nodes.length < N) {
+      if (++it % 200 === 0) yield;
       const u = rnd();
       if (u < J_WEB_ON_FIL && pe.length) {
         const r = rnd() * tot;
         let lo = 0, hi = cum.length - 1;
         while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < r) lo = m + 1; else hi = m; }
-        const sg = 0.35 * cell;
+        const sg = 0.13 * cell;
         v.lerpVectors(pe[lo][0], pe[lo][1], rnd()).add(t.set(gauss() * sg, gauss() * sg, gauss() * sg));
       } else if (u < J_WEB_ON_FIL + J_WEB_ON_NODE && pn.length) {
-        const sg = 0.5 * cell;
+        const sg = 0.4 * cell;
         v.copy(pn[Math.floor(rnd() * pn.length)]).add(t.set(gauss() * sg, gauss() * sg, gauss() * sg));
       } else v.set(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).multiplyScalar(R);
       if (v.length() <= R) nodes.push(v.clone());
@@ -7359,27 +7089,33 @@ function jWebLevel(k, parent) {
       nodes.push(vg); big.push([vg, 220, 2.5]);
     }
   }
-  const edges = jWebKnn(nodes);
-  const pos = [], col = [], hole = k ? GALAXY_FIELD_RADIUS_M * 0.8 : 0, rMax = k ? R * 1.05 : R;   // blisko są obrazki galaktyk
+  const edges = yield* jWebKnn(nodes);
+  const pos = [], col = [], glow = [], hole = k ? GALAXY_FIELD_RADIUS_M * 0.8 : 0, rMax = k ? R * 1.05 : R;   // blisko są obrazki galaktyk
   const push = (x, y, z, warm) => {
     const r = Math.hypot(x, y, z);
     if (r > rMax || r < hole) return;
-    pos.push(x, y, z);
-    const b = 0.12 + rnd() * 0.2;
-    if (warm) col.push(b, b * 0.8, b * 0.62); else col.push(b * 0.75, b * 0.82, b);
+    const g = rnd() < 0.055;                                      // co ~18. punkt to miękka poświata: włókna niebieskofioletowe, węzły złote
+    pos.push(x, y, z); glow.push(g ? 1 : 0);
+    const b = g ? 0.10 + rnd() * 0.07 : Math.min(0.95, 0.16 * Math.pow(1 - rnd(), -0.5));
+    if (warm) col.push(b, b * 0.76, b * 0.52); else if (g) col.push(b * 0.62, b * 0.55, b * 1.1); else col.push(b * 0.78, b * 0.82, b);
   };
   const perEdge = k ? 18 : 31.8, perNode = k ? 8 : 14;            // punktów na włókno (na odstęp węzłów) i na węzeł
+  let ec = 0;
   for (const [i, j] of edges) {
-    const a = nodes[i], b = nodes[j], len = a.distanceTo(b), n = Math.round(len / cell * perEdge), w = len * 0.035;
+    if (++ec % 40 === 0) yield;
+    const a = nodes[i], b = nodes[j], len = a.distanceTo(b), n = Math.round(len / cell * perEdge), w = Math.min(len * 0.035, cell * 0.05);
     for (let q = 0; q < n; q++) { v.lerpVectors(a, b, rnd()); push(v.x + gauss() * w, v.y + gauss() * w, v.z + gauss() * w, rnd() < 0.15); }
   }
   for (const nd of nodes) { const sg = (0.06 + rnd() * 0.1) * cell; for (let q = 0; q < perNode; q++) push(nd.x + gauss() * sg, nd.y + gauss() * sg, nd.z + gauss() * sg, rnd() < 0.5); }
   for (const [c, n, sg] of big) for (let q = 0; q < n; q++) push(c.x + gauss() * sg, c.y + gauss() * sg, c.z + gauss() * sg, rnd() < 0.6);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  yield;
   geo.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('aGlow', new THREE.Float32BufferAttribute(glow, 1));
+  yield;
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uCell: { value: 1 }, uR: { value: k ? R : 1e12 }, uSize: { value: 1.6 }, uAlpha: { value: 0 } },
+    uniforms: { uCell: { value: 1 }, uR: { value: k ? R : 1e12 }, uSize: { value: 1.6 }, uAlpha: { value: 0 }, uPx: galaxyU.uPx, uFar: { value: 0.006 } },
     vertexShader: J_WEB_VERT, fragmentShader: J_WEB_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   });
   const pts = new THREE.Points(geo, mat);
@@ -7394,8 +7130,20 @@ function jObsInit() {
   const TW = 512, TH = 256, [cv, ctx] = makeCanvas(TW, TH);
   const cmbTex = canvasTexture(cv);
   const shell = side => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 48), new THREE.MeshBasicMaterial({ map: cmbTex, transparent: true, opacity: 0.3, side,
-      depthWrite: false, blending: THREE.AdditiveBlending }));
+    const m = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 48), new THREE.ShaderMaterial({ uniforms: { map: { value: cmbTex }, uA: { value: 0 } }, transparent: true, side, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `#include <common>
+        #include <logdepthbuf_pars_vertex>
+        varying vec2 vU; varying float vF;
+        void main() { vU = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vF = 1.0 - abs(dot(normalize(normalMatrix * normal), normalize(mv.xyz))); gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
+        }`,
+      fragmentShader: `#include <common>
+        #include <logdepthbuf_pars_fragment>
+        uniform sampler2D map; uniform float uA; varying vec2 vU; varying float vF;
+        void main() {
+          #include <logdepthbuf_fragment>
+          gl_FragColor = vec4(pow(texture2D(map, vU).rgb, vec3(0.4545)) * uA * (0.10 + 0.75 * pow(vF, 3.5)), 1.0);
+        }` }));
     m.frustumCulled = false;
     m.visible = false;
     return m;
@@ -7416,19 +7164,21 @@ function jObsInit() {
   return { g, levels: [], cmb, here, label, cmbLabel, hereLabel, cmbData };
 }
 // budowa po kawałku: najpierw grupa, potem poziomy pajęczyny (od najgrubszego), na końcu mapa promieniowania tła
-function jWebStep() {
+function jWebStep() {                              // najwyżej ~2,5 ms na klatkę – bez zacięć (więcej, gdy ktoś od razu przeskoczył daleko)
+  const t0 = performance.now(), lim = state.jBudget || (state.mwLog < -6.2 ? 7 : 2.5);
   if (!jObs) { jObs = jObsInit(); return; }
   const O = jObs;
   if (O.levels.length <= J_WEB_LEVELS) {
-    const lv = jWebLevel(O.levels.length, O.levels[O.levels.length - 1]);
-    O.g.add(lv.pts);
-    O.levels.push(lv);
+    O.gen = O.gen || jWebLevel(O.levels.length, O.levels[O.levels.length - 1]);
+    let q;
+    do q = O.gen.next(); while (!q.done && performance.now() - t0 < lim);
+    if (q.done) { O.g.add(q.value.pts); O.levels.push(q.value); O.gen = null; warmRender([q.value.pts]); }
     return;
   }
   const C = O.cmbData;
   if (!C || C.row >= C.TH) return;
   const v = new THREE.Vector3();
-  for (const end = Math.min(C.TH, C.row + 24); C.row < end; C.row++) {
+  for (; C.row < C.TH && performance.now() - t0 < lim; C.row++) {
     const y = C.row;
     for (let x = 0; x < C.TW; x++) {
       const th = (y + 0.5) / C.TH * Math.PI, ph = (x + 0.5) / C.TW * Math.PI * 2;
@@ -7452,21 +7202,21 @@ function updateObservableUniverse(L, cA) {
   const sc = universe.scale.x, out = THREE.MathUtils.smoothstep(L, -10.6, -9.6);   // m w goglach na 1 mln lat św.
   for (const lv of O.levels) {
     const cellM = lv.cell * sc;
-    let a = cA * (1 - THREE.MathUtils.smoothstep(cellM, J_WEB_SHOW_M[1], J_WEB_SHOW_M[0]));
+    let a = cA * (1 - THREE.MathUtils.smoothstep(cellM, 60, 150));
     a *= lv.k ? THREE.MathUtils.smoothstep(lv.R * sc, J_WEB_HIDE_M[1], J_WEB_HIDE_M[0]) * J_WEB_SUB_GAIN
-      : THREE.MathUtils.lerp(0.1, 1, out);                        // cały Wszechświat z zewnątrz – nie biała kula
+      : THREE.MathUtils.lerp(0.35, 1, out);                        // cały Wszechświat z zewnątrz – nie biała kula
     lv.pts.visible = a > 0.003;
     lv.mat.uniforms.uAlpha.value = a;
     lv.mat.uniforms.uCell.value = cellM;
     if (!lv.k) lv.mat.uniforms.uSize.value = THREE.MathUtils.lerp(1.1, 1.6, out);
   }
   const cmbA = (1 - THREE.MathUtils.smoothstep(L, J_CMB_TO, J_CMB_FROM)) * (O.cmbData ? 0 : 1);
-  for (const m of O.cmb) { m.material.opacity = 0.1 * cmbA; m.visible = cmbA > 0.003; }
+  for (const m of O.cmb) { m.material.uniforms.uA.value = 0.55 * cmbA; m.visible = cmbA > 0.003; }
   O.here.material.opacity = cmbA;
   O.here.visible = cmbA > 0.003;
   const C = _jB.copy(journey.mwPosInWeb).applyMatrix4(universe.matrixWorld), Rw = J_OBS_R * sc;
   O.label.visible = O.cmbLabel.visible = L < -10.2 && O.levels.length > 0;
-  O.hereLabel.visible = L < -9.6 && O.levels.length > 0;
+  O.hereLabel.visible = L < -8.6 && O.levels.length > 0;
   if (O.label.visible) {
     placeLabel(O.label, _jC.copy(C).addScaledVector(UP, Rw), 0.03, LABEL_ANGLE_DEG * 1.2);
     placeLabel(O.cmbLabel, _jC.copy(C).addScaledVector(UP, -Rw * 1.18), 0.0, LABEL_ANGLE_DEG * 1.1);
@@ -7479,15 +7229,16 @@ function jCosmosReset() {
   state.jUniverseUsed = false;
   if (jObs) { jObs.g.visible = jObs.label.visible = jObs.cmbLabel.visible = jObs.hereLabel.visible = false; }
   for (const m of galaxyMeshes) m.material.opacity = 1;
-  cosmos.web.material.opacity = 1; cosmos.web.visible = true;
+  cosmos.web.material.opacity = 0.6; cosmos.web.visible = true;
   cosmos.sky.material.opacity = 1; cosmos.sky.visible = true;
   mode5Labels.visible = true;
+  for (const n of namedPlaces) { n.label.material.opacity = 1; n.label.visible = true; }
   layoutMode5();
 }
 function journeyCosmos(dt) {
   updateMode7(dt);                                    // (krok przelotu – mwStepAnim – jest w updateMode7)
   const L = state.mwLog, cA = 1 - THREE.MathUtils.smoothstep(L, J_COSMOS_TO, J_COSMOS_FROM);
-  if (L < J_COSMOS_FROM + 0.6) jWebStep();          // pajęczyna budowana po kawałku, zanim będzie potrzebna
+  jWebStep();                                        // pajęczyna budowana po kawałku od samego początku, zanim będzie potrzebna
   mode5Group.visible = cA > 0.005;
   state.jCosmos = mode5Group.visible;
   if (!mode5Group.visible) return;
@@ -7505,14 +7256,12 @@ function journeyCosmos(dt) {
   const galA = THREE.MathUtils.smoothstep(L, J_GAL_FADE_TO, J_GAL_FADE_FROM);
   for (const m of galaxyMeshes) m.material.opacity = cA * galA;
   cosmos.web.visible = false;                         // (sieć z Trybu 5 zastępuje pajęczyna Podróży)
-  const skyA = cA * THREE.MathUtils.smoothstep(L, J_SKY_FADE_TO, J_SKY_FADE_FROM);
-  cosmos.sky.material.transparent = true;
-  cosmos.sky.material.opacity = skyA;
-  cosmos.sky.visible = skyA > 0.003;
-  mode5Labels.visible = cA > 0.6 && galA > 0.6;
+  cosmos.sky.visible = false;                         // (płaskie tło też – włókna są teraz prawdziwie przestrzenne)
+  mode5Labels.visible = cA > 0.6 && L > -8.7;
+  for (const n of namedPlaces) n.label.userData.alpha = n.pos.length() < 1 ? THREE.MathUtils.smoothstep(L, -8.7, -8.4) : THREE.MathUtils.smoothstep(n.pos.length() * universe.scale.x / MW_DISTANCE_M, 0.05, 0.1);
   updateGalaxies(dt);
 }
-const _jMo = new THREE.Vector3();
+const _jMo = new THREE.Vector3(), _jSun0 = new THREE.Vector3();
 const _jTq = new THREE.Quaternion(), _jTq0 = new THREE.Quaternion(), _jTv = new THREE.Vector3(), _jTp = new THREE.Vector3(), _jTinv = new THREE.Matrix4(),
   _jEyeL = new THREE.Vector3(), _jUpL = new THREE.Vector3();
 function updateMode7(dt) {
@@ -7566,31 +7315,21 @@ function updateMode7(dt) {
 
   // co widać przy jakiej skali
   setLayerOpacity(mw.mats.glow, fadeWindow(L, -99, -98, -3.9, -3.3));
-  const galG = THREE.MathUtils.smoothstep(L, MW_TO_DISK_FROM, MW_TO_DISK_TO);       // 1 = gwiazdy, 0 = obraz dysku
-  mw.galUniforms.uGal.value = galG * Math.pow(MW_SKY_BAND_BRIGHTNESS, THREE.MathUtils.smoothstep(L, -3.7, -2.1))   // z wnętrza: pas na niebie
-    * Math.min(1, Math.pow(10, 1.2 * (L + 4.2)));       // z daleka: im mniejsza Galaktyka, tym ciemniejsze punkty (jasność powierzchni stała)
-  mw.galUniforms.uGal.value *= THREE.MathUtils.lerp(1, 0.22, THREE.MathUtils.smoothstep(L, -5.1, -4.3));       // blisko: punkty rozsunięte, więc środek nie może być biały
-  mw.disk.material.opacity *= 1 + (MW_DISK_FAR_OPACITY / 0.35 - 1) * (1 - galG);
+  mw.sowStep();
+  const outA = 1 - THREE.MathUtils.smoothstep(L, -3.05, -2.0);          // 1 = Galaktyka widziana z zewnątrz, 0 = jesteśmy w środku
+  mwDiskU.uA.value = outA; mw.disk.visible = outA > 0.003;
+  mwDiskU.uNear.value = THREE.MathUtils.clamp(1500 * s, 0.3, 3);
+  mw.galUniforms.uGal.value = outA * 0.32 * Math.min(1, Math.pow(10, 1.9 * (L + 3.9))) * THREE.MathUtils.smoothstep(L, -5.7, -5.0);     // pojedyncze gwiazdy – tylko gdy Galaktyka jest duża
+  mw.stars.visible = mw.galUniforms.uGal.value > 0.004;
   const nearA = THREE.MathUtils.smoothstep(L, MW_NEAR_FADE_TO, MW_NEAR_FADE_FROM);
   mw.nearUniforms.uAlpha.value = nearA;
-  const uD = MW_STAR_DENSITY * Math.min(1, Math.pow(10, MW_NEAR_THIN * (L + 2.2)));
+  const uD = MW_STAR_DENSITY * Math.min(1, Math.pow(10, MW_NEAR_THIN * (L + 1.33)));
   mw.nearUniforms.uDisp.value = uD;
-  // jasność: ile gwiazd nakłada się na jeden piksel w środku fragmentu (gwiazdy na drodze wzroku przez gęsty środek);
-  // gdy dużo – każda ciemniejsza, więc środek świeci, ale nie robi się biała plama, a brzegi są „ziarniste”
-  const rU = Math.min(MW_NEAR_RADIUS_LY, MW_NEAR_REAL_LY * Math.pow(MW_STAR_DENSITY / uD, 1 / MW_NEAR_SLOPE));
-  const pxM = MW_DISTANCE_M * getPixelAngle();                        // ile metrów (w goglach) ma piksel na odległości Słońca
-  const overlap = uD * 2 * Math.min(rU, 600) / (s * s) * 3 * pxM * pxM;
-  mw.nearUniforms.uGain.value = Math.min(1, MW_NEAR_GAIN / Math.max(1e-6, overlap));
-  if (state.journey) {                               // z daleka: gęsty fragment przygaszony, cała Galaktyka jaśniejsza
-    const kb = THREE.MathUtils.smoothstep(L, MW_FAR_EVEN_TO, MW_FAR_EVEN_FROM);
-    mw.nearUniforms.uGain.value *= THREE.MathUtils.lerp(MW_FAR_NEAR_DIM, 1, kb);
-    mw.galUniforms.uGal.value *= THREE.MathUtils.lerp(MW_FAR_BOOST, 1, kb);
-  }
+  mw.nearUniforms.uGain.value = 1;
   stars.visible = L > -1 && !state.journey;            // z wnętrza Galaktyki: jeszcze tło dalekich gwiazd (w Podróży – gwiazdy sąsiedztwa)
   mw.near.visible = nearA > 0.01;
-  const bandA = THREE.MathUtils.smoothstep(L, -2.9, -2.0);
-  mw.bandMesh.material.opacity = bandA;
-  mw.core.material.opacity = 0.28 * bandA;
+  const bandA = THREE.MathUtils.smoothstep(L, -3.5, -2.5);
+  mw.bandMesh.material.opacity = 0.9 * bandA;
   mw.band.visible = bandA > 0.01;
   const solarA = fadeWindow(L, 0.5, 1.5, 99, 100);
   setLayerOpacity(mw.mats.solar, solarA, mw.solar);
@@ -7613,7 +7352,10 @@ function updateMode7(dt) {
 
   // Słońce, Ziemia, Księżyc – położenia w świecie
   const sunW = _mwW.copy(_mwF).multiplyScalar(-sAU).applyQuaternion(mwQuatSol).add(piv);
+  mw.sunLight.position.copy(sunW);
+  journey.hemi.intensity = state.journey ? 1.1 * THREE.MathUtils.smoothstep(L, 9, 11) : 0;
   _jSun.copy(sunW);
+  const sunW0 = _jSun0.copy(sunW);
   const sunR = SUN_R_AU * sAU;
   const px = getPixelAngle();
   mw.marker.position.copy(sunW);
@@ -7661,13 +7403,45 @@ function updateMode7(dt) {
   if (lb.moon.visible) placeLabel(lb.moon, moonW, Math.max(0.02, MOON_R_AU * sAU * 1.2), LABEL_ANGLE_DEG);
   lb.center.visible = L < -2 && sunShown;
   if (lb.center.visible) placeLabel(lb.center, _mwW.copy(SUN_GAL).multiplyScalar(-s).applyQuaternion(mwQuat).add(piv), 0.02, LABEL_ANGLE_DEG);
-  lb.neptune.visible = solarA > 0.5 && L < 5.5;
+  // planety na orbitach: rozmiar prawdziwy, ale nie mniejszy niż kulka widoczna z daleka; podpis, gdy orbita jest dość duża
+  const inSol = solarA > 0.4 && L < 7.9; let ballE = false;
+  for (const q of mw.planets) {
+    const P = _mwW.copy(q.g.position).sub(_mwF).multiplyScalar(sAU).applyQuaternion(mwQuatSol).add(piv), d = Math.max(0.05, P.distanceTo(viewEye));
+    const orb = q.b.au * sAU / Math.max(0.3, sunW0.distanceTo(viewEye));                    // jak duża jest orbita na niebie [rad]
+    const min = d * THREE.MathUtils.clamp(0.085 * orb, 0.0022, q.b.radiusKm > 20000 ? 0.017 : 0.0105);
+    const R = Math.max(q.R * sAU, min);
+    q.g.visible = inSol && orb > 0.012;
+    if (q.b.id === 'earth') { q.g.position.copy(mwEarthDir); q.g.visible = q.g.visible && R > q.R * sAU; ballE = q.g.visible; }
+    q.g.scale.setScalar(R / sAU); q.spin.rotation.y += dt * 0.12;
+    q.label.visible = q.g.visible && orb > 0.05 && L > 2.2 && q.b.id !== 'earth';
+    if (q.label.visible) placeLabel(q.label, P, R * 1.25, LABEL_ANGLE_DEG * 0.95);
+  }
+  if (ballE) mw.earthMarker.visible = false;
+  mw.belts.forEach((q, i) => { const orb = (i ? 42 : 2.75) * sAU / Math.max(0.3, sunW0.distanceTo(viewEye)); q.material.opacity = solarA * 0.5 * Math.min(1, Math.pow(orb / (i ? 0.7 : 0.5), 1.6)) * THREE.MathUtils.smoothstep(orb, 0.03, 0.12); q.visible = q.material.opacity > 0.004; });
+  mw.beltLabels.forEach((q, i) => {
+    const orb = q.au * sAU / Math.max(0.3, sunW0.distanceTo(viewEye));
+    q.label.visible = inSol && orb > 0.28 && orb < 6;
+    if (q.label.visible) placeLabel(q.label, _mwW.set(Math.cos(q.a) * q.au, 0, Math.sin(q.a) * q.au).sub(_mwF).multiplyScalar(sAU).applyQuaternion(mwQuatSol).add(piv), 0.01, LABEL_ANGLE_DEG * 0.8);
+  });
+  lb.neptune.visible = false;
   if (lb.neptune.visible) {
     const p = _mwW.set(mw.nep, 0, 0).sub(_mwF).multiplyScalar(sAU).applyQuaternion(mwQuatSol).add(piv);
     lb.neptune.visible = p.distanceTo(piv) < 60;
     placeLabel(lb.neptune, p, 0.02, LABEL_ANGLE_DEG);
   }
   updateJourney(dt, L, s, w, w2, Rk, piv, sAU, _jSun);
+  if (state.mode === 7 || state.mode === 10) {
+    if (!mw.dc) {                                     // wszystkie podpisy tej sceny i ich ważność
+      const J = journey, pl = { jupiter: 6, saturn: 6, mars: 5, venus: 4.5, neptune: 5.5, uranus: 5, mercury: 4, pluto: 3 };
+      mw.dc = [lb.sun, lb.center].map(l => ({ l, pr: 9 })).concat([{ l: lb.earth, pr: 10 }, { l: lb.moon, pr: 7 }, { l: J.earthLabel, pr: 9.5 }, { l: J.em.label, pr: 7 }], mw.named.map((n, i) => ({ l: n.label, pr: 6 - i * 0.3 })),
+        mw.planets.map(q => ({ l: q.label, pr: pl[q.b.id] })), mw.beltLabels.map(q => ({ l: q.label, pr: 2 })), J.items.map(it => ({ l: it.label, pr: 8 })), J.places.map(q => ({ l: q.l, pr: q.pr * 0.8 })));
+      mw.dc2 = namedPlaces.map((n, i) => ({ l: n.label, pr: i === 1 ? 9 : 5 }));
+      mw.dcO = [];
+    }
+    if (jObs && !mw.dcO.length) mw.dcO.push({ l: jObs.label, pr: 9 }, { l: jObs.cmbLabel, pr: 6 }, { l: jObs.hereLabel, pr: 8 });
+    const cos = state.jCosmos && mode5Labels.visible;
+    declutter([{ M: mode7Group.matrix, items: mw.dc }].concat(cos ? [{ M: null, items: mw.dc2 }] : [], state.jCosmos ? [{ M: null, items: mw.dcO }] : []), dt);
+  }
   viewEye = viewUp = null;
 }
 
@@ -10872,6 +10646,7 @@ function freeGpu(root) {
 function freeMode(prev, next) {
   const keep = new Set(modeRoots(next));
   for (const root of modeRoots(prev)) if (!keep.has(root)) freeGpu(root);
+  if (prev === 10) journeyFreeEarth();
   if (prev === 14 && bh.skyRT) { bh.skyRT.dispose(); bh.skyRT = null; bhU.uSky.value = null; bh.skyReady = false; }   // niebo czarnej dziury – zbudowane od nowa przy wejściu
   if (ext && ext.mode === prev) unloadExtMode();
   extToken++;                                        // przerwij wczytywanie, jeśli jeszcze trwało
@@ -10938,6 +10713,7 @@ function setMode(mode) {
   state.jCosmos = false;
   mwSkyUniforms.uDim.value = 1;                     // Podróż przyciemnia gwiazdy w dzień – w innych trybach normalnie
   stars.material.color.setScalar(1);
+  if (mode === 5 || mode === 6 || mode === 7 || mode === 10) loadCosmosTextures();
   mode8Group.visible = mode === 8;
   if (mode !== 8 && gravity) gravity.silence();
   if (prev !== mode && (mode === 8 || prev === 8) && !state.menuHidden) state.menuNeedsPlacement = true;   // w Grawitacji menu stoi z boku
@@ -11785,7 +11561,7 @@ window.solar = {
   shelf2, shelf4, m3Planet, people, universe, galaxies, cosmos, menuMesh, menuTab, floaters, controllers,
   setMode, startFocus, cutItem, glueAll, startGrab, endGrab, updateGrabs, grabs, zoomSystemAround,
   setKnife, updateKnife, tryKnifeCut, grabShelf, setMenuHidden, onPressStart, onPressEnd, startBehavior, personMove, m3DoMove, updatePeople, startFollow, stopFollow, m3Extras, m3Features, setM3Zoom, rotateM3Planet, m3CosmosParts,
-  m3W, m3StartEvent, m3EndEvent, setM3Temperature, stepM3: updateM3World, m3Atmo, mwSkyUniforms, mwPivot, jSlow, jSlowAction, jBarPress, jBarDrag, stars, makeGlobeSampler, mwQuatSol,
+  m3W, m3StartEvent, m3EndEvent, setM3Temperature, stepM3: updateM3World, m3Atmo, mwSkyUniforms, mwPivot, jSlow, jSlowAction, jBarPress, jBarDrag, stars, mwQuatSol,
   models, scaleItems, scaleJump, scaleZoom, m3Surface, layoutMode, mwGoTo, mwZoom, mw, gravityGet, mwPath, sr, setSrSpeed, toggleSrShip, srShip, journey, layoutMode10, surfaceAction, atom, atomSet, hist, HIST, histSeek, histSetPlaying, t4, T4_SHAPES, t4Menu, t4SetW, m3Ride, enterSurface, exitSurface, scaleFocusClick, turnAroundFocus, pitchSystem,
   bh, bhInfo, bhSeek, bhMenu, bhTab, bhU, ext: () => ext, m3GetPlay, m3Group,
   jWebInfo: () => jObs && jObs.levels.map(l => ({ k: l.k, cell: Math.round(l.cell), R: Math.round(l.R), nodes: l.nodes.length, points: l.pts.geometry.attributes.position.count, on: l.pts.visible, a: +l.mat.uniforms.uAlpha.value.toFixed(3) })),

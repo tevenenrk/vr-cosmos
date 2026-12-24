@@ -58,26 +58,19 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   Obraz czarnej dziury jest liczony, a nie namalowany: dla każdego punktu sprawdzamy, jak grawitacja zagina promień
   światła (`modes/looks.js`), dlatego tył dysku widać nad i pod dziurą, a strona lecąca ku Tobie jest jaśniejsza.
 - **Tryb 5 – Podróż (od człowieka do całego kosmosu):** jedna ciągła skala, tylko przybliżanie i oddalanie
-  (bez obracania): człowiek (1 m = 1 m, niebieskie niebo, Słońce) → kamera odjeżdża ukośnie, 45° nad gruntem,
-  ze środkiem widoku cały czas na człowieku; mijasz autobus (po prawej), wieżę Eiffla i Mount Everest → po
-  minięciu Everestu kamera schodzi do widoku prostopadle na grunt i oddalasz się prosto od Ziemi; z boku
-  wyłania się Tokio, największe miasto świata (ok. 100 km zabudowy; gdy jest już mniejsze niż piksel, zaznacza je
-  świecący punkt z podpisem – aż do połowy drogi do Księżyca). Góry i wieża znikają dopiero, gdy są
-  mniejsze niż piksel → niebo ciemnieje, pojawiają się gwiazdy → cała Ziemia z cienką niebieską poświatą
-  atmosfery → mijasz Księżyc tuż obok, po prawej, nisko nad jego powierzchnią (w prawdziwej odległości od Ziemi; przy
-  mijaniu jest powiększony i stoi sztywno w przestrzeni – nie rusza się z głową – a Ziemię widać tak, jak z Księżyca;
-  potem wraca do prawdziwej wielkości i przesuwa się na bok Ziemi, żeby było widać odległość między nimi) → Układ
-  Słoneczny → najbliższe gwiazdy → Droga Mleczna → Grupa Lokalna (Andromeda) → galaktyki układają się we włókna
-  sieci kosmicznej, a te przy oddalaniu płynnie wtapiają się w coraz większe włókna – to jedna pajęczyna aż po cały
+  (bez obracania). Startujesz obok człowieka przed wejściem na **molo w Kołobrzegu** (1 m = 1 m). Pod Tobą maleje prawdziwe
+  miejsce: plaża, molo, budynki i port ze zdjęć satelitarnych, potem Pomorze, Polska, Europa i cała Ziemia z chmurami
+  i atmosferą – to jedna scena bez podmian obrazka (`modes/journey-earth.js`). Im wyżej jesteś, tym dalsze miasta i morza
+  są podpisane. Po drodze mijasz autobus, wieżę Eiffla i Mount Everest (postawione tu tylko dla porównania wielkości) →
+  niebo ciemnieje, pojawiają się gwiazdy → mijasz Księżyc tuż obok, po prawej (w prawdziwej odległości od Ziemi; przy
+  mijaniu jest powiększony) → Układ Słoneczny: planety jako kulki z prawdziwą powierzchnią na podpisanych orbitach
+  (z daleka powiększone, żeby było je widać), pas planetoid i pas Kuipera → najbliższe gwiazdy i pas Drogi Mlecznej na niebie →
+  cała Droga Mleczna z ramionami, pyłem i gwiazdami → Grupa Lokalna i ponad tysiąc galaktyk → sieć kosmiczna aż po cały
   obserwowalny Wszechświat (kula o średnicy ok. 93 mld lat św., na brzegu promieniowanie tła). Pajęczyna ma kilka
-  poziomów: każdy drobniejszy leży wzdłuż włókien grubszego i gaśnie, gdy robi się mały, więc nie ma przeskoku
-  ani jasnej plamy w środku. Z daleka Galaktyka ma wyrównaną jasność (bez jasnej
-  plamy w miejscu, skąd lecisz), a w kosmosie nie ma już napisu i plamki Słońca. Grunt wokół człowieka ma tę samą teksturę co kula Ziemi (wycinek z niej plus drobne
-  szczegóły), więc przy oddalaniu płynnie zamienia się w planetę. W naszym ramieniu Galaktyki gwiazdy mają
-  prawdziwą gęstość (ok. 0,004 na rok świetlny³, 55 tys. gwiazd do 160 lat św.), a gęsty fragment ramienia
-  (ok. 150 tys. gwiazd w promieniu 4000 lat św.) przy oddalaniu przerzedza się powoli i znika dopiero, gdy widać
-  już zarys całej Galaktyki. Gwiazdy Galaktyki z daleka przechodzą w obraz jej dysku narysowany z tych samych
-  gwiazd, a galaktyki, sieć kosmiczna i tło pojawiają się wokół niego i oddalają się razem z nim – bez przeskoku.
+  poziomów: każdy drobniejszy leży wzdłuż włókien grubszego, więc przy oddalaniu włókna płynnie wtapiają się w większe.
+  Pas na niebie, dysk i gwiazdy Galaktyki pochodzą z jednego modelu, dlatego przechodzą w siebie bez przeskoku.
+  Podpisy nie nakładają się na siebie: zostaje ważniejszy. Wszystko, czego potrzebuje karta graficzna, jest
+  przygotowywane przy wejściu w tryb, żeby lot się nie zacinał.
   W pięciu miejscach lot sam zwalnia na kilka sekund: mijany Księżyc, cały Układ Słoneczny przed Tobą, gwiazdy
   mijające Cię koło głowy, cała Droga Mleczna i mijane galaktyki. Na pasku „Człowiek → Kosmos” w menu można te zwolnienia
   przesuwać, dodawać, usuwać, zmieniać ich siłę i długość oraz zapisać swoje ustawienie. Na środku widoku jest człowiek (aż widać całą Ziemię), potem Ziemia, a od
@@ -563,10 +556,10 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 | `MODE3_ORBIT_RADIUS_M`, `MODE3_SUN_RADIUS_M`, `MODE3_YEAR_S` | Tryb 3: jak daleko jest Słońce, jak duże, ile trwa rok planety |
 | `modes/gravity.js` (początek pliku) | Tryb 7: obiekty i ich masy (`DEFS`), oczka siatki, głębokość lejków, długość strzałek, tempo |
 | `GALLERY_*`, `SURFACE_*` | Tryb 2: galeria miniatur (odległość, odstępy, rozmiar), widok z powierzchni |
-| `J_SCALE_START_M`, `J_ATMOSPHERE_KM`, `J_SUN_ELEVATION_DEG` | Tryb 5: skala na starcie (1 = człowiek w prawdziwej wielkości), grubość atmosfery, wysokość Słońca nad człowiekiem |
+| `J_SCALE_START_M`, `J_SUN_ELEVATION_DEG`, `J_PLACES` | Tryb 5: skala na starcie (1 = człowiek w prawdziwej wielkości), wysokość Słońca, podpisy miast i mórz (współrzędne oraz wysokości, z których je widać) |
 | `J_MOON_*` | Tryb 5: Księżyc – jak duży jest, gdy go mijasz (`J_MOON_PASS_R_M`), jak blisko nad jego powierzchnią lecisz (`J_MOON_SKIM`), jak długo jest powiększony (`J_MOON_BIG_*`) i kiedy przesuwa się na bok Ziemi (`J_MOON_AWAY`) |
-| `J_OBS_R`, `J_WEB_*`, `J_SKY_FADE_*`, `J_GAL_FADE_*`, `J_CMB_*`, `MW_FAR_*` | Tryb 5: sieć kosmiczna i obserwowalny Wszechświat – promień, liczba węzłów i poziomów pajęczyny, kiedy poziom się pojawia (`J_WEB_SHOW_M`) i gaśnie (`J_WEB_HIDE_M`), kiedy znika płaskie tło i obrazki galaktyk, kiedy pojawia się brzeg; wyrównanie jasności Galaktyki z daleka |
-| `J_TILT45_*`, `J_TILT_*`, `J_UNTILT_*`, `J_*_POS_M`, `J_CITY_*` | Tryb 5, etap Ziemi: kiedy kamera unosi się do 45°, kiedy schodzi do widoku prostopadle na grunt i kiedy wraca do poziomu; gdzie stoją autobus, wieża Eiffla, Everest i Tokio (względem człowieka), wielkość znacznika Tokio z daleka (`J_CITY_MARK_DEG`) |
+| `J_OBS_R`, `J_WEB_*`, `J_GAL_FADE_*`, `J_CMB_*` | Tryb 5: sieć kosmiczna i obserwowalny Wszechświat – promień, liczba węzłów i poziomów pajęczyny, kiedy drobny poziom gaśnie (`J_WEB_HIDE_M`), kiedy znikają obrazki galaktyk i pojawia się brzeg |
+| `J_TILT45_*`, `J_TILT_*`, `J_UNTILT_*`, `J_*_POS_M` | Tryb 5, etap Ziemi: kiedy kamera unosi się do 45°, kiedy schodzi do widoku prostopadle na grunt i kiedy wraca do poziomu; gdzie stoją autobus, wieża Eiffla i Everest (względem człowieka) |
 | `J_SLOW_AT`, `J_SLOW_FACTOR`, `J_SLOW_HALF`, `J_SLOW_RAMP` | Tryb 5: domyślne zwolnienia (przycisk **Domyślne**) – gdzie lot zwalnia (skale widoków), jak bardzo, na jakim odcinku i jak płynnie; `J_SLOW_FACTORS` / `J_SLOW_HALVES` – kroki przycisków Słabiej/Mocniej i Krócej/Dłużej |
 | `HIST_POINTS`, `HIST_BRIGHTNESS`, `HIST_SPEEDS`, `HIST_DISTANCE_M` | Tryb 10 (w sekcji Trybu 10): liczba i jasność punktów, tempa, odległość sceny; długość rozdziałów – pole `dur` w tablicy `HIST` |
 | `T4_*` | Tryb 11: rozmiar i odległość bryły, siła perspektywy cienia (`T4_EYE_W`), zakres ruchu w 4. wymiarze, prędkość obrotu i rozpędu gałki |
@@ -599,10 +592,9 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   Tabliczka podaje głębokość każdej warstwy w km.
 - **Rzucanie:** z ruchu obiektu w ostatnich 0,1 s liczona jest prędkość i obrót. Potem prędkość maleje
   wykładniczo (`THROW_DRAG`), co daje wrażenie gęstej cieczy bez grawitacji.
-- **Kosmos (koniec Podróży):** galaktyki to obrazki narysowane w kodzie, po 1 wywołaniu rysowania na rodzaj (spiralne,
-  z poprzeczką, eliptyczne, nieregularne). Tło to jedna kula z teksturą 4096×2048. Sieć kosmiczna (90 gromad,
-  ~90 000 punktów) jest wygenerowana w 3D i raz „sfotografowana” na niebo przy starcie, więc w goglach to tylko
-  obrazek i nic nie kosztuje.
+- **Kosmos (koniec Podróży):** 16 różnych galaktyk, dysk i pas Drogi Mlecznej to obrazy policzone dla tej aplikacji
+  (`textures/cosmos`, razem ok. 0,6 MB). Galaktyka nigdy nie jest cieńsza ani mniejsza niż kilka pikseli – zamiast migotać,
+  ciemnieje. Sieć kosmiczna to punkty i miękka poświata, budowana po ok. 2,5 ms na klatkę.
 - **Nóż (Tryby 2 i 4):** bez geometrii boolowskiej. Planeta jest zastępowana dwoma klonami z przeciwnymi płaszczyznami
   przycinającymi (`renderer.localClippingEnabled`). W miejscu cięcia leży płaska tarcza z koncentrycznymi warstwami
   (skorupa, płaszcz, jądro). Ich promienie są liczone dla odległości płaszczyzny od środka, więc cięcie z boku
@@ -623,11 +615,8 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 - **Podróż (Tryb 5):** każda warstwa (Galaktyka, sąsiedztwo Słońca, Układ Słoneczny, Ziemia, grunt w metrach) ma
   własną skalę i jest ustawiona względem punktu zoomu, więc liczby zmiennoprzecinkowe nie tracą dokładności przy
   zoomie ×10²⁴. Gwiazdy dalej niż 3 km (w goglach) shader rysuje na sferze nieba w tym samym kierunku – stąd pas Drogi
-  Mlecznej z bliska Ziemi. Niebo liczy shader powłoki atmosfery: wzdłuż promienia wzroku sumuje światło rozproszone
-  w powietrzu (rozpraszanie Rayleigha, gęstość malejąca wykładniczo z wysokością); odległości liczone są względem
-  środka Ziemi z wartości podanych w podwójnej precyzji, więc działa to i przy 1 m = 1 m, i z kosmosu. Tekstura gruntu
-  jest przy pierwszym wejściu wycinana z tekstury kuli Ziemi (dla każdego piksela szukany jest trójkąt kuli
-  w danym kierunku), a miejsce człowieka wybierane tak, żeby wokół był ląd.
+  Mlecznej z bliska Ziemi. Planetę rysuje ten sam shader co w Trybach 13–15 (`modes/earth.js`, odmiana „scaled”): położenie oka
+  liczone jest w podwójnej precyzji, więc działa to i przy 1 m = 1 m, i z kosmosu, a każde oko ma swój punkt widzenia.
 - **Tryb 7** (`modes/gravity.js`, `modes/gravity-sim.js`): linie siatki są wyginane w shaderze wierzchołków (do 12 mas
   naraz): w 3D punkty przestrzeni są ściągane w stronę mas, na płachcie głębokość lejka to potencjał grawitacyjny; fale
   grawitacyjne to dwuramienna spirala rozchodząca się od pary czarnych dziur. Siatka idzie za Tobą, przeskakując o całe

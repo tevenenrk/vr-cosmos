@@ -62,3 +62,7 @@ przeciągnij pliki i kliknij **Commit changes** (na tej samej gałęzi, z które
 | `drzewa.bin`, `drzewa.webp` | miejsca i wygląd drzew | rozmieszczone losowo w lesie z ESA WorldCover; obrazek zrobiony w kodzie |
 
 Wymagane podpisy: „© OpenStreetMap contributors”, „Contains modified Copernicus Sentinel data 2025”, „© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium”.
+
+## cosmos/
+`droga_mleczna.webp` (dysk Drogi Mlecznej z góry), `pas_drogi_mlecznej.webp` (ten sam model widziany z miejsca Słońca)
+i `galaktyki.webp` (16 galaktyk, 4 × 4) – obrazy policzone od zera dla tej aplikacji, bez cudzych zdjęć.

@@ -58,8 +58,14 @@ void main() {
 const FRAG = /* glsl */`#include <common>
 #include <logdepthbuf_pars_fragment>
 uniform mat3 uW2E;          // kierunek w scenie -> układ Ziemi (ECEF)
+#ifdef EARTH_SCALED
+// Ziemia pomniejszona (Podróż): każde oko patrzy z trochę innego miejsca, więc planeta jest bryłą, a nie obrazkiem w dali
+uniform vec3 uUp0, uEyeC; uniform float uH0, uK;      // oko „środkowe” (układ Ziemi), jego miejsce w scenie, ile metrów sceny ma 1 m Ziemi
+vec3 uUp; float uH;
+#else
 uniform vec3 uUp;           // kierunek od środka Ziemi do oka (ECEF)
 uniform float uH;           // wysokość oka nad poziomem morza [m]
+#endif
 uniform vec3 uSun;          // kierunek na Słońce (ECEF)
 uniform sampler2D uDay, uAux, uReg, uFine, uLum, uCloud, uDet, uLut;
 uniform vec4 uRegRect, uFineRect;      // wycinki dokładniejszych map: dł0, szer0, dł1, szer1 [rad]
@@ -240,6 +246,9 @@ vec3 flashE(vec3 P, vec3 n) {
 #endif
 
 void main() {
+  #ifdef EARTH_SCALED
+  { vec3 of = uW2E * (cameraPosition - uEyeC) / uK; float v = dot(of, uUp0), rr = 6371e3 + uH0; vec3 tg = of - uUp0 * v; uH = max(uH0 + v + 0.5 * dot(tg, tg) / rr, 0.5); uUp = normalize(uUp0 + tg / (rr + v)); }
+  #endif
   vec3 d = normalize(uW2E * normalize(vDir));
   float r = RE + uH;
   vec3 o = uUp * r;
@@ -558,6 +567,9 @@ void main() {
   // głębia: obiekty za horyzontem / pod chmurami są zasłonięte
   #if defined( USE_LOGDEPTHBUF ) && defined( EARTH_DEPTH )
     if (depthT > uNoDepthNear) {
+      #ifdef EARTH_SCALED
+      depthT *= uK;
+      #endif
       vec3 hw = cameraPosition + normalize(vDir) * depthT;
       float w = -(viewMatrix * vec4(hw, 1.0)).z;
       gl_FragDepth = log2(1.0 + w) * logDepthBufFC * 0.5;
@@ -567,7 +579,7 @@ void main() {
 
 // uNoDepthNear: bliżej niż tyle metrów Ziemia nie zapisuje głębi (tam leży dokładniejszy teren z siatki)
 // Ziemia: siatka-kula wokół oka, rysowana jako pierwsza. Zwraca obiekt z metodą update().
-export function createEarth({ renderer, path = 'textures/earth/', region = null, fine = null, clear = null, fx = false, ecl = false } = {}) {
+export function createEarth({ renderer, path = 'textures/earth/', region = null, fine = null, clear = null, fx = false, ecl = false, scaled = false } = {}) {
   const loader = new THREE.TextureLoader();
   const blank = new THREE.DataTexture(new Uint8Array([40, 60, 110, 255]), 1, 1); blank.needsUpdate = true;
   const blankAux = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blankAux.needsUpdate = true;
@@ -588,6 +600,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
     uCrater: { value: new THREE.Vector4() },
   });
   if (ecl) Object.assign(U, { uMoonP: { value: new THREE.Vector3(1e12, 0, 0) }, uEcl: { value: new THREE.Vector4(0.004653, 0.00484, 0, 0) } });
+  if (scaled) Object.assign(U, { uUp0: U.uUp, uH0: U.uH, uEyeC: { value: new THREE.Vector3() }, uK: { value: 1 } });
   const textures = [];
   let disposed = false;
   textures.push(U.uDet.value, U.uLut.value);
@@ -659,7 +672,9 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
   setRegion(region, fine);
   if (big) loadBig('cloud', 'uCloud', () => { U.uHas.value.y = 1; }).then(() => { if (!disposed) return loadBig('lum', 'uLum', () => { U.uHas.value.x = 1; }); });
   if (clear) { const [x, y, z] = ecef(clear.lat, clear.lon); U.uClear.value.set(x / R_EARTH, y / R_EARTH, z / R_EARTH, clear.radiusKm * 1000 / R_EARTH); }
-  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: true, depthTest: true, defines: Object.assign({ EARTH_DEPTH: 1, EARTH_N: /OculusBrowser|Quest|Android/.test(navigator.userAgent) ? 7 : 10 }, fx ? { EARTH_FX: 1 } : {}, ecl ? { EARTH_ECL: 1 } : {}) });
+  const mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: true, depthTest: true, defines: Object.assign({ EARTH_DEPTH: 1, EARTH_N: /OculusBrowser|Quest|Android/.test(navigator.userAgent) ? 7 : 10 }, fx ? { EARTH_FX: 1 } : {}, ecl ? { EARTH_ECL: 1 } : {}, scaled ? { EARTH_SCALED: 1 } : {}) });
+  // wersja „scaled” ma obie odmiany (z głębią i bez) gotowe od początku – przełączenie nie zacina obrazu
+  let mat2 = null; if (scaled) { mat2 = mat.clone(); mat2.uniforms = U; delete mat2.defines.EARTH_DEPTH; mat2.depthWrite = false; }
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(50000, 48, 24), mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -100;
@@ -680,11 +695,13 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
     // depth = false: Ziemia nie zapisuje głębi (np. z wnętrza kabiny – wtedy ściany rysowane wcześniej
     // zasłaniają ją już przed liczeniem pikseli, co oszczędza dużo pracy karty graficznej)
     setDepth(on) {
+      if (mat2) { mesh.material = on ? mat : mat2; return; }
       if (!!mat.defines.EARTH_DEPTH === on) return;
       if (on) mat.defines.EARTH_DEPTH = 1; else delete mat.defines.EARTH_DEPTH;
       mat.depthWrite = on;
       mat.needsUpdate = true;
     },
+    materials: mat2 ? [mat, mat2] : [mat],
     get level() { return mat.defines.EARTH_N; },          // 10 – pełna jakość (komputer), 7 – gogle, 6 i 5 – oszczędniej (5: bez wysokości i cieni chmur)
     // gdy gogle nie nadążają (średnio < 60 klatek/s przez kilka sekund): najpierw mniej próbek atmosfery i ostrość tylko
     // na środku widoku, potem także bez cieni i cieniowania chmur
@@ -694,6 +711,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
       if (tn.avg < 1 / 60 || tn.t < 5 || mat.defines.EARTH_N === 5) return;
       tn.t = 0; tn.avg = 0;
       mat.defines.EARTH_N = { 10: 7, 7: 6, 6: 5 }[mat.defines.EARTH_N]; mat.needsUpdate = true;
+      if (mat2) { mat2.defines.EARTH_N = mat.defines.EARTH_N; mat2.needsUpdate = true; }
       renderer.xr.setFoveation(1);
     },
     dispose() {
@@ -701,7 +719,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
       if (fov0 !== undefined) renderer.xr.setFoveation(fov0);
       for (const t of textures) t.dispose();
       blank.dispose(); blankAux.dispose();
-      mesh.geometry.dispose(); mat.dispose();
+      mesh.geometry.dispose(); mat.dispose(); if (mat2) mat2.dispose();
     },
   };
 }
