@@ -10005,7 +10005,7 @@ function drawT4W(ctx, b) {
 // =====================================================================
 //  MENU (panel z przyciskami, rysowany na canvas) – przesuwane i chowane
 // =====================================================================
-const MENU_CANVAS_W = 1024, MENU_CANVAS_H = 830;
+const MENU_CANVAS_W = 1024, MENU_CANVAS_H = 930;
 // =====================================================================
 //  TRYB 14: CZARNA DZIURA – jesteś astronautą na spacerze kosmicznym i razem ze statkiem wpadasz do czarnej dziury
 //   Dziura nie rotuje (Schwarzschilda). Jednostka długości M = GM/c² (horyzont zdarzeń: r = 2M).
