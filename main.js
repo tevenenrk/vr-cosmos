@@ -25,6 +25,7 @@ import { createM3Fx } from './modes/m3fx.js';
 import { patchStar, makeCorona, makeBlackHoleMesh, beamMaterial, tailMaterial, fieldLines, tickLooks, patchRing, patchRingShadow, makeStarField } from './modes/looks.js';
 import { makeBus, makeWhale, makeBurj } from './modes/scale-models.js';
 import { soundOn, setSound } from './modes/sound.js';
+import { createPeoplePlay } from './modes/people-play.js';
 import { loadPersonMoves, createMover, PERSON_MOVES } from './modes/moves.js';
 
 // =====================================================================
@@ -3417,17 +3418,19 @@ function togglePersonPick() {
   if (state.follow) stopFollow();
   else { state.m3Pick = !state.m3Pick; drawMenu(); }
 }
+const _v5m3 = new THREE.Vector3();
 function updateFollow(dt) {
   const P = state.follow;
   if (!P) return;
   const k = 1 - Math.exp(-dt * 5);
   // obrót planety: "góra" ludzika = w górę, jego przód = od Ciebie (widzisz go od tyłu)
   // gdy tańczy, macha albo ćwiczy – widok płynnie obchodzi go dookoła, żebyś widział go z przodu
-  const front = P.action === 'move' || P.action === 'wave' ? Math.PI : 0;
+  const play = m3Play && m3Play.kind && P.play, fF = play ? _v5m3.copy(m3Play.dir).addScaledVector(P.p, -m3Play.dir.dot(P.p)).normalize() : P.f;      // we wspólnej zabawie widok stoi spokojnie, nie kręci się za ludzikiem
+  const front = play ? m3Play.front : P.action === 'move' || P.action === 'wave' ? Math.PI : 0;
   state.followTurn += (front - state.followTurn) * (1 - Math.exp(-dt * 1.8));
   const fwdW = _v3.copy(followFwd).applyAxisAngle(UP, state.followYaw + state.followTurn);
-  _right.crossVectors(P.p, P.f).normalize();
-  _fqL.setFromRotationMatrix(_fm.makeBasis(_right, P.p, P.f));
+  _right.crossVectors(P.p, fF).normalize();
+  _fqL.setFromRotationMatrix(_fm.makeBasis(_right, P.p, fF));
   _fqW.setFromRotationMatrix(_fm.makeBasis(_v2.crossVectors(UP, fwdW).normalize(), UP, fwdW));
   _fqW.multiply(_fqL.invert());                    // docelowy obrót planety w świecie
   // obracamy "widok" (planetę razem z jej układem słonecznym), więc Słońce zostaje tam, gdzie naprawdę jest
@@ -3619,6 +3622,27 @@ function faceToward(P, targetDir, k) {
   P.f.lerp(g.normalize(), Math.min(1, k)).addScaledVector(P.p, -P.f.dot(P.p)).normalize();
 }
 // Kierunek do Twoich oczu w układzie planety (ludziki machają w Twoją stronę)
+// wspólne zabawy (taniec, piłka) i odmachiwanie – tworzone przy pierwszym wejściu do trybu
+let m3Play = null;
+function m3GetPlay() {
+  if (!m3Play) m3Play = createPeoplePlay({ people, planet: m3Planet, H: MODE3_PERSON_HEIGHT_M, R: M3_R, radiusAt: d => m3Surface.query(d).r, blocked: d => m3Surface.query(d).water || isObstacle(d), personMove, startBehavior, faceToward,
+    eyeDir: eyeOnPlanet, inSight: personInSight, eventType: () => (m3W.event ? m3W.event.type : null), say: () => { if (state.mode === 3) drawMenu(); } });
+  return m3Play;
+}
+function m3Group(kind) {
+  const p = m3GetPlay();
+  if (p.kind === kind) { p.stop(); if (state.m3PlayFollow && state.follow) stopFollow(); state.m3PlayFollow = false; return; }
+  if (!p.start(kind, state.follow)) return;
+  if (!state.follow) { startFollow(p.S.members[0].P); state.m3PlayFollow = true; }      // od razu z bliska
+  drawMenu();
+}
+const m3Wave = [{}, {}], _wv = new THREE.Vector3(), _wr = new THREE.Vector3();
+function updateM3Play(dt) {
+  m3GetPlay().update(dt);
+  if (!renderer.xr.isPresenting) return;
+  _wr.copy(horizontalForward()).cross(UP).normalize();
+  controllers.forEach((c, i) => { if (!c.visible || c.userData.grabTarget) return; c.getWorldPosition(_wv).sub(eyePos); if (m3Play.watchHand(m3Wave[i], _wv.dot(_wr), _wv.y, dt)) m3Play.waveBack(); });
+}
 const _eyeLocal = new THREE.Vector3();
 function eyeOnPlanet() {
   return _eyeLocal.copy(eyePos).applyMatrix4(_m3.copy(m3Planet.matrixWorld).invert()).normalize();
@@ -3656,7 +3680,7 @@ function updatePeople(dt) {
       faceToward(P, P.goal, dt * 6);
       const act = P.goalRun ? 'run' : 'walk';
       if (P.action !== act) startBehavior(P, act, 30);
-      if (P.p.angleTo(P.goal) < (P.goalThen === 'hide' ? 0.018 : 0.025) || P.goalT <= 0) {
+      if (P.p.angleTo(P.goal) < (P.play ? 0.006 : P.goalThen === 'hide' ? 0.018 : 0.025) || P.goalT <= 0) {
         const then = P.goalThen;
         P.goal = null;
         if (then === 'hide') P.hidden = true;
@@ -3679,7 +3703,7 @@ function updatePeople(dt) {
         P.model.mover.perform(P.speaks ? 'talk' : M3_LISTEN[Math.floor(Math.random() * M3_LISTEN.length)], 60);
       }
     }
-    if (P !== state.follow && P.action === 'move' && M3_TO_YOU.has(P.moveName)) faceToward(P, eyeOnPlanet(), dt * 3);
+    if (P !== state.follow && !P.play && P.action === 'move' && M3_TO_YOU.has(P.moveName)) faceToward(P, eyeOnPlanet(), dt * 3);
     if (P.action === 'wave' && P !== state.follow) faceToward(P, eyeOnPlanet(), dt * 3);
     const speedK = P.action === 'run' ? MODE3_RUN_SPEED_FACTOR : (P.action === 'walk' || P.action === 'approach') ? 1 : 0;
     const v = P.speed * speedK * (P.hidden ? 0 : m3W.speedK || 1);
@@ -10752,7 +10776,7 @@ function updateMode14(dt) {
 }
 
 // wysokość narysowanej części panelu (tryby z dodatkowymi rzędami przycisków mają wyższy panel)
-const menuUsedH = () => (ext && ext.mode === state.mode && ext.api.menuH) || ({ 0: MENU_CANVAS_H, 1: 460, 3: 716, 10: 716, 11: 716, 12: 716, 13: 716, 14: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
+const menuUsedH = () => (ext && ext.mode === state.mode && ext.api.menuH) || ({ 0: MENU_CANVAS_H, 1: 460, 3: state.m3Moves && personMoves ? 846 : 716, 10: 716, 11: 716, 12: 716, 13: 716, 14: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
 const MENU_HEIGHT_M = MENU_WIDTH_M * MENU_CANVAS_H / MENU_CANVAS_W;
 // kolejność trybów w menu (numer na przycisku = miejsce na tej liście; dawne Tryby 5 „Kosmos” i 7 „Galaktyka”
 // są teraz częścią Podróży – od człowieka do całego kosmosu)
@@ -10859,6 +10883,8 @@ const menuButtons = [
   // ruchy ludzików: dla śledzonego ludzika, a bez śledzenia – dla wszystkich naraz
   ...M3_MOVE_BUTTONS.map(([m, label], i) => ({ id: 'mv_' + m, label, x: 18 + (i % 8) * 124, y: 456 + Math.floor(i / 8) * 132, w: 118, h: 116, modes: [3], show: () => state.m3Moves, small: true, font: 'bold 21px system-ui, sans-serif',
     active: () => !!state.follow && state.follow.action === 'move' && state.follow.moveName === m })),
+  ...[['pgDance', () => $t('Wspólny taniec ♪'), $t('dwanaście ludzików, muzyka'), 'dance'], ['pgBall', () => $t('Gra w piłkę'), $t('podania i strzały na bramkę'), 'ball'], ['pgWave', () => $t('Pomachaj im'), $t('w goglach: zamachaj ręką'), null]].map(([id, label, sub, k], i) => ({ id, label, sub, x: 18 + i * 330.7, y: 720, w: 324, h: 108,
+    modes: [3], show: () => state.m3Moves && !!personMoves, small: true, font: 'bold 30px system-ui, sans-serif', subFont: '21px system-ui, sans-serif', active: () => (k ? !!(m3Play && m3Play.kind === k) : !!(m3Play && m3Play.waving)) })),
   { id: 'moves', label: () => (state.m3Moves ? $t('Pogoda ▸') : $t('Ruchy ▸')), sub: () => (state.m3Moves ? $t('i katastrofy') : $t('taniec, salto…')), x: 790, y: 332, w: 216, h: 112, modes: [3], small: true, active: () => !!state.m3Moves },
   { id: 'reset', label: 'Reset', x: 18, y: 332, w: 300, h: 112, modes: [2, 4, 8] },
   { id: 'reset', label: 'Reset', x: 18, y: 332, w: 170, h: 112, modes: [3], small: true },
@@ -11021,7 +11047,10 @@ function onMenuButton(button) {
   if (button.id.startsWith('orb_')) { atomSet({ kind: 'orbital', orb: button.id.slice(4), variant: 0 }); return; }
   if (button.id.startsWith('el_')) { atomSet({ kind: 'element', el: button.id.slice(3) }); return; }
   if (button.id.startsWith('temp')) { setM3Temperature(+button.id.slice(4)); return; }
-  if (button.id.startsWith('mv_')) { m3DoMove(button.id.slice(3)); return; }
+  if (button.id === 'pgDance') { m3Group('dance'); return; }
+  if (button.id === 'pgBall') { m3Group('ball'); return; }
+  if (button.id === 'pgWave') { m3GetPlay().waveBack(); drawMenu(); return; }
+  if (button.id.startsWith('mv_')) { if (m3Play) m3Play.stop(true); m3DoMove(button.id.slice(3)); return; }
   if (button.id === 'moves') { state.m3Moves = !state.m3Moves; drawMenu(); return; }
   if (button.id.startsWith('ev_')) { m3StartEvent(button.id.slice(3)); return; }
   if (button.id.startsWith('t4')) { t4Menu(button.id); drawMenu(); return; }
@@ -11213,6 +11242,7 @@ function setMode(mode) {
   systemGroup.visible = mode1Labels.visible = mode === 1;
   shelf2.group.visible = mode === 2;
   mode3Group.visible = mode === 3;
+  if (mode !== 3 && m3Play) { m3Play.stop(true); m3Play.silence(); state.m3PlayFollow = false; }
   shelf4.group.visible = mode === 4;
   mode5Group.visible = mode === 5;
   mode6Group.visible = mode === 6;
@@ -11668,6 +11698,9 @@ window.addEventListener('keydown', e => {
   if ((e.key === 'PageDown' || e.key === 'PageUp') && MODE_CHAIN.includes(state.mode)) { const m = chainStep(e.key === 'PageDown' ? 1 : -1); if (m) setMode(m); return; }
   if (ext && ext.mode === state.mode && ext.api.onKey) { ext.api.onKey(e); return; }
   if (state.mode === 3 && key === 'l') togglePersonPick();
+  if (state.mode === 3 && key === 'n') m3Group('dance');
+  if (state.mode === 3 && key === 'g') m3Group('ball');
+  if (state.mode === 3 && key === 'w') m3GetPlay().waveBack();
   if (state.mode === 8 && key === 's') toggleSheet();
   if (state.mode === 9 && '123456'.includes(e.key) && e.key !== '') setSrSpeed(SR_SPEEDS[+e.key - 1]);
   if (state.mode === 9 && key === 'w') toggleSrShip();
@@ -11814,7 +11847,7 @@ function updateStatus(time) {
   let text;
   const mode = state.mode;
   if (mode === 0) {
-    text = $t`Menu główne  ·  trybów: ${MODE_ORDER.length}  ·  ${state.fps} FPS`;
+    text = $t`Trybów: ${MODE_ORDER.length}  ·  ${state.fps} FPS`;
   } else if (mode === 1) {
     const s = systemGroup.scale.x;
     const date = new Date(Date.now() + simulatedDays * 86400000).toLocaleDateString(LOCALE);
@@ -12001,6 +12034,7 @@ renderer.setAnimationLoop((time, frame) => {
     updateShelfLabels(shelf);
     updateHeadlight(shelf.light);
   } else if (state.mode === 3) {
+    updateM3Play(dt);
     updatePeople(dt);
     updateMode3Extras(dt);
     updateM3Frame(dt);
@@ -12058,6 +12092,6 @@ window.solar = {
   setKnife, updateKnife, tryKnifeCut, grabShelf, setMenuHidden, onPressStart, onPressEnd, startBehavior, personMove, m3DoMove, updatePeople, startFollow, stopFollow, m3Extras, m3Features, setM3Zoom, rotateM3Planet, m3CosmosParts,
   m3W, m3StartEvent, m3EndEvent, setM3Temperature, stepM3: updateM3World, m3Atmo, mwSkyUniforms, mwPivot, jSlow, jSlowAction, jBarPress, jBarDrag, stars, makeGlobeSampler, mwQuatSol,
   models, scaleItems, scaleJump, scaleZoom, m3Surface, layoutMode, mwGoTo, mwZoom, mw, stObjects, stRoot, toggleSheet, mwPath, stProbes, toggleProbes, toggleInside, sr, setSrSpeed, toggleSrShip, srShip, journey, layoutMode10, surfaceAction, atom, atomSet, hist, HIST, histSeek, histSetPlaying, t4, T4_SHAPES, t4Menu, t4SetW, m3Ride, enterSurface, exitSurface, scaleFocusClick, turnAroundFocus, pitchSystem,
-  bh, bhInfo, bhSeek, bhMenu, bhTab, bhU, ext: () => ext,
+  bh, bhInfo, bhSeek, bhMenu, bhTab, bhU, ext: () => ext, m3GetPlay, m3Group,
   jWebInfo: () => jObs && jObs.levels.map(l => ({ k: l.k, cell: Math.round(l.cell), R: Math.round(l.R), nodes: l.nodes.length, points: l.pts.geometry.attributes.position.count, on: l.pts.visible, a: +l.mat.uniforms.uAlpha.value.toFixed(3) })),
 };

@@ -9,6 +9,7 @@
 //    widzenia (kabina, pościg, widz na ziemi, kamera na rakiecie) wypadał w Twoich oczach.
 import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
+import { createSound, soundOn, setSound } from './sound.js';
 import { createEarth, REGIONS, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
 import { computeFlight, LAUNCH, T_START, T_END, T_ORB, OMEGA_E, STEER } from './rocket-flight.js';
 import { mulberry } from './pad-ground.js';
@@ -44,7 +45,7 @@ function fmtT(t) {
 
 export function create(ctx) {
   const { camera, renderer, eyePos, horizontalForward, makeCanvas, canvasTexture, roundRect, drawMenu, orbitControls } = ctx;
-  const S = { t: T_START, playing: true, speed: 1, view: 0, dusk: false, sound: false, hudT: 0, menuT: 0, real: 0, stickY: 0 };
+  const S = { t: T_START, playing: true, speed: 1, view: 0, dusk: false, hudT: 0, menuT: 0, real: 0, stickY: 0 };
 
   // ---------------------------------------------------------------- tor lotu
   const F = computeFlight();
@@ -453,25 +454,8 @@ void main() {
     return ev;
   }
 
-  // ---------------------------------------------------------------- dźwięk (szum filtrowany; wyłączony domyślnie)
-  let audio = null;
-  function audioOn() {
-    try {
-      const ac = new (window.AudioContext || window.webkitAudioContext)();
-      const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
-      let b = 0; for (let i = 0; i < len; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 4 + (Math.random() * 2 - 1) * 0.15; }
-      const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160;
-      const g1 = ac.createGain(); g1.gain.value = 0;
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.6;
-      const g2 = ac.createGain(); g2.gain.value = 0;
-      src.connect(lp); lp.connect(g1); g1.connect(ac.destination);
-      src.connect(bp); bp.connect(g2); g2.connect(ac.destination);
-      src.start();
-      audio = { ac, g1, g2, lp };
-    } catch (e) { audio = null; }
-  }
-  function audioOff() { if (audio) { audio.ac.close(); audio = null; } }
+  // ---------------------------------------------------------------- dźwięk (szum filtrowany, wspólny włącznik)
+  const snd = createSound();
 
   // ---------------------------------------------------------------- stan bieżący (przeliczany co klatkę)
   const _m4 = new THREE.Matrix4(), _m4b = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
@@ -621,7 +605,7 @@ void main() {
     if (S.hudT <= 0) { S.hudT = 0.2; drawScreens(t, rs); }
     S.menuT -= dt;
     if (S.playing && S.menuT <= 0) { S.menuT = 0.25; drawMenu(); }
-    if (audio) updateAudio(t, rs, on1, on2);
+    updateAudio(t, rs, on1, on2);
   }
 
   function updateToy(dt, s, t) {
@@ -646,7 +630,6 @@ void main() {
   }
 
   function updateAudio(t, rs, on1, on2) {
-    const ac = audio.ac, now = ac.currentTime;
     let loud = 0, crack = 0, cut = 160;
     const p = Math.exp(-Math.max(0, rs.h) / 8500);
     if (S.view === 0) { loud = on1 * (0.25 + 0.5 * p) + on2 * 0.12; crack = on1 * 0.08 * p; cut = 120 + 60 * p; }
@@ -658,10 +641,8 @@ void main() {
       const on = te >= -3 && te < EV.MECO ? 1 : 0, pe = Math.exp(-Math.max(0, re.h) / 8500);
       loud = on * clamp(4200 / d, 0, 1.4) * pe; crack = loud * 0.5; cut = 220;
     } else { loud = (on1 * p + on2 * 0.05) * 0.8; crack = on1 * p * 0.4; cut = 200; }
-    const flick = 0.6 + 0.8 * Math.random();
-    audio.g1.gain.setTargetAtTime(loud * 0.6, now, 0.08);
-    audio.g2.gain.setTargetAtTime(crack * 0.25 * flick, now, 0.02);
-    audio.lp.frequency.setTargetAtTime(cut, now, 0.1);
+    snd.noise('huk', loud * 0.55, cut, { tau: 0.09 }); snd.noise('trzask', crack * 0.25 * (0.6 + 0.8 * Math.random()), 900, { type: 'bandpass', q: 0.6, tau: 0.025 });
+    if (S.view === 0) snd.motor('wentylatory', 0.005, 118); else snd.motor('wentylatory', 0, 118);
   }
 
   // ---------------------------------------------------------------- ekrany w kabinie / przed Tobą
@@ -765,7 +746,7 @@ void main() {
     ...SPEEDS.map((v, i) => ({ id: 'rkSpd' + i, label: SPEED_LABELS[i], x: 332 + i * 85, y: 456, w: 80, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', active: () => S.speed === v })),
     ...VIEWS.map((v, i) => ({ id: 'rkView' + i, label: v, x: 18 + i * 124, y: 588, w: 119, h: 100, small: true, font: 'bold 23px system-ui, sans-serif', active: () => S.view === i })),
     { id: 'rkDusk', label: () => (S.dusk ? $t('Zmierzch') : $t('Dzień')), sub: $t('pora startu'), x: 18, y: 700, w: 240, h: 100, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
-    { id: 'rkSound', label: () => (S.sound ? $t('Dźwięk ✓') : $t('Dźwięk')), sub: () => (S.sound ? $t('włączony') : $t('wyłączony')), x: 268, y: 700, w: 240, h: 100, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
+    { id: 'rkSound', label: () => (soundOn() ? $t('Dźwięk ✓') : $t('Dźwięk')), sub: () => (soundOn() ? $t('włączony') : $t('wyłączony')), x: 268, y: 700, w: 240, h: 100, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
     { id: 'rkEur', label: $t('Nad Europę ⏩'), sub: $t('koniec okrążenia'), x: 518, y: 700, w: 238, h: 100, small: true, font: 'bold 26px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
     { id: 'rkOrbit', label: $t('Na orbitę ▶'), sub: () => (S.t >= EV.SECO ? $t('jesteś na orbicie') : $t('tryb „Orbita”')), x: 766, y: 700, w: 240, h: 100, small: true, font: 'bold 26px system-ui, sans-serif', subFont: '18px system-ui, sans-serif', active: () => S.t >= EV.SECO },
   ];
@@ -775,7 +756,7 @@ void main() {
     else if (id.startsWith('rkSpd')) { S.speed = SPEEDS[+id.slice(5)]; S.playing = true; }
     else if (id.startsWith('rkView')) S.view = +id.slice(6);
     else if (id === 'rkDusk') { S.dusk = !S.dusk; setSky(); }
-    else if (id === 'rkSound') { S.sound = !S.sound; if (S.sound) audioOn(); else audioOff(); }
+    else if (id === 'rkSound') setSound(!soundOn());
     else if (id === 'rkEur') { S.t = tEur; S.speed = 10; S.playing = true; if (S.view === 2 || S.view === 3) S.view = 6; }
     else if (id === 'rkOrbit' && ctx.setMode) ctx.setMode(16);
   }
@@ -832,7 +813,7 @@ void main() {
     },
     debug: dbg,
     dispose() {
-      audioOff();
+      snd.stop();
       earth.dispose();
       for (const d of disposables) d.dispose && d.dispose();
       group.traverse(o => {

@@ -8,6 +8,7 @@
 //  • statek – oś y = nos, +z = brzuch (czarna osłona termiczna), x = y × z; początek w środku dna.
 import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
+import { createSound, soundOn, setSound } from './sound.js';
 import { createEarth, REGIONS, ecef, enu, sunDir, sunTransmittance, R_EARTH } from './earth.js';
 import { computeFlight, SITE, SHIP, CATCH_Y, CG_Y, PIN_Y, T0, DV, OMEGA } from './landing-flight.js';
 import { createKolobrzeg, SEA_Y } from './kolobrzeg.js';
@@ -44,7 +45,7 @@ const fmtKm = m => (m < 10000 ? fmt(m, 0) + ' m' : fmt(m / 1000, m < 100000 ? 1 
 
 export function create(ctx) {
   const { renderer, eyePos, horizontalForward, makeCanvas, canvasTexture, roundRect, drawMenu, orbitControls } = ctx;
-  const S = { t: T0, playing: true, speed: 0, view: 0, night: false, sound: false, hudT: 0, menuT: 0, real: 0, stickY: 0, lowQ: false };
+  const S = { t: T0, playing: true, speed: 0, view: 0, night: false, hudT: 0, menuT: 0, real: 0, stickY: 0, lowQ: false };
 
   // ---------------------------------------------------------------- tor lotu
   const F = computeFlight();
@@ -557,27 +558,9 @@ void main() {
   function toF(t) { for (let i = 0; i < KN.length - 1; i++) if (t <= KN[i + 1][0]) return (KN[i][1] + (KN[i + 1][1] - KN[i][1]) * (t - KN[i][0]) / (KN[i + 1][0] - KN[i][0])) / KTOT; return 1; }
   function fromF(f) { const a = clamp(f, 0, 1) * KTOT; for (let i = 0; i < KN.length - 1; i++) if (a <= KN[i + 1][1]) return KN[i][0] + (KN[i + 1][0] - KN[i][0]) * (a - KN[i][1]) / (KN[i + 1][1] - KN[i][1]); return T_END; }
 
-  // ---------------------------------------------------------------- dźwięk (szum filtrowany; wyłączony domyślnie)
-  let audio = null;
-  function audioOn() {
-    try {
-      const ac = new (window.AudioContext || window.webkitAudioContext)();
-      const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
-      let b = 0; for (let i = 0; i < len; i++) { b = 0.97 * b + 0.03 * (Math.random() * 2 - 1); d[i] = b * 4 + (Math.random() * 2 - 1) * 0.15; }
-      const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
-      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160;
-      const g1 = ac.createGain(); g1.gain.value = 0;
-      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.6;
-      const g2 = ac.createGain(); g2.gain.value = 0;
-      src.connect(lp); lp.connect(g1); g1.connect(ac.destination);
-      src.connect(bp); bp.connect(g2); g2.connect(ac.destination);
-      src.start();
-      audio = { ac, g1, g2, lp };
-    } catch (e) { audio = null; }
-  }
-  function audioOff() { if (audio) { audio.ac.close(); audio = null; } }
+  // ---------------------------------------------------------------- dźwięk (szum filtrowany, wspólny włącznik)
+  const snd = createSound();
   function updateAudio(t, s) {
-    const ac = audio.ac, now = ac.currentTime;
     const q = 0.5 * 1.225 * Math.exp(-Math.max(0, s.h) / 7200) * s.vAir * s.vAir;
     let loud = 0, hiss = 0, cut = 150;
     if (S.view === 3) {
@@ -588,10 +571,8 @@ void main() {
       loud = clamp(Math.sqrt(q) / 120, 0, 1) * (S.view === 0 ? 0.7 : 0.4) + s.sl * (S.view === 0 ? 0.55 : 0.9);
       hiss = clamp(q / 15000, 0, 1) * 0.5 + s.sl * 0.25; cut = 110 + 90 * clamp(q / 15000, 0, 1);
     }
-    const flick = 0.6 + 0.8 * Math.random();
-    audio.g1.gain.setTargetAtTime(loud * 0.6, now, 0.1);
-    audio.g2.gain.setTargetAtTime(hiss * 0.2 * flick, now, 0.03);
-    audio.lp.frequency.setTargetAtTime(cut, now, 0.1);
+    snd.noise('huk', loud * 0.55, cut, { tau: 0.09 }); snd.noise('trzask', hiss * 0.2 * (0.6 + 0.8 * Math.random()), 700, { type: 'bandpass', q: 0.6, tau: 0.025 });
+    if (S.view === 0) snd.motor('wentylatory', 0.005, 118); else snd.motor('wentylatory', 0, 118);
   }
 
   // ---------------------------------------------------------------- punkty widzenia
@@ -760,7 +741,7 @@ void main() {
     if (S.hudT <= 0) { S.hudT = 0.2; drawScreens(t, s); }
     S.menuT -= dt;
     if (S.playing && S.menuT <= 0) { S.menuT = 0.25; drawMenu(); }
-    if (audio) updateAudio(t, s);
+    updateAudio(t, s);
   }
   const _col = new THREE.Color();
 
@@ -883,7 +864,7 @@ void main() {
       x: 332 + i * 97, y: 456, w: 91, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif', active: () => S.speed === v })),
     ...VIEWS.map((v, i) => ({ id: 'ldView' + i, label: v, x: 18 + i * 134, y: 588, w: 128, h: 116, small: true, font: 'bold 26px system-ui, sans-serif', active: () => S.view === i })),
     { id: 'ldNight', label: () => (S.night ? $t('Noc') : $t('Dzień')), sub: $t('pora lądowania'), x: 554, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '19px system-ui, sans-serif' },
-    { id: 'ldSound', label: () => (S.sound ? $t('Dźwięk ✓') : $t('Dźwięk')), sub: () => (S.sound ? $t('włączony') : $t('wyłączony')), x: 700, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
+    { id: 'ldSound', label: () => (soundOn() ? $t('Dźwięk ✓') : $t('Dźwięk')), sub: () => (soundOn() ? $t('włączony') : $t('wyłączony')), x: 700, y: 588, w: 140, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
     { id: 'ldSkip', label: $t('Skok ⏭'), sub: () => (S.t < EV.plasma0 - 30 ? $t('do plazmy') : $t('do lądowania')), x: 846, y: 588, w: 160, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '19px system-ui, sans-serif' },
   ];
   function onButton(id) {
@@ -892,7 +873,7 @@ void main() {
     else if (id.startsWith('ldSpd')) { S.speed = SPEEDS[+id.slice(5)]; S.playing = true; }
     else if (id.startsWith('ldView')) S.view = +id.slice(6);
     else if (id === 'ldNight') { S.night = !S.night; setSky(); }
-    else if (id === 'ldSound') { S.sound = !S.sound; if (S.sound) audioOn(); else audioOff(); }
+    else if (id === 'ldSound') setSound(!soundOn());
     else if (id === 'ldSkip') { S.t = S.t < EV.plasma0 - 30 ? EV.plasma0 - 30 : Math.max(S.t, EV.flip - 40); S.playing = true; }
   }
   function speedStep(d) { const i = clamp(SPEEDS.indexOf(S.speed) + d, 0, SPEEDS.length - 1); S.speed = SPEEDS[i]; drawMenu(); }
@@ -947,7 +928,7 @@ void main() {
     },
     debug: Object.assign(dbg, { S, F, EV, shipAt, earth, world, anchor, seek, toF, fromF, KTOT, land: land0 }),
     dispose() {
-      audioOff();
+      snd.stop();
       earth.dispose();
       for (const d of disposables) d.dispose && d.dispose();
       group.traverse(o => {
