@@ -50,5 +50,15 @@ przeciągnij pliki i kliknij **Commit changes** (na tej samej gałęzi, z które
 | `earth_siberia.webp` | 66–114°E, 46–66°N, ok. 0,9 km/piksel, bez chmur | Sentinel-2 (jw.); śnieg na rzekach i polanach dodany obliczeniowo |
 | `earth_aux_4k.jpg` | kanały: R = światła miast nocą, G = chmury (zapas), B = ląd / woda | Solar System Scope (CC BY 4.0); three.js (MIT) – maska wody |
 | `earth_day_4k.jpg` | Ziemia w dzień, 4096×2048 (Tryb 17) | Blue Marble |
+| `earth_europa.webp` | 12°W–36°E, 40–62°N; alfa = chmury z 26 VI 2024 | Sentinel-2 (ESA WorldCover 2021) + NOAA VIIRS (NOAA-20) |
+| `earth_pomorze.webp` | 12,6–18,6°E, 52,6–55,8°N; alfa = chmury | jw. |
 
-Wymagany podpis: „© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium”.
+## Okolice Kołobrzegu – folder `kolobrzeg/` (Tryby 13, 15 i 19)
+| Plik | Zawartość | Źródło |
+|---|---|---|
+| `bliz.webp`, `okolica.webp` | zdjęcia terenu z góry | Copernicus Sentinel-2 (2025) |
+| `wysokosci.bin` | wysokości terenu | Copernicus DEM GLO-30 |
+| `budynki.bin`, `maska.png` | bryły budynków, drogi, las, woda | Overture Maps / © OpenStreetMap contributors (ODbL); las i brzeg: ESA WorldCover 2021 |
+| `drzewa.bin`, `drzewa.webp` | miejsca i wygląd drzew | rozmieszczone losowo w lesie z ESA WorldCover; obrazek zrobiony w kodzie |
+
+Wymagane podpisy: „© OpenStreetMap contributors”, „Contains modified Copernicus Sentinel data 2025”, „© ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium”.

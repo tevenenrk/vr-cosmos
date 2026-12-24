@@ -134,7 +134,7 @@ void main() {
     // k – widoczność (0–1), eye – oko w układzie wyrzutni
     update(dt, eye, k) {
       if (todo >= 0 && todo < AZ * EL * SH) bakeStep(6);
-      const ok = todo >= AZ * EL * SH; CU.uK.value = ok ? k : 0; U.uShadowK.value = 0.78 * k; group.visible = ok && k > 0.003;
+      const ok = todo >= AZ * EL * SH; CU.uK.value = ok ? k : 0; U.uShadowK.value = ok ? 0.78 * k : 0; group.visible = ok && k > 0.003;
       if (!group.visible) return;
       sortT -= dt;
       if (sortT <= 0) {

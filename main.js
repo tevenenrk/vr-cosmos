@@ -669,7 +669,7 @@ camera.position.set(0, 1.7, 0.8);
 
 // Sterowanie myszą – tylko podgląd na PC (w VR wyłączone)
 const orbitControls = new OrbitControls(camera, renderer.domElement);
-orbitControls.target.set(...SYSTEM_START_POSITION);
+orbitControls.target.set(0, 1.716, 0.05);       // start: menu główne (jak w focusOrbitOnMode)
 orbitControls.enableDamping = true;
 orbitControls.update();
 
@@ -11307,7 +11307,7 @@ function focusOrbitOnMode(mode) {
   if (mode === 9) orbitControls.target.copy(sr.origin);
   if (mode === 11) orbitControls.target.copy(atom.group.position);
   if (mode === 12) orbitControls.target.copy(hist.root.position);
-  if (mode === 0) orbitControls.target.copy(menuMesh.position);
+  if (mode === 0) { placeMenu(); orbitControls.target.copy(menuMesh.position).y += 0.11; }       // panel trochę pod środkiem ekranu, obok ramki z opisem
   if (mode === 13) orbitControls.target.copy(t4.root.position);
   if (mode === 14) orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.25);
   if (ext && ext.mode === mode && ext.api.focus) ext.api.focus();
@@ -11335,8 +11335,10 @@ function facingQuaternion(pos) {
 // Ustaw menu przed oczami użytkownika (poziomo przed nim, nieco niżej, zwrócone do niego)
 function placeMenu() {
   const fwd = horizontalForward();
-  menuMesh.position.copy(eyePos).addScaledVector(fwd, MENU_DISTANCE_M);
-  menuMesh.position.y += MENU_HEIGHT_OFFSET_M;
+  // menu główne jest najwyższe (6 rzędów kafelków): wisi wyżej, a na ekranie komputera także trochę dalej – mieści się w całości
+  const main = state.mode === 0, vr = renderer.xr.isPresenting;
+  menuMesh.position.copy(eyePos).addScaledVector(fwd, main && !vr ? 0.75 : MENU_DISTANCE_M);
+  menuMesh.position.y += !main ? MENU_HEIGHT_OFFSET_M : vr ? -0.16 : -0.094;
   menuMesh.quaternion.copy(facingQuaternion(menuMesh.position));
   state.menuNeedsPlacement = false;
 }

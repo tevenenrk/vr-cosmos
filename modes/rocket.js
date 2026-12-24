@@ -18,7 +18,7 @@ import { createCumulus } from './cumulus.js';
 import { createRocketModel, buildPad } from './rocket-model.js';
 
 const DEG = Math.PI / 180, CLEAR_W = 28000 / R_EARTH;
-const VIEWS = [$t('Kabina'), $t('Pościg'), $t('Z wieży'), $t('Z molo'), $t('Silniki'), $t('Kadłub'), $t('Znad nosa'), $t('Dookoła')];
+const VIEWS = [$t('Kabina'), $t('Pościg'), $t('Z wieży'), $t('Z mola'), $t('Silniki'), $t('Kadłub'), $t('Znad nosa'), $t('Dookoła')];
 const PIER = [-8822, 0, 1335];              // widz na molo w Kołobrzegu, 9 km od startu
 const SPEEDS = [0.25, 0.5, 1, 2, 5, 10, 30, 100];
 const SPEED_LABELS = ['×¼', '×½', '×1', '×2', '×5', '×10', '×30', '×100'];

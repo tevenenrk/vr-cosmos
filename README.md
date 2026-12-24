@@ -11,7 +11,7 @@ głównym (strona wczytuje się od nowa, w goglach trzeba jeszcze raz nacisnąć
 robić i jak. W goglach obok menu pojawia się panel z rysunkiem kontrolerów: naciskany przycisk świeci na zielono,
 a wypróbowana czynność dostaje „✓”.
 
-Siedemnaście trybów. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
+Dwadzieścia dwa tryby. Po uruchomieniu widzisz **menu główne** z kafelkami trybów – wskaż kafelek i naciśnij spust.
 W trybie przycisk **◀ Menu główne** (na PC: **Esc**) wraca do wyboru; wtedy pamięć karty graficznej zajęta przez
 tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa (jak po **Reset**):
 
@@ -136,15 +136,15 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   przez horyzont nic nie czując. Tablica obok pokazuje odległość, prędkość spadania, ile zostało Twojego czasu,
   o ile mocniej grawitacja ciągnie stopy niż głowę i jak przesunięte są barwy.
 
-- **Tryb 13 – Start rakiety:** siedzisz w kapsule na szczycie dwustopniowej rakiety na stanowisku na Florydzie
-  i lecisz na orbitę – od odliczania (T−10 s) do wyłączenia silnika drugiego stopnia (SECO, ok. T+8:45) i chwili
-  na orbicie. Lot jest liczony fizycznie (ciąg zależny od ciśnienia, ubywające paliwo, opór powietrza, grawitacja,
-  obrót Ziemi) i trafia na orbitę ok. 200 × 215 km o nachyleniu jak ISS. Po drodze: Max Q (dławienie silników),
+- **Tryb 13 – Start rakiety:** siedzisz w kapsule na szczycie dwustopniowej rakiety na wymyślonym stanowisku przy plaży, 9 km od
+  Kołobrzegu, i lecisz na orbitę – od odliczania (T−10 s) przez wyłączenie silnika drugiego stopnia (SECO, ok. T+8:45)
+  aż po pełne okrążenie Ziemi i przelot nad Europą. Miasto, plaża, port i las są prawdziwe (dane w `textures/kolobrzeg/`). Lot jest liczony fizycznie (ciąg zależny od ciśnienia, ubywające paliwo, opór powietrza, grawitacja,
+  obrót Ziemi) i trafia na orbitę ok. 200 × 215 km o nachyleniu 54°. Po drodze: Max Q (dławienie silników),
   MECO, rozdzielenie stopni (pierwszy stopień obraca się i odpala silniki, żeby wrócić), zapłon drugiego stopnia,
   granica kosmosu. **Czas** możesz zatrzymać, przewijać i zmieniać jego tempo od ×¼ do ×30. **Widoki:** *Kabina*
   (okna w ścianach, w podłodze i we włazie; maskotka na sznurku pokazuje przeciążenie i nieważkość), *Pościg*
-  (z boku, jak z drona), *Z ziemi* (widz 4 km od wyrzutni – dźwięk dochodzi z opóźnieniem) i *Kamera* na drugim
-  stopniu patrząca w tył. **Pora startu:** dzień albo zmierzch (rakieta wylatuje z cienia Ziemi w słońce,
+  (z boku, jak z drona), *Z wieży*, *Z mola* w Kołobrzegu (dźwięk dochodzi z opóźnieniem), *Silniki*, *Kadłub*,
+  *Znad nosa* i *Dookoła*. **Pora startu:** dzień albo zmierzch (rakieta wylatuje z cienia Ziemi w słońce,
   w dole świecą miasta). Ekrany pokazują czas, wysokość, prędkość, przeciążenie, profil lotu i paliwo.
   Tryb jest w osobnym pliku i jest wczytywany dopiero po wybraniu go w menu. Przycisk **Na orbitę ▶** przenosi
   do Trybu 14.
@@ -154,6 +154,8 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
 
 - **Tryb 14 – Orbita:** patrzysz na Ziemię z wysokości stacji kosmicznej (410 km, orbita nachylona o 51,6° jak ISS)
   i oglądasz zjawiska tak, jak naprawdę wyglądałyby z orbity – z ich prawdziwymi rozmiarami i tempem:
+  - **Lot nad Europą** (scenariusz na start): od Irlandii przez Anglię, Niemcy i Polskę po Ukrainę, z prawdziwymi chmurami
+    z 26 VI 2024 i ich cieniami.
   - **Zorza polarna** nad Kanadą: spokojny łuk, subburza (kurtyny, promienie, różowy dolny brzeg, czerwień
     tlenu na 200–300 km, czyli na wysokości stacji), zorza pulsująca; nad brzegiem Ziemi zielona poświata nocnego nieba.
   - **Wulkan Hunga Tonga** (15 I 2022): kolumna erupcyjna do 57 km, parasol rosnący do ok. 600 km średnicy
@@ -165,6 +167,8 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
     wejście w atmosferę (6 s), błysk, pióropusz par skalnych uciekający w kosmos, kurtyna wyrzutu, krater
     (100 → 180 km), fala uderzeniowa, tsunami w Zatoce Meksykańskiej i świecące niebo, gdy wyrzucona skała
     wraca do atmosfery na całym świecie.
+  - **Krater Ries** w Bawarii (ok. 15 mln lat temu): kamień 1,5 km uderza skośnie z południowego zachodu; krater 24 km,
+    skały wyrzucone po torach Keplera i szkło (mołdawity) spadające na Czechy. Mapa jest dzisiejsza.
   - **Księżyc spada na Ziemię** (eksperyment myślowy, jednorazowy pokaz): Księżyc traci prędkość na orbicie i spada
     prosto na Ziemię. Ostatnie 4 godziny spadku (z 71 tys. km, coraz szybciej – do 9,9 km/s), pękanie za granicą
     Roche’a, zderzenie nad Afryką (3,6·10³⁰ J), Księżyc wbijający się i rozpłaszczający w Ziemi, tysiące rozżarzonych
@@ -222,10 +226,24 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   Po wylądowaniu przycisk **Wyjdź 👣** stawia Cię na powierzchni obok lądownika: chodzisz gałką, skaczesz
   (przy 1/6 grawitacji ziemskiej skok trwa prawie 2 s), zostawiasz ślady butów, wzbijasz pył, który spada
   bez chmury (brak powietrza), rzucasz kamieniem (lot ok. 6× dalej niż na Ziemi) i puszczasz **młotek z piórkiem** –
-  spadają razem. Przełącznik grawitacji: **Księżyc / Ziemia / Mars** – to samo doświadczenie przy innym g.
+  spadają razem. Możesz też wsiąść do **łazika** i pojechać do **bazy** ok. 110 m dalej. Przełącznik grawitacji: **Księżyc / Ziemia / Mars** – to samo doświadczenie przy innym g.
   Nad horyzontem wisi Ziemia, cienie są czarne i ostre, a na niebie (gdy Słońce nie świeci w oczy) widać gwiazdy.
 
-Ziemia w Trybach 1–12 to model 3D z teksturą (`models/earth.glb`). W Trybach 13–15 Ziemia jest liczona w shaderze
+- **Tryb 18 – Mars:** wejście w atmosferę (do ok. 8,6 g), spadochron i lądowanie na silnikach, a potem spacer i łazik
+  przy 3,71 m/s², burza pyłowa, wiry pyłowe i niebieski zachód Słońca. Teren jest wymyślony (styl okolic krateru Jezero).
+- **Tryb 19 – Zaćmienie:** całkowite zaćmienie Słońca nad Kołobrzegiem (wymyślone – następne w Polsce będzie w 2135 r.):
+  z mola, z orbity (cień Księżyca biegnie po Europie), z daleka i na modelu; luneta z filtrem, wersja częściowa.
+- **Tryb 20 – Spacer w kosmosie:** plecak odrzutowy przy stacji 415 km nad Ziemią. Ruch względem stacji liczony
+  z równań Hilla; ograniczony gaz, lina 26 m, trzy zgubione narzędzia do złapania.
+- **Tryb 21 – Obrona Ziemi:** sonda uderza w planetoidę (150, 400 albo 1000 m) i zmienia jej tor. Tory Keplera
+  wokół Słońca i grawitacja Ziemi przy spotkaniu; wzmocnienie pchnięcia przez wyrzucone skały 3,6 jak w misji DART.
+- **Tryb 22 – Myśliwiec:** lot nad pierścieniami Saturna między bryłami lodu: tor z 12 bramkami na czas, laser, widok
+  z kokpitu i przełącznik fizyki „jak w filmie” / „jak naprawdę”.
+
+**Dźwięk** (silniki, wiatr, oddech w skafandrze, muzyka do tańca) jest liczony w kodzie, bez plików. Jeden wspólny
+włącznik: przycisk **Dźwięk** w menu głównym (zapamiętywany).
+
+Ziemia w Trybach 1–12 to model 3D z teksturą (`models/earth.glb`). W Trybach 13–15, 19 i 20 Ziemia jest liczona w shaderze
 (kula + atmosfera, zdjęcia NASA) – dzięki temu wygląda dobrze i z wyrzutni, i z orbity.
 
 ---
@@ -281,6 +299,8 @@ Skala: od ok. **15 cm** (cały układ w dłoni) do **5 mln ×** (wtedy Ziemia ma
 | **Temperatura** | przyciski −30°C / 15°C / 40°C / 80°C / 300°C w menu |
 | **Scenariusze** | przyciski: Płyty, Wulkan, Tornado, Tsunami, Meteoryt, Rakieta, Cieplarnia (każdy ok. 20–28 s; zmiany rzeźby zostają do „Reset”; na PC: **1–7**) |
 | **Ruchy** | przycisk **Ruchy ▸** w menu: machanie, taniec, brawa, salto, pajacyki, pompki, ukłon i inne (16). Śledzisz ludzika – rusza się on; nikogo nie śledzisz – wszyscy naraz |
+| **Wspólny taniec, piłka** | **Ruchy ▸** → **Wspólny taniec** albo **Gra w piłkę** (na PC: **N**, **G**) |
+| **Odmachiwanie** | pomachaj ręką w goglach albo naciśnij **Pomachaj im** (na PC: **W**) |
 | **Kamera za ludzikiem** | **B** (albo przycisk w menu), potem wyceluj promieniem w ludzika i naciśnij **spust** |
 | W trybie kamery | **gałka** góra/dół = zoom (4× – 80×), lewo/prawo = obejście ludzika dookoła; **B** = puść ludzika |
 
@@ -378,9 +398,9 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 | Od początku (T−10 s) | przycisk **⟲ T−10** (na PC: **Home**) |
 | Przewijanie | **prawa gałka** lewo/prawo albo pasek w menu (na PC: **← →** o 5 s); kreski na pasku: start, Mach 1, Max Q, MECO, zapłon 2. stopnia, 100 km, SECO |
 | Tempo | przyciski **×¼ … ×30** albo **prawa gałka** góra/dół (na PC: **, .**) |
-| Widok | **B** (następny) albo przyciski **Kabina / Pościg / Z ziemi / Kamera** (na PC: **V** lub **1–4**) |
+| Widok | **B** (następny) albo przyciski widoków (na PC: **V** lub **1–8**); **Nad Europę ⏩** (na PC: **E**) |
 | Pora startu | przycisk **Dzień / Zmierzch** (na PC: **N**) |
-| Dźwięk | przycisk **Dźwięk** (domyślnie wyłączony) |
+| Dźwięk | przycisk **Dźwięk** (wspólny dla całej aplikacji, domyślnie włączony) |
 | Rozglądanie się | obracaj głową; w kabinie: przód = nos rakiety, w dół = okno w podłodze (po obrocie rakiety widać przez nie Ziemię) |
 | Do Trybu 14 | przycisk **Na orbitę ▶** (na PC: **O**) albo **▶** w nagłówku (na PC: **PageDown**) |
 
@@ -411,7 +431,7 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 | Przeskok | przycisk **Skok ⏭** – do plazmy, potem do lądowania (na PC: **K**) |
 | Widok | **B** (następny) albo przyciski **Kabina / Pościg / Spód / Z ziemi** (na PC: **V** lub **1–4**) |
 | Pora lądowania | przycisk **Dzień / Noc** (na PC: **N**) |
-| Dźwięk | przycisk **Dźwięk** (domyślnie wyłączony) |
+| Dźwięk | przycisk **Dźwięk** (wspólny dla całej aplikacji, domyślnie włączony) |
 | Rozglądanie się | w kabinie przed Tobą są okna (strona zawietrzna), za plecami osłona termiczna; „podłoga” to ogon statku |
 | Do Trybu 14 | przycisk **◀ Orbita** w nagłówku (na PC: **PageUp**) |
 
@@ -451,7 +471,12 @@ Na powierzchni:
 | Rzut kamieniem | **B** albo przycisk **Rzuć kamień** (na PC: **R**) |
 | Młotek i piórko | **X** albo przycisk **Młotek i pióro** (na PC: **F**) |
 | Grawitacja | przyciski **Księżyc / Ziemia / Mars** (na PC: **G** – następna) |
+| Łazik i baza | przyciski **Łazik** i **Pod bazę** (na PC: **C** wsiądź, **E** wysiądź, **B** baza) |
 | Powrót do lądownika | przycisk **Do lądownika** (na PC: **X**); **⟲ Od nowa** – znów z orbity |
+
+### Tryby 18–22
+
+Sterowanie w każdym z nich pokazuje przycisk **Pomoc ?** (treść: `lang/help.js`).
 
 ---
 
@@ -653,14 +678,14 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   (błękit), Mie (mgiełka i jasna poświata wokół Słońca) i ozon; 10 próbek wzdłuż promienia, a przepuszczanie
   światła słonecznego z funkcji Chapmana (przybliżenie Schülera, gotowa tabela) – stąd niebo ciemnieje z wysokością,
   zachody są czerwone, a z orbity widać cienki niebieski brzeg. Powierzchnia: mapa świata 8192 px i dokładniejsze
-  wycinki w rejonach pokazów (Floryda, Jukatan, Tonga, Syberia; do ok. 270 m na piksel). Chmury
+  wycinki w rejonach pokazów (Europa, Pomorze, Floryda, Jukatan, Tonga, Syberia; do ok. 270 m na piksel). Chmury
   z prawdziwych zdjęć satelitów pogodowych mają wysokość (im grubsza chmura, tym wyższa: ok. 1,3–12,8 km, dobrane z jasności,
   nie zmierzone), więc widać ich boki; rzucają cień na ziemię i na siebie nawzajem. Do tego światła
   miast i błyskawice nocą, odblask Słońca na falach (wzór Coxa–Munka), poświata nocnego nieba i gwiazdy. Gdy gogle
   nie nadążają, program sam zmniejsza dokładność atmosfery i chmur (najniższy stopień: bez wysokości i cieni chmur). Ziemia zapisuje głębię, więc
   przesłania to, co jest za horyzontem.
-- Przy wyrzutni leży dokładniejsza mapa 24 × 24 km rysowana w kodzie (ocean, plaża, laguny, drogi, stanowisko);
-  zanika, gdy wznosisz się powyżej kilku km. Dym to kilkaset billboardów liczonych w shaderze z czasu
+- Przy wyrzutni leży prawdziwy teren okolic Kołobrzegu (`modes/kolobrzeg.js`): zdjęcie satelitarne, wysokości, budynki
+  i drzewa 3D, molo; wyżej płynnie przechodzi w zdjęcie Pomorza i Europy, a chmury 3D (`modes/cumulus.js`) w chmury satelitarne. Dym to kilkaset billboardów liczonych w shaderze z czasu
   (przewijanie działa w obie strony); płomień to stożek z miękkimi brzegami, który rozszerza się, gdy maleje
   ciśnienie powietrza, a z daleka – jasny punkt.
 - Świat jest w metrach, w układzie „wyrzutni” (x = wschód, y = góra, z = południe). Zamiast ruszać kamerą,
@@ -785,10 +810,14 @@ modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-fli
                       quantum.js (Tryb 16), quantum-wave.js (równanie Schrödingera na karcie graficznej),
                       looks.js (Słońce, korona, czarna dziura, pulsar, warkocze, pierścienie, gwiazdy w tle),
                       moves.js (ruchy ludzików), scale-models.js (autobus, wieloryb, Burj Khalifa w Trybie 6),
-                      moonland.js (Tryb 17), moon-flight.js (tor lądowania), moon-shaders.js (Księżyc, niebo, grunt)
+                      moonland.js (Tryb 17), moon-flight.js (tor lądowania), moon-shaders.js (Księżyc, niebo, grunt),
+                      rover.js (łazik), mars*.js (Tryb 18), eclipse.js (Tryb 19), spacewalk.js (Tryb 20),
+                      defense.js (Tryb 21), fighter.js (Tryb 22), kolobrzeg.js i cumulus.js (Kołobrzeg i chmury),
+                      rocket-model.js (rakieta), ejecta.js (skały z kraterów), people-play.js (zabawy ludzików),
+                      sound.js (dźwięk), kit.js i shell.js (wspólne narzędzia nowych trybów)
 lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils, dekoder meshoptimizer), licencja MIT
 models/             – modele 3D .glb (patrz models/README.md); models/assets/ – lekkie modele do Trybów 3, 5 i 6
-textures/           – tekstury planet (patrz textures/README.md); textures/earth/ – Ziemia z bliska (Tryby 13–15)
+textures/           – tekstury planet (patrz textures/README.md); textures/earth/ – Ziemia z bliska; textures/kolobrzeg/ – teren przy wyrzutni
 ```
 
 ## Źródła i licencje
@@ -805,6 +834,9 @@ textures/           – tekstury planet (patrz textures/README.md); textures/ear
   WorldCover consortium (CC BY 4.0); światła nocne – Solar System Scope (CC BY 4.0); maska wody – three.js (MIT).
   Plików tekstur nie ma w repozytorium. Jak je pobrać i nazwać, opisuje [`textures/README.md`](textures/README.md).
   Bez nich aplikacja działa na kolorowych teksturach zastępczych.
+- **Okolice Kołobrzegu, Pomorze i Europa:** Contains modified Copernicus Sentinel data (2021, 2025); © ESA WorldCover project;
+  Copernicus DEM © DLR / Airbus, dostarczone w ramach programu Copernicus przez Unię Europejską i ESA; budynki i drogi:
+  © OpenStreetMap contributors, Overture Maps Foundation (ODbL); chmury nad Europą: NOAA VIIRS (NOAA-20), 26 VI 2024.
 - **Modele 3D:** Ziemia, mała planeta, ludzik (animacje Mixamo) i modele w `models/assets/` wygenerowane w Meshy AI (pliki od autora projektu), uproszczone
   narzędziem gltf-transform.
 - **Dane planet:** NASA Planetary Fact Sheet (<https://nssdc.gsfc.nasa.gov/planetary/factsheet/>).
