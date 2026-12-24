@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { FILM } from './earth.js';
 
 // powtarzalny szum 3D 64³: R – kłęby (komórki + fraktal), G – gładki fraktal
-function noise3D() {
+export function noise3D() {
   const N = 64, d = new Uint8Array(N * N * N * 2);
   let sd = 987654; const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
   const lat = n => { const g = new Float32Array(n * n * n).map(rnd); return (x, y, z) => {

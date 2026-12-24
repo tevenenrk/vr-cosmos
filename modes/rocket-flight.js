@@ -17,10 +17,11 @@ export const ROCKET = {
   area: 10.5, cd: 0.32,                    // przekrój i współczynnik oporu
   gMax: 3.9,                               // dławienie silników, żeby nie przekroczyć ~4 g
 };
-export const LAUNCH = { lat: 28.6, lon: -80.6, az: 44.5 };   // stanowisko na Florydzie, kurs na północny wschód (orbita jak ISS)
+export const LAUNCH = { lat: 54.2013, lon: 15.6970, az: 90 };   // stanowisko nad Bałtykiem, 9 km od Kołobrzegu; kurs na wschód wzdłuż wybrzeża (nachylenie orbity 54°)
 export const T_START = -10;               // odliczanie od T−10 s
-export const T_END = 640;                 // koniec nagrania toru (po SECO jeszcze chwila na orbicie)
-const OMEGA_E = 7.2921159e-5;
+export const T_ORB = 640;                 // dotąd tor liczony gęsto (start); dalej swobodny lot po orbicie
+export const T_END = 5960;                // prawie całe okrążenie: na końcu przelot nad Europą i Polską
+export const OMEGA_E = 7.2921159e-5;
 
 // Domyślne parametry sterowania (dobrane tak, by trafić na orbitę ok. 200 km przy SECO ≈ T+9 min)
 export const STEER = { tVert: 9, kick: 2.4, kickDur: 12, maxQThrottle: 0.72, qT0: 58, qT1: 86, tanA: 0.22, tanB: 0.0002, targetH: 200000 };
@@ -38,7 +39,7 @@ export function computeFlight(steer = STEER, dt = 0.02, store = 0.25) {
   const g0Row = () => rows.push({ t: 0, r, th, vr, vt, m, thr: 0, acc: 0, q: 0, phi: Math.PI / 2, stage: 1, gLoad: 1, fuel1: 1, fuel2: 1 });
   g0Row();
   nextStore = store;
-  while (t < T_END) {
+  while (t < T_ORB) {
     const h = r - R_EARTH;
     const rho = RHO0 * Math.exp(-h / H_ATM), pRatio = Math.exp(-h / H_ATM);
     // prędkość względem powietrza (atmosfera obraca się z Ziemią)
@@ -104,6 +105,12 @@ export function computeFlight(steer = STEER, dt = 0.02, store = 0.25) {
         fuel1: Math.max(0, (prop1 - s1.reserve) / (s1.prop - s1.reserve)), fuel2: Math.max(0, prop2 / s2.prop), gamma });
     }
   }
+  // swobodny lot (sama grawitacja), zapis co 5 s
+  const coast = [], last = rows[rows.length - 1], c0 = last.t;
+  for (let k = 0, hh = 0.25; c0 + k * 5 <= T_END + 5; k++) {
+    coast.push({ ...last, t: c0 + k * 5, r, th, vr, vt, thr: 0, acc: 0, q: 0, gLoad: 0 });
+    for (let i = 0; i < 20; i++) { vr += (vt * vt / r - MU / (r * r)) * hh; const r0 = r; r += vr * hh; vt *= r0 / r; th += vt / r * hh; }
+  }
   ev.maxQ = tMaxQ; ev.maxQkPa = maxQ / 1000;
-  return { rows, ev, store, vTrack };
+  return { rows, coast, ev, store, vTrack };
 }

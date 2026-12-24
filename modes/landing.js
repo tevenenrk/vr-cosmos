@@ -8,15 +8,17 @@
 //  • statek – oś y = nos, +z = brzuch (czarna osłona termiczna), x = y × z; początek w środku dna.
 import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
-import { createEarth, REGIONS, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
-import { computeFlight, SITE, SHIP, CATCH_Y, CG_Y, PIN_Y, T0, DV } from './landing-flight.js';
-import { createPadGround } from './pad-ground.js';
+import { createEarth, REGIONS, ecef, enu, sunDir, sunTransmittance, R_EARTH } from './earth.js';
+import { computeFlight, SITE, SHIP, CATCH_Y, CG_Y, PIN_Y, T0, DV, OMEGA } from './landing-flight.js';
+import { createKolobrzeg, SEA_Y } from './kolobrzeg.js';
+import { createCumulus } from './cumulus.js';
+import { buildPad } from './rocket-model.js';
 
-const DEG = Math.PI / 180;
+const DEG = Math.PI / 180, CLEAR_W = 28000 / R_EARTH;
 const VIEWS = [$t('Kabina'), $t('Pościg'), $t('Spód'), $t('Z ziemi')];
 const SPEEDS = [0, 1, 2, 5, 10, 30, 100];          // 0 = tempo automatyczne
 const SPEED_LABELS = ['Auto', '×1', '×2', '×5', '×10', '×30', '×100'];
-const TOWER = [-1500, 0, -2700];                   // wieża na drugim stanowisku, 3 km na płn.-zach. od wyrzutni
+const TOWER = [-1105, 0, 233];                     // wieża na drugim stanowisku, 1,1 km na zachód od wyrzutni
 const TW = 12, TOWER_H = 146;                      // przekrój i wysokość wieży [m]
 const ARM_GAP = 13.5;                              // od osi wieży do osi złapanego statku [m]
 const SKY_DAY = { elev: 32, az: 240 }, SKY_NIGHT = { elev: -28, az: 290 };   // lądowanie po południu: start nad oceanem o świcie
@@ -82,12 +84,13 @@ export function create(ctx) {
   const towerP = [TOWER[0], groundY(TOWER[0], TOWER[2]), TOWER[2]];
 
   const PSI_FLIP = rows[rows.length - 1].psi;
+  const spin = (v, t) => { const a = OMEGA * t, c = Math.cos(a), s = Math.sin(a); return [v[0] * c + v[1] * s, v[1] * c - v[0] * s, v[2]]; };
   function shipAt(t) {
     const o = {};
     let psi;
     if (t < EV.flip) {
-      const s = sample(t), a = s.g / R_EARTH;
-      const upE = vlin(P0, Math.cos(a), D0, Math.sin(a)), fE = vlin(D0, Math.cos(a), P0, -Math.sin(a));
+      const s = sample(t), dt = t - EV.flip, a = s.g / R_EARTH + F.wT * dt;            // tor stoi w przestrzeni, a Ziemia obraca się pod nim
+      const upE = spin(vlin(P0, Math.cos(a), D0, Math.sin(a)), dt), fE = spin(vlin(D0, Math.cos(a), P0, -Math.sin(a)), dt);
       o.upE = upE; o.pos = toPad(vmul(upE, s.r)); o.up = dirToPad(upE); o.f = dirToPad(fE);
       o.h = s.r - R_EARTH;
       const vat = s.vt - F.vTrack * s.r / R_EARTH;
@@ -131,11 +134,7 @@ export function create(ctx) {
     const k = S.night ? SKY_NIGHT : SKY_DAY;
     sunE = sunDir(SITE.lat, SITE.lon, k.elev, k.az);
     sunP = dirToPad(sunE);
-    const mu = Math.sin(k.elev * DEG), T = sunTransmittance(0, Math.max(mu, 0.01)), day = smooth(-0.15, 0.4, mu);
-    tileU.uE.value.set(...T.map(x => x * SUN_I * Math.max(mu, 0)));
-    tileU.uSky.value.set(0.05 * SUN_I * day + 0.004, 0.08 * SUN_I * day + 0.005, 0.14 * SUN_I * day + 0.008);
-    tileU.uHaze.value.set(0.035 * SUN_I * day + 0.002, 0.05 * SUN_I * day + 0.003, 0.075 * SUN_I * day + 0.006);
-    tileU.uSun.value.set(...sunP);
+    land0.setSun(sunP); clouds.setSun(sunP);
     sunLight.position.set(...vmul(sunP, 1000));
   }
 
@@ -143,18 +142,20 @@ export function create(ctx) {
   const group = new THREE.Group(); group.name = 'mode17';
   const anchor = new THREE.Group(); group.add(anchor);
   const world = new THREE.Group(); world.matrixAutoUpdate = false; anchor.add(world);
-  const earth = createEarth({ renderer, region: REGIONS.atlantic, fine: REGIONS.florida, clear: { lat: SITE.lat, lon: SITE.lon, radiusKm: 70 } });
+  const earth = createEarth({ renderer, region: REGIONS.europa, fine: REGIONS.pomorze, clear: { lat: SITE.lat, lon: SITE.lon, radiusKm: 28 } });
   group.add(earth.mesh);
   const disposables = [];
   const keep = x => { disposables.push(x); return x; };
 
   const sunLight = new THREE.DirectionalLight(0xffffff, 3.0);
   world.add(sunLight, sunLight.target);
-  const hemi = new THREE.HemisphereLight(0x8fb4e8, 0x3a3a30, 0.8);
+  const hemi = new THREE.HemisphereLight(0x8fb4e8, 0x8c8a78, 0.8);
   world.add(hemi);
 
-  const { tile, tileU } = createPadGround({ makeCanvas, canvasTexture, keep });
-  world.add(tile);
+  // okolica (plaża, las, Kołobrzeg), chmury nad nią i wyrzutnia z trybu „Start rakiety”
+  const land0 = createKolobrzeg({ keep, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); world.add(land0.group);
+  const clouds = createCumulus({ renderer, U: land0.U, keep, near: [[-3300, 1100, 900, 760, 0], [-2300, 1080, -700, 520, 1], [300, 1150, 1500, 800, 2], [900, 1080, -900, 640, 1]] }); world.add(clouds.group);
+  const padM = land0.collector(), padG = land0.collector(); buildPad(padM, padG, 6); padM.mesh(); padG.mesh();
 
   // ---------------------------------------------------------------- wieża z ramionami
   const lam = c => new THREE.MeshLambertMaterial({ color: c });
@@ -177,7 +178,7 @@ export function create(ctx) {
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) site.add(box(0.9, TOWER_H, 0.9, steelL, x * (TW / 2 - 0.45), TOWER_H / 2, z * (TW / 2 - 0.45)));
   site.add(box(TW + 1, 2.5, TW + 1, steelL, 0, TOWER_H + 1.2, 0));
   site.add(box(0.8, 22, 0.8, steelL, 0, TOWER_H + 13, 0));                         // maszt odgromowy
-  site.add(box(70, 1, 70, concrete, 0, 0.3, 10));
+  site.add(box(70, 1, 70, concrete, 0, -0.18, 10));
   // stół startowy obok (pusty) – tu statek trafia po zdjęciu z ramion
   site.add(box(20, 18, 20, concrete, 0, 9.3, 34));
   site.add(box(9.5, 2, 9.5, darkL, 0, 19, 34));
@@ -200,6 +201,11 @@ export function create(ctx) {
   for (const y of [40, 80, 120]) for (const sd of [-1, 1]) site.add(box(1.6, 1, 0.6, lampMat, sd * 4.5, y, TW / 2 + 0.4));
   const flood = new THREE.PointLight(0xfff0dc, 0, 420, 0); flood.position.set(50, 80, 55); site.add(flood);
   const lampGlows = [];
+
+  // cienie wieży i statku na betonie
+  const shT = land0.collector(); shT.box(TOWER[0], 0.5, TOWER[2], TW, TOWER_H, TW, [0, 0, 0]); shT.box(TOWER[0] + 15, CATCH_Y + PIN_Y - 4, TOWER[2], 26, 3, 12, [0, 0, 0]); const m0 = shT.mesh(); land0.group.remove(m0);
+  const shS = land0.collector(); shS.cyl(0, 0, 0, SHIP.R, SHIP.R, 42, [0, 0, 0], 14); shS.cyl(0, 42, 0, SHIP.R, 1, 10, [0, 0, 0], 14); const m1 = shS.mesh(); land0.group.remove(m1);
+  const shadeT = land0.shadowOf(m0.geometry), shadeS = land0.shadowOf(m1.geometry); world.add(shadeT.m, shadeS.m);
 
   // ---------------------------------------------------------------- statek (własny projekt; początek w środku dna, oś y = nos, +z = brzuch)
   const shipG = new THREE.Group(); world.add(shipG);
@@ -505,6 +511,7 @@ void main() {
 
   // ---------------------------------------------------------------- opisy
   const minutes = t => fmt(t / 60, 0);
+  const whenLon = lon => { for (let t = EV.EI; t < EV.flip; t += 2) { const u = shipAt(t).upE, l = Math.atan2(u[1], u[0]) / DEG; if (l > lon && l < 16) return t; } return EV.heat + 60; };
   const EVENTS = [
     { t: T0, title: $t('Na orbicie'), text: $t(`Lecisz 250 km nad Ziemią z prędkością 7,8 km/s – ogonem do przodu, oknami w stronę Ziemi.`) },
     { t: 0, bar: $t('Hamowanie'), title: $t('Odpalenie hamujące'), text: $t`Jeden silnik próżniowy pracuje ${fmt(EV.burn1, 0)} s i zwalnia statek o zaledwie ${DV} m/s (1%). Tyle wystarczy, by orbita zahaczyła o atmosferę.` },
@@ -513,9 +520,10 @@ void main() {
     { t: EV.EI, bar: '120 km', title: $t('Wejście w atmosferę'), text: $t('Powietrze jest jeszcze bardzo rzadkie, ale przy 27 000 km/h zaczyna już naciskać na osłonę.') },
     { t: EV.plasma0, bar: $t('Plazma'), title: $t('Plazma'), text: $t('Powietrze przed osłoną jest ściskane tak mocno, że rozgrzewa się do kilku tysięcy stopni i świeci – najpierw różowo, potem pomarańczowo.') },
     { t: EV.heat, mark: 1, title: $t('Najgoręcej'), text: $t`Płytki osłony mają ok. ${fmt(Math.round((shipAtRaw(EV.heat).tempK - 273) / 50) * 50, 0)} °C. Stal pod spodem musi zostać chłodna – płytki źle przewodzą ciepło.` },
+    { t: whenLon(-10.5), mark: 1, title: $t('Nad Irlandią i Anglią'), text: $t('Lecisz w obłoku plazmy nad Wyspami Brytyjskimi. Do Kołobrzegu zostało już tylko kilka minut.') },
     { t: EV.maxG, mark: 1, title: $t('Największe przeciążenie'), text: $t`Powietrze hamuje statek z siłą ${fmt(EV.gMax, 1)} g – wciska Cię w fotel od strony brzucha statku.` },
     { t: EV.plasma1, title: $t('Koniec plazmy'), text: $t('Prędkość spadła poniżej 2 km/s – powietrze już nie świeci. Statek leci dalej na brzuchu, coraz bardziej płasko.') },
-    { t: EV.mach1, bar: 'Mach 1', title: $t('Poniżej prędkości dźwięku'), text: $t('Na Florydzie słychać podwójny huk – grom dźwiękowy. Statek spada już prawie pionowo.') },
+    { t: EV.mach1, bar: 'Mach 1', title: $t('Poniżej prędkości dźwięku'), text: $t('Nad Kołobrzegiem słychać podwójny huk – grom dźwiękowy. Statek spada już prawie pionowo.') },
     { t: EV.belly, title: $t('Opadanie brzuchem'), text: $t`Statek spada płasko jak spadochroniarz, ok. ${fmt(shipAtRaw(EV.belly + 60).vAir * 3.6, 0)} km/h. Cztery klapy sterują nim jak ręce i nogi.` },
     { t: EV.flip, bar: $t('Obrót'), title: $t('Obrót i zapłon'), text: $t('Na wysokości ok. 1 km zapalają się 3 silniki, a statek w kilka sekund obraca się do pionu.') },
     { t: EV.flip + 8, title: $t('Hamowanie silnikami'), text: $t`Silniki zwalniają statek i przesuwają go do wieży (przeciążenie do ${fmt(EV.landG, 1)} g).` },
@@ -592,7 +600,7 @@ void main() {
   const V3 = a => new THREE.Vector3(a[0], a[1], a[2]);
   function quatFromBasis(x, y, z, out = new THREE.Quaternion()) { _m4b.makeBasis(V3(x), V3(y), V3(z)); return out.setFromRotationMatrix(_m4b); }
   const local = (s, x, y, z) => vadd(vadd(vadd(s.base, vmul(s.X, x)), vmul(s.N, y)), vmul(s.B, z));
-  const SPECT = vadd(vadd(C, vmul(sideC, 650)), vmul(fC, -200));
+  const LK = land0.LOOKOUT;                                          // widz na wieży widokowej nad plażą, 0,3 km od miejsca lądowania
   function viewPose(s) {
     const v = S.view;
     if (v === 0) return { pos: local(s, 0, CABIN_Y, CABIN_Z), q: quatFromBasis(s.X, s.N, s.B) };
@@ -614,7 +622,8 @@ void main() {
       return { pos, q: quatFromBasis(vcross(fw, s.up), s.up, vmul(fw, -1)) };
     }
     const tgt = vadd(C, vmul(upC, 60));                              // widz 0,7 km od wieży
-    const pos = vadd(SPECT, vmul(upC, 1.7));
+    if (dbg.free) { const fw = vnorm(vsub(dbg.free.look, dbg.free.pos)), rt = vnorm(vcross(fw, [0, 1, 0])); return { pos: dbg.free.pos, q: quatFromBasis(rt, vcross(rt, fw), vmul(fw, -1)) }; }
+    const pos = [LK[0], land0.heightAt(LK[0], LK[2]) + LK[1] + 1.7, LK[2]];
     let fw = vsub(tgt, pos); fw = vnorm(vsub(fw, vmul(upC, vdot(fw, upC))));
     return { pos, q: quatFromBasis(vcross(fw, upC), upC, vmul(fw, -1)) };
   }
@@ -625,6 +634,7 @@ void main() {
 
   // ---------------------------------------------------------------- klatka
   let cur = null;
+  const dbg = { free: null };
   const glowColor = T => {                                             // przybliżona barwa żaru (ciało doskonale czarne)
     const k = clamp((T - 900) / 900, 0, 1);
     return [1, 0.25 + 0.4 * k, 0.06 + 0.3 * k * k].map(c => c * Math.pow(k, 2.2));
@@ -684,7 +694,7 @@ void main() {
     sunLight.color.setRGB(Tr[0], Tr[1], Tr[2]); sunLight.intensity = 3.0 * vis;
     const p = Math.exp(-Math.max(0, s.h) / 8500);
     const dayG = S.night ? 0 : smooth(-0.1, 0.3, Math.sin(SKY_DAY.elev * DEG));
-    hemi.intensity = 0.12 + 0.85 * dayG * p + 0.25 * vis * (1 - p);
+    hemi.intensity = 0.12 + 2.3 * dayG * p + 0.7 * vis * (1 - p);
     hemi.color.setRGB(0.55 * p + 0.2 * (1 - p), 0.7 * p + 0.25 * (1 - p), 0.95 * p + 0.35 * (1 - p));
     // wieża w nocy: reflektory
     const nearGround = smooth(6000, 1500, s.h);
@@ -701,7 +711,6 @@ void main() {
     _m4.compose(_v.set(vp.pos[0], vp.pos[1], vp.pos[2]), vp.q, _one).invert();
     world.matrix.copy(_m4);
     cabin.visible = S.view === 0;
-    earth.setDepth(S.view !== 0);
     shipG.visible = S.view !== 0;
     for (const sc of [scrL, scrR]) sc.frame.visible = S.view === 0;
     // drgania kabiny w gęstym powietrzu i przy pracy silników
@@ -724,14 +733,16 @@ void main() {
     const eyeR = Math.hypot(...eyeE), eyeH = eyeR - R_EARTH;
     // naświetlenie: w dzień „oko” przymyka się z wysoka, w nocy otwiera
     const muEye = vdot(eyeE, sunE) / eyeR, dipE = Math.sin(-Math.acos(R_EARTH / Math.max(eyeR, R_EARTH + 1)));
-    const dayE = 1.6 * (1 - 0.79 * smooth(9000, 55000, eyeH));
+    const dayE = 1.05 * (1 - 0.68 * smooth(9000, 55000, eyeH));
     const expo = dayE + (3.3 - dayE) * (1 - smooth(dipE - 0.12, dipE + 0.05, muEye));
-    earth.uniforms.uExposure.value = expo; tileU.uExposure.value = expo;
+    earth.uniforms.uExposure.value = expo;
     earth.tune(dt);
-    tileU.uEye.value.set(...eyePad);
-    tileU.uFade.value = 1 - smooth(3000, 10500, eyeH);
-    tile.visible = tileU.uFade.value > 0.001;
-    earth.uniforms.uNoDepthNear.value = tile.visible ? 12500 : 0;
+    const near = Math.hypot(eyePad[0], eyePad[2]) < 400000, kC = near ? 1 - smooth(9000, 20000, eyeH) : 0;
+    clouds.update(dt, eyePad, kC); earth.uniforms.uClear.value.w = CLEAR_W * Math.max(kC, 0.001);
+    const covered = land0.update(dt, eyePad, eyeH - SEA_Y, expo);
+    earth.setDepth(S.view !== 0 && !covered);
+    earth.uniforms.uNoDepthNear.value = land0.group.visible ? 15500 : 0;
+    shadeT.m.visible = land0.group.visible && !S.night && eyeH < 20000; shadeS.m.visible = shadeT.m.visible && s.h < 260; if (shadeS.m.visible) { shipG.updateMatrix(); shadeS.M.copy(shipG.matrix); }
     site.visible = eyeH < 80000 || S.view === 3;
     earth.uniforms.uStars.value = 1;
 
@@ -934,7 +945,7 @@ void main() {
       else return;
       drawMenu();
     },
-    debug: { S, F, EV, shipAt, earth, world, anchor, seek, toF, fromF, KTOT },
+    debug: Object.assign(dbg, { S, F, EV, shipAt, earth, world, anchor, seek, toF, fromF, KTOT, land: land0 }),
     dispose() {
       audioOff();
       earth.dispose();

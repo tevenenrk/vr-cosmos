@@ -38,6 +38,8 @@ export const REGIONS = {
   atlantic: { file: 'earth_atlantic.webp', lon0: -98, lon1: -8, lat0: 5, lat1: 50 },
   florida: { file: 'earth_florida.webp', lon0: -88, lon1: -72, lat0: 24, lat1: 32 },
   yucatan: { file: 'earth_yucatan.webp', lon0: -98, lon1: -82, lat0: 17, lat1: 25 },
+  europa: { file: 'earth_europa.webp', lon0: -12, lon1: 36, lat0: 40, lat1: 62 },
+  pomorze: { file: 'earth_pomorze.webp', lon0: 12.6, lon1: 18.6, lat0: 52.6, lat1: 55.8 },
   siberia: { file: 'earth_siberia.webp', lon0: 66, lon1: 114, lat0: 46, lat1: 66, clouds: false },
   tonga: { file: 'earth_tonga.webp', lon0: -180, lon1: -160, lat0: -32, lat1: -10 },
   tongaisl: { file: 'earth_tongaisl.webp', lon0: -180, lon1: -170, lat0: -23, lat1: -18 },
@@ -673,7 +675,7 @@ function sunLut() {
   return t;
 }
 // Powtarzalna tekstura drobnych szczegółów 512 × 512: R kłęby chmur, G faktura lądu, B zmarszczki i smugi wody, A światełka miast
-function detailTexture() {
+export function detailTexture() {
   const N = 512, d = new Uint8Array(N * N * 4);
   let sd = 1234567; const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
   const smooth = t => t * t * (3 - 2 * t);

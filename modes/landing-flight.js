@@ -11,8 +11,10 @@ const G0 = 9.80665;
 const OMEGA_E = 7.2921159e-5;
 const DEG = Math.PI / 180;
 
-// miejsce lądowania: wieża obok wyrzutni z Trybu „Start rakiety” (Floryda); statek nadlatuje z południowego zachodu
-export const SITE = { lat: 28.6, lon: -80.6, az: 44.5 };
+// miejsce lądowania: wieża obok wyrzutni z Trybu „Start rakiety” (nad Bałtykiem, 8 km od Kołobrzegu); statek nadlatuje z zachodu:
+// Atlantyk, Irlandia, Anglia, Morze Północne, Niemcy
+export const SITE = { lat: 54.2013, lon: 15.6970, az: 90 };
+export const OMEGA = OMEGA_E;
 export const SHIP = {
   dry: 118000, prop: 34000, crew: 6000,            // [kg] – w zbiornikach zostaje tylko paliwo do hamowania i lądowania
   len: 52, R: 4.5,
