@@ -87,13 +87,14 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   Układ Słoneczny, heliosferę, obłok Oorta, najbliższe gwiazdy, Plejady, Bąbel Lokalny i ramię Oriona po Drogę
   Mleczną i Grupę Lokalną galaktyk (39 obiektów). Kliknij obiekt – gałką obracasz się wokół niego i oglądasz
   inne skale „z jego perspektywy”; zoom działa dalej, ponowne kliknięcie wraca do zwykłego widoku.
-- **Tryb 7 – Grawitacja (czasoprzestrzeń):** siatka cienkich linii w przestrzeni (albo „gumowa płachta” 2D),
-  wyginana przez Słońce, Ziemię (krąży wokół Słońca), gwiazdę neutronową, czarną dziurę i parę czarnych dziur,
-  które krążą wokół siebie i wysyłają fale grawitacyjne. Obiekty chwytasz i przesuwasz – siatka wygina się na
-  żywo. Kolor linii: niebieski = płasko, żółty/czerwony = mocne zakrzywienie (tam czas płynie wolniej; podpisy
-  mówią o ile). Efekt jest mocno przesadzony, żeby było go widać. Możesz **wejść do środka siatki** (otacza
-  Cię, a płachta 2D jest pod stopami) i obracać ją gałką. **Sondy-bliźniaki:** dwa statki z zegarami – postaw
-  jeden przy czarnej dziurze, drugi daleko i porównaj, ile lat minęło każdemu.
+- **Tryb 7 – Grawitacja (czasoprzestrzeń):** stoisz cały czas w środku siatki – 3D (linie z każdej strony) albo
+  płachty 2D, której wysokość ustawiasz. Na **półce** leżą Księżyc, Mars, Wenus, Ziemia, Neptun, Saturn, Jowisz, Słońce,
+  gwiazda neutronowa, czarna dziura i para czarnych dziur (wysyła fale grawitacyjne). Dopiero włożone w pole wyginają
+  siatkę. Domyślnie **stoją w miejscu**; po włączeniu **ruchu** przyciągają się nawzajem, krążą i zderzają. Prędkość
+  i kierunek nadajesz rzutem ręki, strzałką przy obiekcie (linia pokazuje przyszły tor) albo przyciskiem **Na orbity**.
+  Kolor linii: niebieski = płasko, żółty/czerwony = mocne zakrzywienie (tam czas płynie wolniej; podpisy mówią o ile).
+  Efekt jest mocno przesadzony, żeby było go widać. **Sondy-bliźniaki:** dwa statki z zegarami – postaw jeden przy
+  czarnej dziurze, drugi daleko i porównaj, ile lat minęło każdemu.
 - **Tryb 8 – Światło (prędkość światła):** statek przelatuje wzdłuż miarki z prędkością 0,1–0,999 prędkości
   światła (światło jest tu „zwolnione” do 2 m/s, żeby było widać, jak leci). Statek jest krótszy γ razy,
   a jego **zegar świetlny** (błysk odbijający się między lusterkami) tyka γ razy wolniej – z Twojego punktu
@@ -332,12 +333,15 @@ Napis pod obiektami podaje skalę, np. „1 m w goglach = 2,9 m naprawdę”.
 
 | Akcja | Jak |
 |---|---|
-| Włóż obiekt w siatkę | spust/grip na obiekcie (półka przed Tobą, na dole) i przenieś go w siatkę; poza siatką obiekty jej nie wyginają |
+| Weź obiekt z półki i włóż w pole | spust/grip (półka po prawej ręce; z daleka obiekt przylatuje do dłoni) (na PC: przeciągnij albo kliknij) |
+| Odłóż na półkę | puść przy jego miejscu; wszystko naraz: przycisk **Na półkę** (na PC: **P**) |
+| Ruch / stop | **A** albo przycisk (na PC: **spacja**); tempo ×¼ … ×2 (na PC: **T**) |
+| Nadaj prędkość | w ruchu: rzuć obiekt; gdy stoją: przeciągnij grot strzałki; wszystkim naraz: **B** – **Na orbity** (na PC: **O**) |
+| Wyzeruj prędkości | przycisk **Prędkość 0** (na PC: **Z**) |
 | Siatka 3D / płachta 2D | przycisk w menu (na PC: **S**) |
-| Ziemia na orbicie | puść Ziemię blisko Słońca – zacznie je okrążać |
-| Obiekt z powrotem na półkę | odłóż go blisko jego miejsca na półce |
-| **Wejdź do środka siatki** | przycisk w menu (na PC: **I**); **gałka lewo/prawo** obraca siatkę wokół Ciebie |
-| **Sondy-bliźniaki** | przycisk w menu (na PC: **B**); chwyć sondę i przenieś; „Wyzeruj wiek sond” zaczyna porównanie od nowa |
+| Wysokość płachty | **gałka góra/dół** albo suwak w menu (na PC: **↑ ↓**); w siatce 3D gałka przesuwa obiekty wyżej/niżej |
+| Obrót pola wokół siebie | **gałka lewo/prawo** (na PC: **← →**) |
+| **Sondy-bliźniaki** | przycisk w menu (na PC: **B**); „Wyzeruj wiek sond” (na PC: **R**) zaczyna porównanie od nowa |
 
 ### Tryb 8 – Światło
 
@@ -496,7 +500,7 @@ Sterowanie w każdym z nich pokazuje przycisk **Pomoc ?** (treść: `lang/help.j
    Tryby 2 i 4 – **C** = przetnij obiekt pod kursorem, **G** = sklej, **T** = rzuć obiekt pod kursorem;
    Tryb 6 – **+ / −** = zoom, **N / P** = następny/poprzedni obiekt, **[ / ]** = prędkość;
    Tryb 3 – **L** = kamera za ludzikiem (potem klik w ludzika), **+ / −** = przybliż, **strzałki** = obrót planety;
-   Tryb 7 – **S** = siatka 3D / płachta 2D, **I** = do środka, **B** = sondy, **R** = wyzeruj wiek;
+   Tryb 7 – mysz przeciąga obiekty, **spacja** = ruch, **O** = na orbity, **S** = siatka 3D / płachta 2D, **↑ ↓** = wysokość;
    Tryb 2 – **V** = stań na planecie pod kursorem / wróć; Tryb 3 – **1–8** = scenariusze, **T** = następna temperatura;
    Tryb 6 – klik w obiekt + **strzałki** = obrót wokół niego; Tryb 8 – **1–5** = prędkość, **R**, **spacja**;
    Tryb 1 – **spacja** = pauza, **, / .** = wolniej/szybciej; Tryb 5 – **+ / −** = zoom.
@@ -557,7 +561,7 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 | `MODE3_PLANET_DETAIL`, `MODE3_SEA_LEVEL`, `MODE3_MOUNTAIN_HEIGHT`, `MODE3_TREE_COUNT` | Tryb 3: wygląd planety generowanej w kodzie (`MODE3_USE_MODEL_PLANET_FILE = true` – planeta z pliku) |
 | `MW_*` | Tryb 5 (Podróż), etap Galaktyki: liczba gwiazd, pochylenie, prędkość zoomu (`MW_SPEED_MIN/MAX` – zakres suwaka), `MW_STAR_DENSITY` – gęstość gwiazd, `MW_NEAR_REAL_LY` – do jakiej odległości prawdziwa, `MW_NEAR_SLOPE` / `MW_NEAR_RADIUS_LY` – gęsty fragment ramienia (jak szybko rzednie i jak daleko sięga), `MW_NEAR_THIN` – jak szybko gwiazdy rzedną przy oddalaniu, `MW_NEAR_FADE_FROM/TO` – kiedy fragment znika, `MW_NEAR_GAIN` – jak ciemnieje, `MW_SKY_M` – sfera nieba, `MW_ECLIPTIC_TILT_DEG` – nachylenie orbit do dysku Galaktyki |
 | `MODE3_ORBIT_RADIUS_M`, `MODE3_SUN_RADIUS_M`, `MODE3_YEAR_S` | Tryb 3: jak daleko jest Słońce, jak duże, ile trwa rok planety |
-| `ST_*` | Tryb 7: rozmiar i gęstość siatki, jasność linii, wysokość płachty, okres orbity Ziemi, siatka „w środku” (`ST_INSIDE_SCALE`), sondy (`ST_YEARS_PER_S`, `ST_TIME_EFFECT`) |
+| `modes/gravity.js` (początek pliku) | Tryb 7: obiekty i ich masy (`DEFS`), oczka siatki, głębokość lejków, długość strzałek, tempo |
 | `GALLERY_*`, `SURFACE_*` | Tryb 2: galeria miniatur (odległość, odstępy, rozmiar), widok z powierzchni |
 | `J_SCALE_START_M`, `J_ATMOSPHERE_KM`, `J_SUN_ELEVATION_DEG` | Tryb 5: skala na starcie (1 = człowiek w prawdziwej wielkości), grubość atmosfery, wysokość Słońca nad człowiekiem |
 | `J_MOON_*` | Tryb 5: Księżyc – jak duży jest, gdy go mijasz (`J_MOON_PASS_R_M`), jak blisko nad jego powierzchnią lecisz (`J_MOON_SKIM`), jak długo jest powiększony (`J_MOON_BIG_*`) i kiedy przesuwa się na bok Ziemi (`J_MOON_AWAY`) |
@@ -624,9 +628,12 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   środka Ziemi z wartości podanych w podwójnej precyzji, więc działa to i przy 1 m = 1 m, i z kosmosu. Tekstura gruntu
   jest przy pierwszym wejściu wycinana z tekstury kuli Ziemi (dla każdego piksela szukany jest trójkąt kuli
   w danym kierunku), a miejsce człowieka wybierane tak, żeby wokół był ląd.
-- **Tryb 7:** linie siatki są wyginane w shaderze wierzchołków (do 6 mas naraz): w 3D punkty przestrzeni są
-  ściągane w stronę mas, na płachcie głębokość lejka to potencjał grawitacyjny; fale grawitacyjne to dwuramienna
-  spirala rozchodząca się od pary czarnych dziur.
+- **Tryb 7** (`modes/gravity.js`, `modes/gravity-sim.js`): linie siatki są wyginane w shaderze wierzchołków (do 12 mas
+  naraz): w 3D punkty przestrzeni są ściągane w stronę mas, na płachcie głębokość lejka to potencjał grawitacyjny; fale
+  grawitacyjne to dwuramienna spirala rozchodząca się od pary czarnych dziur. Siatka idzie za Tobą, przeskakując o całe
+  oczka, więc nie widać jej końca. Ruch: każde ciało przyciąga każde (siła ~ m₁·m₂/r²), całkowanie metodą „leapfrog”
+  z krokiem 1/300 s; przy zderzeniu masa i pęd się dodają. Masy są umowne: kolejność jest prawdziwa, ale różnice dużo
+  mniejsze niż w rzeczywistości, a wygięcie od planet dodatkowo wzmocnione.
 - **Ludziki na planecie z modelu (opcjonalnie):** trójkąty planety są posortowane w siatkę 128 × 64 kierunków, więc „promień od
   środka” sprawdza tylko kilkadziesiąt trójkątów. Model jest dwuwarstwową skorupą, więc grunt to drugie trafienie.
   Woda jest rozpoznawana po kolorze tekstury (niebieskie = morze).
@@ -814,6 +821,7 @@ modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-fli
                       rover.js (łazik), mars*.js (Tryb 18), eclipse.js (Tryb 19), spacewalk.js (Tryb 20),
                       defense.js (Tryb 21), fighter.js (Tryb 22), kolobrzeg.js i cumulus.js (Kołobrzeg i chmury),
                       rocket-model.js (rakieta), ejecta.js (skały z kraterów), people-play.js (zabawy ludzików),
+                      gravity.js i gravity-sim.js (Tryb 7),
                       sound.js (dźwięk), kit.js i shell.js (wspólne narzędzia nowych trybów)
 lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils, dekoder meshoptimizer), licencja MIT
 models/             – modele 3D .glb (patrz models/README.md); models/assets/ – lekkie modele do Trybów 3, 5 i 6

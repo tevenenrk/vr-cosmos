@@ -26,6 +26,7 @@ import { patchStar, makeCorona, makeBlackHoleMesh, beamMaterial, tailMaterial, f
 import { makeBus, makeWhale, makeBurj } from './modes/scale-models.js';
 import { soundOn, setSound } from './modes/sound.js';
 import { createPeoplePlay } from './modes/people-play.js';
+import { createGravity } from './modes/gravity.js';
 import { loadPersonMoves, createMover, PERSON_MOVES } from './modes/moves.js';
 
 // =====================================================================
@@ -373,21 +374,6 @@ const MW_FAR_BOOST = 1.8;              // …a cała Galaktyka tyle razy jaśnie
 const MW_NEAR_GAIN = 0.12;             // jasność gęstego fragmentu: ile „pełnych” gwiazd może nałożyć się na piksel (więcej = jaśniej)
 const MW_ECLIPTIC_TILT_DEG = 60;       // płaszczyzna orbit planet jest nachylona do dysku Galaktyki o ok. 60°
 const MW_SKY_M = 3000;                 // dalsze gwiazdy są rysowane na niebie (sfera o tym promieniu) – Droga Mleczna zawsze widoczna
-
-// --- Tryb 8: czasoprzestrzeń – siatka wyginana przez masy -------------------
-const ST_SIZE_M = 2.4;                 // bok sześcianu siatki (i płachty 2D) [m]
-const ST_DISTANCE_M = 1.75;            // środek siatki tyle przed Tobą [m]
-const ST_HEIGHT_OFFSET_M = -0.25;      // środek siatki poniżej oczu [m]
-const ST_LINES_3D = 11;                // linii w każdym kierunku (siatka 3D)
-const ST_LINES_SHEET = 41;             // linii w każdym kierunku (płachta 2D)
-const ST_SEGMENTS = 40;                // odcinków na linię (im więcej, tym gładsze wygięcie)
-const ST_SHEET_Y = -0.3;               // wysokość płachty względem środka siatki [m]
-const ST_BRIGHTNESS = 0.6;             // jasność linii
-const ST_EARTH_YEAR_S = 14;            // tyle sekund Ziemia okrąża Słońce w siatce
-const ST_INSIDE_SCALE = 1.6;           // "jestem w środku siatki": siatka tyle razy większa, jej środek w Twojej głowie
-const ST_YEARS_PER_S = 1;              // sondy-bliźniaki: tyle lat mija na sekundę (daleko od mas)
-const ST_PROBE_START_AGE = 20;         // wiek sond po wyzerowaniu [lata]
-const ST_TIME_EFFECT = 1.4;            // jak mocno zakrzywienie spowalnia zegar sond (przesadzone, żeby było widać)
 
 // --- Tryb 9: prędkość światła -------------------------------------------------
 const SR_LIGHT_SPEED_MPS = 2;          // światło "zwolnione" do 2 m/s, żeby było widać, jak leci
@@ -7727,334 +7713,43 @@ mode8Group.name = 'mode8';
 mode8Group.visible = false;
 scene.add(mode8Group);
 const mode8Light = makeHeadlight(mode8Group);
-const ST_MAX = 6;                                          // ile mas naraz liczy shader
-const stRoot = new THREE.Group();                          // środek siatki (obiekty są w świecie, siatka tu)
-mode8Group.add(stRoot);
-const stShared = {
-  uMass: { value: Array.from({ length: ST_MAX }, () => new THREE.Vector4()) },   // xyz = położenie, w = "masa"
-  uSoft: { value: new Array(ST_MAX).fill(0.1) },                                  // rozmiar jądra wygięcia
-  uCount: { value: 0 },
-  uWave: { value: new THREE.Vector4() },                                          // xyz = para czarnych dziur, w = amplituda fal
-  uWaveAng: { value: 0 },
-};
-const ST_VERTEX = `
-#include <common>
-#include <logdepthbuf_pars_vertex>
-uniform vec4 uMass[${ST_MAX}];
-uniform float uSoft[${ST_MAX}];
-uniform int uCount;
-uniform vec4 uWave;
-uniform float uWaveAng;
-uniform float uSheet;
-uniform float uHalf;
-varying float vPot;
-varying float vEdge;
-void main() {
-  vec3 p = position;
-  float pot = 0.0;
-  vec3 disp = vec3(0.0);
-  for (int i = 0; i < ${ST_MAX}; i++) {
-    if (i >= uCount) break;
-    vec3 d = uMass[i].xyz - p;
-    float m = uMass[i].w, s = uSoft[i];
-    if (uSheet > 0.5) {                       // płachta: lejek (głębokość ~ potencjał grawitacyjny)
-      float r = length(d.xz);
-      pot += m * (1.0 / sqrt(r * r + s * s) - 1.0 / sqrt(2.6 + s * s));
-    } else {                                  // siatka 3D: punkty przestrzeni ściągnięte w stronę masy
-      float r = length(d) + 1e-5;
-      pot += m / (r + s);
-      disp += d / r * min(1.3 * m / (r + s), 0.8 * r);
-    }
+// Cała zabawa (siatka, półka, ruch ciał) jest w modes/gravity.js; tu tylko modele obiektów. Powstaje przy pierwszym wejściu.
+function gravityVisual(id, R) {
+  if (id === 'sun') {
+    const g = new THREE.Group(), body = new THREE.Mesh(sphereGeometryHi, makePlanetMaterial(BODIES[0]));
+    body.scale.setScalar(R);
+    g.add(body, makeCorona(R));
+    return { group: g, update: dt => { body.rotation.y += dt * 0.1; } };
   }
-  if (uWave.w > 0.0) {                        // fale grawitacyjne: dwuramienna spirala rozchodząca się od pary
-    vec3 q = p - uWave.xyz;
-    float r = length(q.xz) + 1e-5;
-    float wv = uWave.w * sin(2.0 * atan(q.z, q.x) - 2.0 * uWaveAng + r * 16.0) * smoothstep(0.06, 0.22, r) / (1.0 + r * 2.0);
-    if (uSheet > 0.5) p.y += wv; else disp += vec3(q.x, 0.0, q.z) / r * wv;
-  }
-  if (uSheet > 0.5) p.y -= min(max(pot, 0.0), 0.9); else p += disp;
-  vPot = pot;
-  vec3 a = abs(position) / uHalf;
-  vEdge = uSheet > 0.5 ? max(a.x, a.z) : max(max(a.x, a.y), a.z);
-  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
-  gl_Position = projectionMatrix * mvPosition;
-  #include <logdepthbuf_vertex>
-}`;
-const ST_FRAGMENT = `
-#include <common>
-#include <logdepthbuf_pars_fragment>
-uniform float uOpacity;
-varying float vPot;
-varying float vEdge;
-void main() {
-  #include <logdepthbuf_fragment>
-  float k = clamp(vPot * 1.5, 0.0, 1.0);
-  vec3 c = mix(vec3(0.25, 0.55, 1.0), vec3(1.0, 0.85, 0.3), smoothstep(0.05, 0.5, k));
-  c = mix(c, vec3(1.0, 0.3, 0.15), smoothstep(0.5, 1.0, k));
-  float a = uOpacity * (1.0 - 0.85 * smoothstep(0.7, 1.0, vEdge));
-  gl_FragColor = vec4(c * a, 1.0);
-}`;
-function stGridMesh(sheet) {
-  const h = ST_SIZE_M / 2, n = sheet ? ST_LINES_SHEET : ST_LINES_3D, seg = sheet ? ST_SEGMENTS * 2 : ST_SEGMENTS;
-  const pos = [];
-  const c = i => -h + 2 * h * i / (n - 1);
-  const axes = sheet ? [0, 2] : [0, 1, 2];
-  for (const axis of axes) for (let i = 0; i < n; i++) for (let j = 0; j < (sheet ? 1 : n); j++) {
-    const P = t => sheet ? (axis === 0 ? [t, 0, c(i)] : [c(i), 0, t])
-      : axis === 0 ? [t, c(i), c(j)] : axis === 1 ? [c(i), t, c(j)] : [c(i), c(j), t];
-    for (let k = 0; k < seg; k++) pos.push(...P(-h + 2 * h * k / seg), ...P(-h + 2 * h * (k + 1) / seg));
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const mat = new THREE.ShaderMaterial({
-    uniforms: { ...stShared, uSheet: { value: sheet ? 1 : 0 }, uHalf: { value: h }, uOpacity: { value: ST_BRIGHTNESS * (sheet ? 0.8 : 0.55) } },
-    vertexShader: ST_VERTEX, fragmentShader: ST_FRAGMENT,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  const lines = new THREE.LineSegments(geo, mat);
-  lines.frustumCulled = false;
-  if (sheet) lines.position.y = ST_SHEET_Y;
-  return lines;
-}
-const stGrid3D = stGridMesh(false), stSheet = stGridMesh(true);
-stRoot.add(stGrid3D, stSheet);
-
-// Obiekty: m = "masa" (siła i zasięg wygięcia), soft = jak bardzo skupione (mniej = zwarty obiekt, głęboki lejek)
-const ST_OBJECTS = [
-  { id: 'sun', name: $t('Słońce'), note: $t('zegar: −66 s na rok'), R: 0.12, m: 0.05, soft: 0.17, home: [0, 0, 0] },
-  { id: 'earth', name: $t('Ziemia'), note: $t('zegar: −0,02 s na rok'), R: 0.045, m: 0.006, soft: 0.06, home: [0.5, 0, 0], orbit: true },
-  { id: 'neutron', name: $t('Gwiazda neutronowa'), note: $t('czas o ok. 20% wolniej'), R: 0.035, m: 0.02, soft: 0.035, shelf: -1 },
-  { id: 'blackhole', name: $t('Czarna dziura'), note: $t('na horyzoncie czas staje'), R: 0.04, m: 0.03, soft: 0.02, shelf: 0 },
-  { id: 'binary', name: $t('Dwie czarne dziury'), note: $t('fale grawitacyjne'), R: 0.06, m: 0.014, soft: 0.018, shelf: 1, binary: true },
-];
-const stObjects = ST_OBJECTS.map(def => {
-  let vis;
-  if (def.id === 'sun') {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(sphereGeometryHi, makePlanetMaterial(BODIES[0]));
-    body.scale.setScalar(def.R);
-    g.add(body, makeCorona(def.R));
-    vis = { group: g, update: dt => { body.rotation.y += dt * 0.1; } };
-  } else if (def.id === 'earth') vis = buildVisual(BODIES.find(b => b.id === 'earth'), def.R);
-  else if (def.id === 'neutron') vis = buildVisual(OBJECTS.find(o => o.id === 'neutronstar'), def.R);
-  else if (def.id === 'blackhole') vis = buildVisual(OBJECTS.find(o => o.id === 'blackhole'), def.R * 0.7);
-  else {                                                   // para czarnych dziur krążących wokół siebie
-    const g = new THREE.Group(), spin = new THREE.Group();
-    const bhDef = OBJECTS.find(o => o.id === 'blackhole');
-    const a = buildBlackHole(bhDef, def.R * 0.35), b = buildBlackHole(bhDef, def.R * 0.35);
-    a.group.position.x = def.R; b.group.position.x = -def.R;
+  if (id === 'neutron') return buildVisual(OBJECTS.find(o => o.id === 'neutronstar'), R);
+  const bhDef = OBJECTS.find(o => o.id === 'blackhole');
+  if (id === 'blackhole') return buildBlackHole(bhDef, R * 0.7);
+  if (id === 'binary') {                                   // para czarnych dziur krążących wokół siebie
+    const g = new THREE.Group(), spin = new THREE.Group(), a = buildBlackHole(bhDef, R * 0.35), b = buildBlackHole(bhDef, R * 0.35);
+    a.group.position.x = R; b.group.position.x = -R;
     spin.add(a.group, b.group);
     g.add(spin);
-    vis = { group: g, spin, update: dt => { a.update(dt); b.update(dt); } };
+    return { group: g, spin };
   }
-  const obj = vis.group;
-  const outer = new THREE.Group();
-  outer.add(obj);
-  mode8Group.add(outer);
-  const label = makeLabel(`${def.name} · ${def.note}`);
-  mode8Group.add(label);
-  return { def, group: outer, vis, label, orbiting: !!def.orbit, rel: new THREE.Vector3(), local: new THREE.Vector3(), weight: 0,
-    onShelf: def.shelf !== undefined, slot: new THREE.Vector3() };
-});
-// Sondy-bliźniaki: dwa małe statki; zegar każdego chodzi tym wolniej, im głębiej w "studni" grawitacyjnej jest
-function makeProbe(color) {
-  const g = new THREE.Group();
-  const hull = new THREE.MeshStandardMaterial({ color: 0xdfe4ec, metalness: 0.6, roughness: 0.35 });
-  const paint = new THREE.MeshStandardMaterial({ color, metalness: 0.3, roughness: 0.4, emissive: color, emissiveIntensity: 0.25 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.04, 16).rotateX(Math.PI / 2), hull);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.018, 16).rotateX(-Math.PI / 2), paint);
-  nose.position.z = -0.029;
-  g.add(body, nose);
-  for (const sx of [-1, 1]) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.002, 0.012), paint);
-    fin.position.set(sx * 0.012, 0, 0.014);
-    g.add(fin);
+  const v = buildVisual(id === 'moon' ? MOONS.earth[0] : BODIES.find(b => b.id === id), R), g = new THREE.Group();
+  g.add(v.group);                                          // nachylona oś zostaje, planeta powoli się obraca
+  return { group: g, update: (dt, x) => { v.group.rotateY(dt * 0.25); if (v.update) v.update(dt, x); } };
+}
+let gravity = null;
+function gravityGet() {
+  if (!gravity) {
+    gravity = createGravity({ group: mode8Group, camera, renderer, eyePos, horizontalForward, orbitControls, grabs, startGrab, makeVisual: gravityVisual, makeLabel, placeLabel, makeTextBoard, placeBoard, makeGlowSprite, roundRect, drawMenu });
+    menuButtons.push(...gravity.buttons);
   }
-  const flame = makeGlowSprite(0x7fc0ff, 0.02, 0.9);
-  flame.position.z = 0.026;
-  g.add(flame);
-  const outer = new THREE.Group();
-  outer.add(g);
-  outer.visible = false;
-  mode8Group.add(outer);
-  return outer;
+  return gravity;
 }
-const stProbes = [[$t('Sonda A'), 0x5fb0ff, '#8fd0ff'], [$t('Sonda B'), 0xffa05f, '#ffc890']].map(([name, color, css]) => {
-  const board = makeTextBoard(760, 2, css);
-  board.sprite.visible = false;
-  mode8Group.add(board.sprite);
-  return { name, css, group: makeProbe(color), board, age: ST_PROBE_START_AGE, rate: 1, def: { R: 0.03 }, local: new THREE.Vector3() };
-});
-state.stSheet = false;
-state.stSheetY = ST_SHEET_Y;
-state.stAngle = 0;
-state.stInside = false;
-state.stProbes = false;
-
-function layoutMode8() {
-  const fwd = horizontalForward(), right = new THREE.Vector3().crossVectors(fwd, UP).normalize();
-  const inside = state.stInside;
-  // siatka przed Tobą albo wokół Ciebie (wtedy jej środek jest w Twojej głowie, a płachta pod stopami)
-  stRoot.position.copy(eyePos).addScaledVector(fwd, inside ? 0 : ST_DISTANCE_M);
-  stRoot.position.y = eyePos.y + (inside ? 0 : ST_HEIGHT_OFFSET_M);
-  stRoot.scale.setScalar(inside ? ST_INSIDE_SCALE : 1);
-  stRoot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), fwd.clone().negate());
-  stRoot.updateMatrixWorld(true);
-  state.stSheetY = inside ? -0.62 : ST_SHEET_Y;
-  stSheet.position.y = state.stSheetY;
-  const sunHome = inside ? new THREE.Vector3(0, -0.1, -0.62) : new THREE.Vector3(0, 0, 0);
-  for (const o of stObjects) {
-    o.group.quaternion.copy(stRoot.quaternion);
-    o.orbiting = !!o.def.orbit;
-    if (o.def.shelf !== undefined) {                  // półka: przed Tobą, nisko (stąd bierzesz obiekty)
-      o.onShelf = true;
-      o.slot.copy(eyePos).addScaledVector(fwd, 0.42).addScaledVector(right, o.def.shelf * 0.2);
-      o.slot.y = eyePos.y - 0.42;
-      o.group.position.copy(o.slot);
-      continue;
-    }
-    const local = o.def.orbit ? sunHome.clone().add(new THREE.Vector3(0.5, 0, 0)) : sunHome.clone();
-    if (o.orbiting) o.rel.set(0.5, 0, 0);
-    o.group.position.copy(stRoot.localToWorld(local));
-  }
-  stProbes.forEach((pr, i) => {
-    pr.group.position.copy(eyePos).addScaledVector(fwd, 0.6).addScaledVector(right, (i ? 1 : -1) * 0.22);
-    pr.group.position.y = eyePos.y - 0.12;
-    pr.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), right.clone().multiplyScalar(i ? 1 : -1));
-    pr.age = ST_PROBE_START_AGE;
-  });
-  if (!renderer.xr.isPresenting) orbitControls.target.copy(stRoot.position).addScaledVector(fwd, inside ? 0.8 : 0);
-}
-function toggleSheet() { state.stSheet = !state.stSheet; drawMenu(); }
-function toggleInside() { state.stInside = !state.stInside; cancelAllGrabs(); layoutMode8(); drawMenu(); }
-function toggleProbes() { state.stProbes = !state.stProbes; if (state.stProbes) layoutProbesOnly(); drawMenu(); }
-function layoutProbesOnly() {
-  const fwd = horizontalForward(), right = new THREE.Vector3().crossVectors(fwd, UP).normalize();
-  stProbes.forEach((pr, i) => {
-    pr.group.position.copy(eyePos).addScaledVector(fwd, 0.6).addScaledVector(right, (i ? 1 : -1) * 0.22);
-    pr.group.position.y = eyePos.y - 0.12;
-    pr.age = ST_PROBE_START_AGE;
-  });
-}
-function resetProbeAges() { for (const pr of stProbes) pr.age = ST_PROBE_START_AGE; }
-// gałka lewo/prawo: obróć siatkę (razem z obiektami) wokół jej środka – w środku siatki: wokół siebie
-function stickST(ctrl, dt) {
+// gałka: lewo/prawo – obróć pole wokół siebie, góra/dół – wysokość płachty (w siatce 3D: wszystkie obiekty wyżej / niżej)
+function stickGravity(ctrl, dt) {
   const gp = ctrl.userData.inputSource && ctrl.userData.inputSource.gamepad;
   if (!gp || gp.axes.length <= ZOOM_STICK_AXIS) return;
-  const x = gp.axes[ZOOM_STICK_AXIS - 1];
-  if (Math.abs(x) > STICK_DEADZONE) stRoot.quaternion.premultiply(_q2.setFromAxisAngle(UP, -x * 50 * DEG * dt));
-}
-
-// obiekt pod promieniem (albo przy dłoni)
-function pickST(origin, dir) {
-  let best = null, bestD = Infinity;
-  const list = state.stProbes ? [...stObjects, ...stProbes] : stObjects;
-  for (const o of list) {
-    const c = o.group.position, r = Math.max(o.def.R * 1.8, 0.07);
-    const near = origin.distanceTo(c) < r + NEAR_GRAB_MARGIN_M;
-    _sphere.set(c, r);
-    raycaster.ray.set(origin, dir);
-    const hit = near ? origin.clone() : raycaster.ray.intersectSphere(_sphere, _v4);
-    if (!hit) continue;
-    const d = near ? 0 : origin.distanceTo(hit);
-    if (d < bestD) { bestD = d; best = o; }
-  }
-  return best;
-}
-const ST_GRAB = { minScale: 1, maxScale: 1, oneHand: 'lever', single: true };
-
-// głębokość płachty w punkcie (to samo co w shaderze) – żeby kule leżały w swoich lejkach
-function stSheetDepth(x, z) {
-  let pot = 0;
-  const U = stShared.uMass.value, S = stShared.uSoft.value;
-  for (let i = 0; i < stShared.uCount.value; i++) {
-    const r = Math.hypot(U[i].x - x, U[i].z - z), s = S[i];
-    pot += U[i].w * (1 / Math.sqrt(r * r + s * s) - 1 / Math.sqrt(2.6 + s * s));
-  }
-  return Math.min(Math.max(pot, 0), 0.9);
-}
-
-const _stInv = new THREE.Matrix4(), _stQ = new THREE.Quaternion();
-function updateMode8(dt) {
-  const sheet = state.stSheet, h = ST_SIZE_M / 2;
-  stGrid3D.visible = !sheet;
-  stSheet.visible = sheet;
-  stRoot.updateMatrixWorld(true);
-  _stInv.copy(stRoot.matrixWorld).invert();
-  const sun = stObjects[0];
-  // Ziemia krąży wokół Słońca (gdy jej nie trzymasz); puszczona blisko Słońca – wraca na orbitę
-  for (const o of stObjects) o.local.copy(o.group.position).applyMatrix4(_stInv);
-  for (const o of stObjects) {
-    if (!o.def.orbit) continue;
-    if (grabs.has(o.group)) { o.orbiting = false; continue; }
-    const rel = _v1.copy(o.local).sub(sun.local);
-    if (!o.orbiting && rel.length() < 0.9 && rel.length() > sun.def.R + o.def.R) { o.orbiting = true; o.rel.copy(rel); }
-    if (o.orbiting) {
-      const r = Math.max(0.15, Math.hypot(o.rel.x, o.rel.z));
-      o.rel.applyAxisAngle(UP, Math.PI * 2 / ST_EARTH_YEAR_S * Math.pow(0.5 / r, 1.5) * dt);
-      o.local.copy(sun.local).add(o.rel);
-    }
-  }
-  // para czarnych dziur
-  state.stAngle += dt * 5;
-  const bin = stObjects.find(o => o.def.binary);
-  bin.vis.spin.rotation.y = state.stAngle;
-  // masy dla shadera (w układzie siatki); obiekty poza siatką (na "półce") nie wyginają jej
-  const U = stShared.uMass.value, S = stShared.uSoft.value;
-  let n = 0;
-  for (const o of stObjects) {
-    const l = o.local;
-    const out = sheet ? Math.max(Math.abs(l.x), Math.abs(l.z)) - h : Math.max(Math.abs(l.x), Math.abs(l.y), Math.abs(l.z)) - h;
-    o.weight = o.onShelf ? 0 : 1 - THREE.MathUtils.smoothstep(out, 0, 0.2);
-    if (o.weight <= 0) continue;
-    if (o.def.binary) {
-      for (const sgn of [1, -1]) {
-        const a = state.stAngle, R = o.def.R;
-        _v2.set(Math.cos(a) * R * sgn, 0, -Math.sin(a) * R * sgn);
-        U[n].set(l.x + _v2.x, l.y, l.z + _v2.z, o.def.m * o.weight); S[n] = o.def.soft; n++;
-      }
-      stShared.uWave.value.set(l.x, l.y, l.z, 0.022 * o.weight);
-      stShared.uWaveAng.value = state.stAngle;
-    } else { U[n].set(l.x, l.y, l.z, o.def.m * o.weight); S[n] = o.def.soft; n++; }
-  }
-  stShared.uCount.value = n;
-  if (bin.weight <= 0) stShared.uWave.value.w = 0;
-  // płachta: puszczone obiekty leżą w swoich lejkach
-  if (sheet) {
-    for (const o of stObjects) {
-      if (grabs.has(o.group) || o.weight <= 0) continue;
-      o.local.y = state.stSheetY - stSheetDepth(o.local.x, o.local.z) + o.def.R * 0.8 / stRoot.scale.x;
-      if (o.orbiting) o.rel.y = o.local.y - sun.local.y;
-    }
-  }
-  for (const o of stObjects) {
-    const held = grabs.has(o.group);
-    // półka: odłożony blisko swojego miejsca – wraca na półkę (i nie wygina siatki)
-    if (o.def.shelf !== undefined) {
-      if (held) o.onShelf = false;
-      else if (o.wasHeld) o.onShelf = o.group.position.distanceTo(o.slot) < 0.14;
-      o.wasHeld = held;
-    }
-    if (!held) {
-      if (o.onShelf) o.group.position.lerp(o.slot, Math.min(1, dt * 8));
-      else o.group.position.copy(o.local).applyMatrix4(stRoot.matrixWorld);
-    }
-    if (o.vis.update) o.vis.update(dt, o.vis.group);
-    placeLabel(o.label, o.group.position, o.def.R * 1.4 + 0.02, LABEL_ANGLE_DEG);
-  }
-  // sondy-bliźniaki: zegar zwalnia w zakrzywionej czasoprzestrzeni
-  for (const pr of stProbes) {
-    pr.group.visible = pr.board.sprite.visible = state.stProbes;
-    if (!state.stProbes) continue;
-    pr.local.copy(pr.group.position).applyMatrix4(_stInv);
-    let pot = 0;
-    for (let i = 0; i < n; i++) pot += U[i].w / (pr.local.distanceTo(_v1.set(U[i].x, U[i].y, U[i].z)) + S[i]);
-    pr.rate = Math.sqrt(Math.max(0, 1 - ST_TIME_EFFECT * pot));
-    pr.age += dt * ST_YEARS_PER_S * pr.rate;
-    pr.group.children[0].rotation.z += dt * 0.5;
-    pr.board.setText([$t`${pr.name}: ${pr.age.toFixed(1).replace('.', DEC)} lat`, $t`zegar chodzi ×${pr.rate.toFixed(2).replace('.', DEC)}`]);
-    placeBoard(pr.board, pr.group.position, 0.04, 2.2);
-  }
+  const x = gp.axes[ZOOM_STICK_AXIS - 1], y = gp.axes[ZOOM_STICK_AXIS];
+  if (Math.abs(x) > STICK_DEADZONE && Math.abs(x) > Math.abs(y)) gravityGet().turn(-x * 50 * DEG * dt);
+  else if (Math.abs(y) > STICK_DEADZONE) gravityGet().lift(-y * 0.45 * dt);
 }
 
 // =====================================================================
@@ -10776,7 +10471,7 @@ function updateMode14(dt) {
 }
 
 // wysokość narysowanej części panelu (tryby z dodatkowymi rzędami przycisków mają wyższy panel)
-const menuUsedH = () => (ext && ext.mode === state.mode && ext.api.menuH) || ({ 0: MENU_CANVAS_H, 1: 460, 3: state.m3Moves && personMoves ? 846 : 716, 10: 716, 11: 716, 12: 716, 13: 716, 14: 716, 2: 588, 8: 588, 9: 588 }[state.mode] || 460);
+const menuUsedH = () => (ext && ext.mode === state.mode && ext.api.menuH) || (state.mode === 8 && gravity && gravity.menuH()) || ({ 0: MENU_CANVAS_H, 1: 460, 3: state.m3Moves && personMoves ? 846 : 716, 10: 716, 11: 716, 12: 716, 13: 716, 14: 716, 2: 588, 9: 588 }[state.mode] || 460);
 const MENU_HEIGHT_M = MENU_WIDTH_M * MENU_CANVAS_H / MENU_CANVAS_W;
 // kolejność trybów w menu (numer na przycisku = miejsce na tej liście; dawne Tryby 5 „Kosmos” i 7 „Galaktyka”
 // są teraz częścią Podróży – od człowieka do całego kosmosu)
@@ -10886,16 +10581,12 @@ const menuButtons = [
   ...[['pgDance', () => $t('Wspólny taniec ♪'), $t('dwanaście ludzików, muzyka'), 'dance'], ['pgBall', () => $t('Gra w piłkę'), $t('podania i strzały na bramkę'), 'ball'], ['pgWave', () => $t('Pomachaj im'), $t('w goglach: zamachaj ręką'), null]].map(([id, label, sub, k], i) => ({ id, label, sub, x: 18 + i * 330.7, y: 720, w: 324, h: 108,
     modes: [3], show: () => state.m3Moves && !!personMoves, small: true, font: 'bold 30px system-ui, sans-serif', subFont: '21px system-ui, sans-serif', active: () => (k ? !!(m3Play && m3Play.kind === k) : !!(m3Play && m3Play.waving)) })),
   { id: 'moves', label: () => (state.m3Moves ? $t('Pogoda ▸') : $t('Ruchy ▸')), sub: () => (state.m3Moves ? $t('i katastrofy') : $t('taniec, salto…')), x: 790, y: 332, w: 216, h: 112, modes: [3], small: true, active: () => !!state.m3Moves },
-  { id: 'reset', label: 'Reset', x: 18, y: 332, w: 300, h: 112, modes: [2, 4, 8] },
+  { id: 'reset', label: 'Reset', x: 18, y: 332, w: 300, h: 112, modes: [2, 4] },
   { id: 'reset', label: 'Reset', x: 18, y: 332, w: 170, h: 112, modes: [3], small: true },
-  { id: 'stSheet', label: () => (state.stSheet ? $t('Pokaż siatkę 3D') : $t('Pokaż płachtę 2D')), x: 330, y: 332, w: 676, h: 112, modes: [8] },
-  { id: 'stInside', label: () => (state.stInside ? $t('Siatka przed Tobą') : $t('Wejdź do środka')), x: 18, y: 456, w: 320, h: 116, modes: [8], small: true },
-  { id: 'stProbes', label: () => (state.stProbes ? $t('Schowaj sondy') : $t('Sondy-bliźniaki')), x: 350, y: 456, w: 320, h: 116, modes: [8], small: true },
   ...SR_SPEEDS.map((b, i) => ({ id: 'sr' + b, label: String(b).replace('.', DEC) + ' c', x: 18 + i * 166, y: 332, w: 160, h: 112, modes: [9], small: true, active: () => state.srBeta === b })),
   { id: 'srReset', label: $t('Wyzeruj zegary'), x: 18, y: 456, w: 320, h: 116, modes: [9], small: true },
   { id: 'srPause', label: () => (state.srPaused ? $t('▶ Start') : $t('❚❚ Pauza')), x: 350, y: 456, w: 320, h: 116, modes: [9], small: true },
   { id: 'srShip', label: () => (state.srShip ? $t('Widok z boku') : $t('Widok z pokładu')), x: 682, y: 456, w: 324, h: 116, modes: [9], small: true },
-  { id: 'stAge', label: $t('Wyzeruj wiek sond'), x: 682, y: 456, w: 324, h: 116, modes: [8], small: true },
   { id: 'pick', label: () => (state.follow ? $t('Puść ludzika (B)') : state.m3Pick ? $t('Wyceluj w ludzika, naciśnij spust…') : $t('Kamera za ludzikiem (B)')),
     x: 200, y: 332, w: 578, h: 112, modes: [3], small: true, font: 'bold 34px system-ui, sans-serif' },
   { id: 'reset', label: 'Reset', x: 18, y: 332, w: 200, h: 112, modes: [1], small: true },
@@ -10926,7 +10617,7 @@ const MENU_HINTS = {
   5: $t('Gałka góra/dół albo rozsuwanie dłoni (2 spusty): pomniejsz / powiększ kosmos'),
   6: $t('Gałka: zoom · A/B: skok · spust na obiekcie: obracaj się wokół niego (gałka lewo/prawo)'),
   7: $t('Gałka/2 ręce: Galaktyka → Słońce → Ziemia · suwak: prędkość lotu'),
-  8: $t('Spust: chwyć obiekt i włóż w siatkę · gałka: obróć siatkę · sondy: porównaj upływ czasu'),
+  8: $t('Spust: weź obiekt z półki · A: ruch / stop · B: na orbity · gałka: obrót i wysokość'),
   10: $t('Gałka/2 ręce: człowiek ↔ kosmos · pasek: skocz tam lub wybierz zwolnienie'),
   12: $t('Suwak / prawa gałka ◀ ▶: czas · A: pauza · B: dalej · spust: obróć scenę'),
   14: $t('A: pauza · B: od początku · gałka ◀ ▶: przewiń · rozejrzyj się na boki'),
@@ -11057,6 +10748,7 @@ function onMenuButton(button) {
   if (button.id.startsWith('bh')) { bhMenu(button.id); return; }
   if (button.id.startsWith('jz')) { jSlowAction(button.id); return; }
   if (button.id.startsWith('hspd')) { state.hist.speed = HIST_SPEEDS[+button.id.slice(4)]; histSetPlaying(true); return; }
+  if (state.mode === 8 && gravityGet().onButton(button.id)) return;
   switch (button.id) {
     case 'hide': setMenuHidden(true); break;
     case 'help': toggleHelp(); break;
@@ -11072,10 +10764,6 @@ function onMenuButton(button) {
     case 'mode6': setMode(6); break;
     case 'mode7': setMode(7); break;
     case 'mode8': setMode(8); break;
-    case 'stSheet': toggleSheet(); break;
-    case 'stInside': toggleInside(); break;
-    case 'stProbes': toggleProbes(); break;
-    case 'stAge': resetProbeAges(); break;
     case 'mode9': setMode(9); break;
     case 'srReset': srResetClocks(); break;
     case 'srPause': state.srPaused = !state.srPaused; break;
@@ -11251,6 +10939,8 @@ function setMode(mode) {
   mwSkyUniforms.uDim.value = 1;                     // Podróż przyciemnia gwiazdy w dzień – w innych trybach normalnie
   stars.material.color.setScalar(1);
   mode8Group.visible = mode === 8;
+  if (mode !== 8 && gravity) gravity.silence();
+  if (prev !== mode && (mode === 8 || prev === 8) && !state.menuHidden) state.menuNeedsPlacement = true;   // w Grawitacji menu stoi z boku
   mode9Group.visible = mode === 9;
   mode11Group.visible = mode === 11;
   mode12Group.visible = mode === 12;
@@ -11279,7 +10969,7 @@ function layoutMode(mode) {
   if (mode === 5) layoutMode5();
   if (mode === 6) layoutMode6();
   if (mode === 7) layoutMode7();
-  if (mode === 8) layoutMode8();
+  if (mode === 8) gravityGet().layout();
   if (mode === 9) layoutMode9();
   if (mode === 10) layoutMode10();
   if (mode === 11) layoutMode11();
@@ -11303,7 +10993,7 @@ function focusOrbitOnMode(mode) {
   if (mode === 3) orbitControls.target.copy(m3Planet.position);
   if (mode === 6) orbitControls.target.copy(m6Origin).addScaledVector(m6Fwd, SCALE_DISTANCE_M + 0.3).setY(SCALE_BASELINE_Y_M + 0.3);
   if (mode === 7 || mode === 10) orbitControls.target.copy(mwPivot);
-  if (mode === 8) orbitControls.target.copy(stRoot.position);
+  if (mode === 8) gravityGet().focus();
   if (mode === 9) orbitControls.target.copy(sr.origin);
   if (mode === 11) orbitControls.target.copy(atom.group.position);
   if (mode === 12) orbitControls.target.copy(hist.root.position);
@@ -11337,8 +11027,10 @@ function placeMenu() {
   const fwd = horizontalForward();
   // menu główne jest najwyższe (6 rzędów kafelków): wisi wyżej, a na ekranie komputera także trochę dalej – mieści się w całości
   const main = state.mode === 0, vr = renderer.xr.isPresenting;
-  menuMesh.position.copy(eyePos).addScaledVector(fwd, main && !vr ? 0.75 : MENU_DISTANCE_M);
-  menuMesh.position.y += !main ? MENU_HEIGHT_OFFSET_M : vr ? -0.16 : -0.094;
+  const field = state.mode === 8;                    // Grawitacja: menu po lewej, żeby nie zasłaniało pola ani półki (półka jest po prawej)
+  if (field) fwd.applyAxisAngle(UP, (vr ? 42 : 25) * DEG);
+  menuMesh.position.copy(eyePos).addScaledVector(fwd, main && !vr ? 0.75 : field && !vr ? 0.95 : MENU_DISTANCE_M);
+  menuMesh.position.y += field ? -0.18 : !main ? MENU_HEIGHT_OFFSET_M : vr ? -0.16 : -0.094;
   menuMesh.quaternion.copy(facingQuaternion(menuMesh.position));
   state.menuNeedsPlacement = false;
 }
@@ -11515,8 +11207,7 @@ function onPressStart(ctrl, source) {
   }
   else if (mode === 6) { if (source === 'select') scaleFocusClick(raycaster.ray.origin.clone(), raycaster.ray.direction.clone()); return; }
   else if (mode === 8) {
-    const o = pickST(raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
-    if (o) grabbed = startGrab(o.group, ctrl, ST_GRAB);
+    grabbed = gravityGet().grab(ctrl, raycaster.ray.origin.clone(), raycaster.ray.direction.clone());
   }
   if (grabbed || ctrl.userData.grabTarget) ctrl.userData.grabSource = source;
 }
@@ -11564,6 +11255,8 @@ function onButtonDown(ctrl, index) {
   if (state.mode === 12 && hand === 'right' && index === RESET_BUTTON) histStep(1);
   if (state.mode === 13 && hand === 'right' && index === KNIFE_BUTTON) { t4Menu('t4s' + (state.t4.shape + 1) % T4_SHAPES.length); drawMenu(); }
   if (state.mode === 13 && hand === 'right' && index === RESET_BUTTON) { t4Menu('t4v' + (state.t4.view + 1) % 3); drawMenu(); }
+  if (state.mode === 8 && hand === 'right' && index === KNIFE_BUTTON) gravityGet().run('dyn');
+  if (state.mode === 8 && hand === 'right' && index === RESET_BUTTON) gravityGet().run('orbit');
   if (state.mode === 14 && hand === 'right' && index === KNIFE_BUTTON) bhMenu('bhPlay');
   if (state.mode === 14 && hand === 'right' && index === RESET_BUTTON) bhMenu('bhRestart');
   if (ext && ext.mode === state.mode && ext.api.onControllerButton) ext.api.onControllerButton(hand, index, { A: KNIFE_BUTTON, B: RESET_BUTTON });
@@ -11668,6 +11361,14 @@ function setRayFromMouse(e) {
   raycaster.setFromCamera(pointer, camera);
 }
 renderer.domElement.addEventListener('pointerdown', e => { pointerDownAt = [e.clientX, e.clientY]; });
+// Tryb 8 na komputerze: przeciąganie obiektów myszą (zanim OrbitControls zacznie obracać widok)
+window.addEventListener('pointerdown', e => {
+  if (renderer.xr.isPresenting || state.mode !== 8 || e.button || e.target !== renderer.domElement) return;
+  setRayFromMouse(e);
+  if (!raycastUI() && gravityGet().mouseDown(e.clientX, e.clientY, raycaster.ray)) orbitControls.enabled = false;
+}, true);
+window.addEventListener('pointermove', e => { if (state.mode === 8 && gravity && !orbitControls.enabled) { setRayFromMouse(e); gravity.mouseMove(e.clientX, e.clientY, raycaster.ray); } }, true);
+for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => { if (!orbitControls.enabled && !renderer.xr.isPresenting) { orbitControls.enabled = true; if (gravity) gravity.mouseUp(); } }, true);
 renderer.domElement.addEventListener('pointerup', e => {
   if (renderer.xr.isPresenting || !pointerDownAt) return;
   const moved = Math.hypot(e.clientX - pointerDownAt[0], e.clientY - pointerDownAt[1]);
@@ -11703,7 +11404,7 @@ window.addEventListener('keydown', e => {
   if (state.mode === 3 && key === 'n') m3Group('dance');
   if (state.mode === 3 && key === 'g') m3Group('ball');
   if (state.mode === 3 && key === 'w') m3GetPlay().waveBack();
-  if (state.mode === 8 && key === 's') toggleSheet();
+  if (state.mode === 8) { gravityGet().key(e); return; }
   if (state.mode === 9 && '123456'.includes(e.key) && e.key !== '') setSrSpeed(SR_SPEEDS[+e.key - 1]);
   if (state.mode === 9 && key === 'w') toggleSrShip();
   if (state.mode === 11 && '1234567'.includes(e.key) && e.key !== '') atomSet({ kind: 'orbital', orb: Object.keys(ATOM_ORBITALS)[+e.key - 1], variant: 0 });
@@ -11740,11 +11441,6 @@ window.addEventListener('keydown', e => {
   if (state.mode === 11 && e.key === 'ArrowRight') atom.group.rotateOnWorldAxis(UP, -0.2);
   if (state.mode === 9 && e.key === ' ') { state.srPaused = !state.srPaused; drawMenu(); }
   if (state.mode === 9 && key === 'r') srResetClocks();
-  if (state.mode === 8 && key === 'i') toggleInside();
-  if (state.mode === 8 && key === 'b') toggleProbes();
-  if (state.mode === 8 && key === 'r') resetProbeAges();
-  if (state.mode === 8 && e.key === 'ArrowLeft') stRoot.quaternion.premultiply(_q2.setFromAxisAngle(UP, 0.2));
-  if (state.mode === 8 && e.key === 'ArrowRight') stRoot.quaternion.premultiply(_q2.setFromAxisAngle(UP, -0.2));
   if (state.mode === 2 && key === 'v') { setRayFromMouse(); surfaceAction(raycaster.ray.origin.clone(), raycaster.ray.direction.clone()); }
   if (state.mode === 3 && !state.follow && (e.key === '+' || e.key === '=')) setM3Zoom(m3Planet.scale.x * 1.5);
   if (state.mode === 3 && '12345678'.includes(e.key) && e.key !== '') m3StartEvent(M3_EVENTS[+e.key - 1]);
@@ -11894,10 +11590,7 @@ function updateStatus(time) {
       : state.srBeta >= 0.999 ? $t`γ = ${g.toFixed(1)} – prędkości światła nie da się osiągnąć: im bliżej, tym więcej energii trzeba  ·  ${state.fps} FPS`
       : $t`Prędkość ${String(state.srBeta).replace('.', DEC)} c  ·  statek ${g.toFixed(2)}× krótszy, jego czas ${g.toFixed(2)}× wolniej  ·  ${state.fps} FPS`;
   } else if (mode === 8) {
-    const n = stObjects.filter(o => o.weight > 0.5).length;
-    const [A, B] = stProbes;
-    text = state.stProbes ? $t`Sonda A: ${A.age.toFixed(1)} lat  ·  Sonda B: ${B.age.toFixed(1)} lat  ·  różnica ${Math.abs(A.age - B.age).toFixed(1)} lat  ·  ${state.fps} FPS`
-      : $t`Czasoprzestrzeń  ·  ${state.stSheet ? $t('płachta 2D') : $t('siatka 3D')}  ·  obiektów w siatce: ${n}  ·  ${state.fps} FPS`;
+    text = gravityGet().status() + `  ·  ${state.fps} FPS`;
   } else {
     const { L, w } = mwPath(state.mwLog);
     text = $t`1 m w goglach = ${formatMeters(9.4607e15 / Math.pow(10, L))}${w > 0.03 && w < 0.97 ? $t('  ·  lecisz do Ziemi') : ''}  ·  ${state.fps} FPS`;
@@ -11965,7 +11658,7 @@ renderer.setAnimationLoop((time, frame) => {
     if (state.mode === 5 && presenting) stickUniverse(ctrl, dt);
     if ((state.mode === 7 || state.mode === 10) && presenting) stickGalaxy(ctrl, dt);
     if (state.mode === 3 && presenting) stickFollow(ctrl, dt);
-    if (state.mode === 8 && presenting) stickST(ctrl, dt);
+    if (state.mode === 8 && presenting) stickGravity(ctrl, dt);
     if (state.mode === 11 && presenting) stickAtom(ctrl, dt);
     if (state.mode === 12 && presenting) stickHist(ctrl, dt);
     if (state.mode === 14 && presenting) stickBh(ctrl, dt);
@@ -12067,7 +11760,7 @@ renderer.setAnimationLoop((time, frame) => {
     updateMode9(dt);
     updateHeadlight(mode9Light);
   } else if (state.mode === 8) {
-    updateMode8(dt);
+    gravityGet().update(dt);
     updateHeadlight(mode8Light);
   } else if (state.mode === 7 || state.mode === 10) {
     if (state.mode === 10) journeyPinch();
@@ -12093,7 +11786,7 @@ window.solar = {
   setMode, startFocus, cutItem, glueAll, startGrab, endGrab, updateGrabs, grabs, zoomSystemAround,
   setKnife, updateKnife, tryKnifeCut, grabShelf, setMenuHidden, onPressStart, onPressEnd, startBehavior, personMove, m3DoMove, updatePeople, startFollow, stopFollow, m3Extras, m3Features, setM3Zoom, rotateM3Planet, m3CosmosParts,
   m3W, m3StartEvent, m3EndEvent, setM3Temperature, stepM3: updateM3World, m3Atmo, mwSkyUniforms, mwPivot, jSlow, jSlowAction, jBarPress, jBarDrag, stars, makeGlobeSampler, mwQuatSol,
-  models, scaleItems, scaleJump, scaleZoom, m3Surface, layoutMode, mwGoTo, mwZoom, mw, stObjects, stRoot, toggleSheet, mwPath, stProbes, toggleProbes, toggleInside, sr, setSrSpeed, toggleSrShip, srShip, journey, layoutMode10, surfaceAction, atom, atomSet, hist, HIST, histSeek, histSetPlaying, t4, T4_SHAPES, t4Menu, t4SetW, m3Ride, enterSurface, exitSurface, scaleFocusClick, turnAroundFocus, pitchSystem,
+  models, scaleItems, scaleJump, scaleZoom, m3Surface, layoutMode, mwGoTo, mwZoom, mw, gravityGet, mwPath, sr, setSrSpeed, toggleSrShip, srShip, journey, layoutMode10, surfaceAction, atom, atomSet, hist, HIST, histSeek, histSetPlaying, t4, T4_SHAPES, t4Menu, t4SetW, m3Ride, enterSurface, exitSurface, scaleFocusClick, turnAroundFocus, pitchSystem,
   bh, bhInfo, bhSeek, bhMenu, bhTab, bhU, ext: () => ext, m3GetPlay, m3Group,
   jWebInfo: () => jObs && jObs.levels.map(l => ({ k: l.k, cell: Math.round(l.cell), R: Math.round(l.R), nodes: l.nodes.length, points: l.pts.geometry.attributes.position.count, on: l.pts.visible, a: +l.mat.uniforms.uAlpha.value.toFixed(3) })),
 };
