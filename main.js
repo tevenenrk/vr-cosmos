@@ -23,6 +23,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createM3Fx } from './modes/m3fx.js';
 import { patchStar, makeCorona, makeBlackHoleMesh, beamMaterial, tailMaterial, fieldLines, tickLooks, patchRing, patchRingShadow, makeStarField } from './modes/looks.js';
+import { makeBus, makeWhale, makeBurj } from './modes/scale-models.js';
 import { loadPersonMoves, createMover, PERSON_MOVES } from './modes/moves.js';
 
 // =====================================================================
@@ -2917,25 +2918,43 @@ function pickFreeMove(rnd = Math.random) {
 }
 
 
+// kłębiasta chmura: lista brył (podstawa na wysokości 0), pofalowanych szumem, z barwą jaśniejszą ku górze
+function cumulus(rnd, n, size, wide, k, tall = 1) {
+  const out = [], puff = new THREE.IcosahedronGeometry(1, 2), v = new THREE.Vector3(), nn = new THREE.Vector3(), n0 = new THREE.Vector3(), lump = makeNoise3('chmurki' + k);
+    for (let i = 0; i < n; i++) {                       // kłąb: największe kule w środku, płaska podstawa jak u prawdziwego cumulusa
+      const a = i * 2.4, d = Math.sqrt((i + 0.3) / n), r = (0.026 - 0.013 * d) * size * (0.85 + rnd() * 0.35);
+      const ox = Math.cos(a) * d * wide, oz = Math.sin(a) * d * wide * 0.62, oy = r * 0.55 + (1 - d) * 0.010 * size * tall * tall;
+      const g = puff.clone(), p = g.attributes.position, nr = g.attributes.normal, col = new Float32Array(p.count * 3);
+      for (let j = 0; j < p.count; j++) {
+        v.fromBufferAttribute(p, j);
+        v.multiplyScalar(r * (1 + 0.22 * (lump(v.x * 2.2 + i * 3, v.y * 2.2 + k, v.z * 2.2, 2) - 0.5) * 2));
+        v.x += ox; v.y = v.y * 0.9 + oy; v.z += oz;
+        if (v.y < 0) v.y *= 0.2;
+        nn.set(v.x / wide, v.y / (0.03 * size), v.z / wide).normalize().lerp(n0.fromBufferAttribute(nr, j), 0.55).normalize();   // wspólne światło całego kłębu
+        nr.setXYZ(j, nn.x, nn.y, nn.z);
+        const h = THREE.MathUtils.clamp(v.y / (0.034 * size * tall), 0, 1), c = 0.66 + 0.34 * Math.sqrt(h);
+        col[j * 3] = c; col[j * 3 + 1] = c + (1 - c) * 0.18; col[j * 3 + 2] = c + (1 - c) * 0.42;
+        p.setXYZ(j, v.x, v.y, v.z);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      out.push(g);
+    }
+  return out;
+}
+
 // --- Chmurki nad planetą: puszyste kulki w jednej siatce (1 wywołanie rysowania), obracają się z planetą ---
 const m3Clouds = new THREE.Group();
 {
   const rnd = seededRandom('clouds');
-  const puff = new THREE.SphereGeometry(1, 10, 8);
   const geoms = [];
   for (let k = 0; k < MODE3_CLOUD_COUNT; k++) {
     const dir = new THREE.Vector3(rnd() * 2 - 1, (rnd() * 2 - 1) * 0.75, rnd() * 2 - 1).normalize();
     const q = new THREE.Quaternion().setFromUnitVectors(UP, dir);
     const base = dir.clone().multiplyScalar(M3_R * MODE3_CLOUD_HEIGHT);
-    const size = 0.45 + rnd() * 0.55;
-    const n = 4 + Math.floor(rnd() * 4);
-    for (let i = 0; i < n; i++) {
-      const r = (0.014 + rnd() * 0.012) * size;
-      const off = new THREE.Vector3((i - n / 2) * 0.016 * size, rnd() * 0.008, (rnd() - 0.5) * 0.02 * size);
-      geoms.push(puff.clone().scale(r, r * 0.75, r).translate(off.x, off.y, off.z).applyQuaternion(q).translate(base.x, base.y, base.z));
-    }
+    const size = 0.7 + rnd() * 0.75, n = 6 + Math.floor(rnd() * 4), wide = 0.045 * size;
+    for (const g of cumulus(rnd, n, size, wide, k)) geoms.push(g.applyQuaternion(q).translate(base.x, base.y, base.z));
   }
-  m3Clouds.add(mergedMesh(geoms, new THREE.MeshToonMaterial({ color: 0xffffff, emissive: 0x3a4250 })));
+  m3Clouds.add(mergedMesh(geoms, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x586070, vertexColors: true })));
   m3Planet.add(m3Clouds);
 }
 
@@ -3101,14 +3120,9 @@ if (MODE3_STORM) {
   const storm = new THREE.Group();
   storm.position.copy(dir).multiplyScalar(M3_R * 1.16);
   storm.quaternion.setFromUnitVectors(UP, dir);      // lokalnie: +Y = w górę (od planety)
-  const puff = new THREE.SphereGeometry(1, 10, 8);
-  const geoms = [];
-  for (let i = 0; i < 14; i++) {
-    const r = 0.016 + rnd() * 0.012;
-    geoms.push(puff.clone().scale(r, r * 0.7, r).translate((rnd() - 0.5) * 0.07, rnd() * 0.012, (rnd() - 0.5) * 0.05));
-  }
-  const cloudMat = new THREE.MeshToonMaterial({ color: 0x4a4f5a, emissive: 0x000000 });
-  storm.add(mergedMesh(geoms, cloudMat));
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0x7d8494, emissive: 0x000000, vertexColors: true });
+  storm.add(mergedMesh([...cumulus(rnd, 13, 1.35, 0.05, 101, 1.6), ...cumulus(rnd, 6, 1.1, 0.02, 102, 2.6)], cloudMat));
+  storm.children[0].position.y = -0.012;
   // deszcz: krótkie kreski spadające w dół
   const drops = [];
   const fallH = M3_R * 0.16;
@@ -3852,7 +3866,7 @@ function m3ApplyClimate(dt) {
   const cm = m3W.cloudMat, hot = ss(T, 130, 260);
   cm.opacity = m3Lerp3(T, [[-30, 0.65], [15, 1], [40, 0.8], [80, 0.95], [300, 0.45]]);
   cm.color.setHex(0xffffff).lerp(_dw.setHex(0x9a7a5a), hot);
-  cm.emissive.setHex(0x3a4250).lerp(_dw.setHex(0x2a1a0a), hot);
+  cm.emissive.setHex(0x586070).lerp(_dw.setHex(0x2a1a0a), hot);
   if (m3Trees.crowns) {
     const m = m3Trees.crowns.material;
     m.color.setHex(0xffffff).lerp(_dw.setHex(0xd8c080), ss(T, 24, 40)).lerp(_dw.setHex(0x8a6040), ss(T, 50, 78)).lerp(_dw.setHex(0x1c1410), ss(T, 110, 190));
@@ -5638,42 +5652,9 @@ const SCALE_BUILDERS = {
     g.add(m);
     return g;
   },
-  bus() {
-    const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1, 0.25, 0.21), stdMat(0xd8342c, { roughness: 0.5 }));
-    body.position.y = 0.17;
-    const windows = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.075, 0.214), stdMat(0x1c2a3a, { roughness: 0.2, metalness: 0.3 }));
-    windows.position.set(-0.02, 0.22, 0);
-    const front = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.12, 0.18), stdMat(0x1c2a3a, { roughness: 0.2 }));
-    front.position.set(0.5, 0.2, 0);
-    const wheelGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.03, 16).rotateX(Math.PI / 2);
-    const wheels = mergedMesh([[-0.33, 0.106], [-0.33, -0.106], [0.33, 0.106], [0.33, -0.106]].map(([x, z]) => wheelGeo.clone().translate(x, 0.048, z)), stdMat(0x111111));
-    g.add(body, windows, front, wheels);
-    return g;
-  },
-  whale() {
-    const g = new THREE.Group();
-    const skin = stdMat(0x5a7aa0, { roughness: 0.6 }), belly = stdMat(0xc8d4e0, { roughness: 0.7 });
-    g.add(ellipsoid(skin, 0.42, 0.075, 0.09, 0.05, 0.1, 0), ellipsoid(belly, 0.36, 0.05, 0.07, 0.08, 0.07, 0),
-      ellipsoid(skin, 0.14, 0.05, 0.06, -0.38, 0.11, 0));
-    for (const sz of [-1, 1]) {
-      const fluke = ellipsoid(skin, 0.07, 0.01, 0.07, -0.5, 0.12, sz * 0.06); fluke.rotation.y = sz * 0.5; g.add(fluke);
-      const fin = ellipsoid(skin, 0.07, 0.008, 0.025, 0.2, 0.06, sz * 0.09); fin.rotation.y = -sz * 0.6; fin.rotation.x = sz * 0.4; g.add(fin);
-    }
-    return g;
-  },
-  burj() {
-    const g = new THREE.Group();
-    const mat = stdMat(0xaebdd0, { metalness: 0.6, roughness: 0.3 });
-    const segs = [[0, 0.18, 0.12], [0.18, 0.34, 0.1], [0.34, 0.48, 0.08], [0.48, 0.6, 0.06], [0.6, 0.7, 0.045], [0.7, 0.78, 0.03], [0.78, 0.83, 0.02]];
-    for (const [y0, y1, r] of segs) {
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.85, r, y1 - y0, 6), mat);
-      m.position.y = (y0 + y1) / 2;
-      g.add(m);
-    }
-    g.add(beam(V(0, 0.83, 0), V(0, 1, 0), 0.006, mat));
-    return g;
-  },
+  bus: makeBus,
+  whale: makeWhale,
+  burj: makeBurj,
   phobos() {
     const m = new THREE.Mesh(lumpyGeometry('phobos', 1, 0.82, 0.72), stdMat(0x7a6e64, { roughness: 0.95 }));
     m.scale.setScalar(0.5); m.position.y = 0.42;
@@ -8049,27 +8030,46 @@ state.srBeta = 0.87;
 state.srPaused = false;
 const srGamma = () => 1 / Math.sqrt(1 - state.srBeta * state.srBeta);
 
-function makeShip(color) {
+const shipSkin = accent => canvasTexture((() => {       // u: rufa -> dziób, v: dookoła kadłuba
+  const [cv, g] = makeCanvas(1024, 256), rnd = seededRandom('poszycie');
+  g.fillStyle = '#dfe4ec'; g.fillRect(0, 0, 1024, 256);
+  for (let x = 0; x < 1024; x += 64) for (let y = 0; y < 256; y += 32) { const k = 205 + rnd() * 40 | 0; g.fillStyle = `rgb(${k},${k + 4},${k + 10})`; g.fillRect(x + 1, y + 1, 62 - (rnd() < 0.3 ? 30 : 0), 30); }
+  g.strokeStyle = 'rgba(50,60,78,.5)'; g.lineWidth = 1.4; for (let x = 0; x < 1024; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); } for (let y = 0; y < 256; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke(); }
+  g.fillStyle = accent; g.fillRect(0, 0, 96, 256); g.fillRect(868, 0, 156, 256); g.fillRect(96, 52, 772, 9); g.fillRect(96, 195, 772, 9);
+  g.fillStyle = '#20242c'; g.fillRect(96, 0, 10, 256); g.fillRect(858, 0, 10, 256); g.fillRect(560, 100, 40, 14);
+  return cv;
+})());
+function makeShip(color, engineOn = true) {
   const g = new THREE.Group();
-  const hull = new THREE.MeshStandardMaterial({ color: 0xe4e8f0, metalness: 0.55, roughness: 0.35 });
-  const paint = new THREE.MeshStandardMaterial({ color, metalness: 0.3, roughness: 0.4, emissive: color, emissiveIntensity: 0.2 });
+  const accent = '#' + new THREE.Color(color).getHexString();
+  const hull = new THREE.MeshStandardMaterial({ map: shipSkin(accent), metalness: 0.2, roughness: 0.42 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x3a404b, metalness: 0.35, roughness: 0.5 });
+  const paint = new THREE.MeshStandardMaterial({ color, metalness: 0.2, roughness: 0.4, emissive: color, emissiveIntensity: 0.12, side: THREE.DoubleSide });
   const L = SR_SHIP_LENGTH_M;
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, L * 0.7, 24).rotateZ(Math.PI / 2), hull);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.16, L * 0.22, 24).rotateZ(-Math.PI / 2), paint);
-  nose.position.x = L * 0.46;
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, L * 0.08, 24).rotateZ(Math.PI / 2), paint);
-  tail.position.x = -L * 0.39;
-  g.add(body, nose, tail);
-  for (const [y, z] of [[0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]]) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.28, Math.abs(y) > 0 ? 0.16 : 0.02, Math.abs(z) > 0 ? 0.16 : 0.02), paint);
-    fin.position.set(-L * 0.3, y, z);
-    g.add(fin);
+  // opływowy kadłub: jedna gładka bryła od rufy po dziób
+  const prof = [[-0.42, 0.105], [-0.40, 0.135], [-0.33, 0.165], [-0.2, 0.182], [0, 0.186], [0.16, 0.176], [0.28, 0.152], [0.38, 0.114], [0.45, 0.070], [0.485, 0.034], [0.5, 0.0008]];
+  const curve = new THREE.SplineCurve(prof.map(([x, r]) => new THREE.Vector2(r, x * L)));
+  const lathe = new THREE.LatheGeometry(curve.getPoints(48), 40), lu = lathe.attributes.uv, lp = lathe.attributes.position;
+  for (let i = 0; i < lu.count; i++) lu.setXY(i, lp.getY(i) / L + 0.5, lu.getX(i));
+  g.add(new THREE.Mesh(lathe.rotateZ(-Math.PI / 2), hull));
+  // dysza z żarem w środku, pierścienie i stateczniki
+  const bell = new THREE.CylinderGeometry(0.075, 0.125, L * 0.075, 32, 1, true).rotateZ(-Math.PI / 2).translate(-L * 0.455, 0, 0);
+  g.add(new THREE.Mesh(bell, new THREE.MeshStandardMaterial({ color: 0x3a404b, metalness: 0.35, roughness: 0.5, side: THREE.DoubleSide })));
+  const hot = new THREE.Mesh(new THREE.CircleGeometry(0.1, 32).rotateY(-Math.PI / 2).translate(-L * 0.47, 0, 0), new THREE.MeshBasicMaterial({ color: 0xbfe4ff, side: THREE.DoubleSide }));
+  g.add(hot);
+  const finShape = new THREE.Shape([[0, 0], [0.30, 0], [0.10, 0.17], [-0.05, 0.19], [-0.03, 0.10]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const fins = [];
+  for (let k = 0; k < 4; k++) fins.push(new THREE.ExtrudeGeometry(finShape, { depth: 0.012, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 1 }).translate(-L * 0.40, 0.145, -0.006).rotateX(Math.PI / 4 + k * Math.PI / 2));
+  g.add(mergedMesh(fins, paint));
+  const winG = [], rimG = [];
+  for (let i = 0; i < 6; i++) for (const side of [1, -1]) {
+    const x = -L * 0.2 + i * 0.13, a = 0.28;
+    winG.push(new THREE.CircleGeometry(0.030, 20).translate(0, 0, 0.1875).rotateX(-a).rotateY(side > 0 ? 0 : Math.PI).translate(x, 0, 0));
+    rimG.push(new THREE.TorusGeometry(0.032, 0.005, 6, 20).translate(0, 0, 0.186).rotateX(-a).rotateY(side > 0 ? 0 : Math.PI).translate(x, 0, 0));
   }
-  for (let i = 0; i < 5; i++) {
-    const win = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), new THREE.MeshBasicMaterial({ color: 0x9fd8ff }));
-    win.position.set(-L * 0.2 + i * 0.16, 0.05, 0.172);
-    g.add(win);
-  }
+  g.add(mergedMesh(winG, new THREE.MeshBasicMaterial({ color: 0xffe6b0 })), mergedMesh(rimG, dark));
+  const cock = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14).scale(0.12, 0.05, 0.07).translate(L * 0.30, 0.128, 0), new THREE.MeshStandardMaterial({ color: 0x16324a, metalness: 0.4, roughness: 0.12, emissive: 0x0c2438 }));
+  g.add(cock);
   // zegar świetlny na grzbiecie: dwa lusterka i rama
   const H = SR_CLOCK_HEIGHT_M, y0 = 0.2;
   const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xcfe8ff, metalness: 0.9, roughness: 0.1, emissive: 0x203040 });
@@ -8079,13 +8079,14 @@ function makeShip(color) {
     g.add(m);
   }
   for (const x of [-0.1, 0.1]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, H, 6), hull);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, H, 6), dark);
     post.position.set(x, y0 + H / 2, -0.07);
     g.add(post);
   }
-  const flame = makeGlowSprite(0x7fc0ff, 0.35, 0.8);
+  const flame = makeGlowSprite(0x7fc0ff, 0.42, 0.8);
   flame.position.x = -L * 0.5;
-  g.add(flame);
+  const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 0.62, 24, 8, true).translate(0, -0.31, 0).rotateZ(-Math.PI / 2).translate(-L * 0.475, 0, 0), tailMaterial(0x6fb4ff, 0.9, 0.7));
+  if (engineOn) g.add(flame, jet);
   return g;
 }
 // błysk światła i jego ślad (zygzak)
@@ -8107,7 +8108,7 @@ function pushTrail(ph, p) {
 function clearTrail(ph) { ph.count = 0; }        // następny punkt wypełni cały ślad
 
 const sr = {
-  moving: makeShip(0x4f8fff), resting: makeShip(0x9a9aa8),
+  moving: makeShip(0x4f8fff), resting: makeShip(0x9a9aa8, false),
   phMove: makePhoton(), phRest: makePhoton(),
   board: makeTextBoard(1500, 3), restBoard: makeTextBoard(900, 2, '#d0d6e6'),
   ruler: new THREE.Group(), x: 0, tYou: 0, tShip: 0, origin: new THREE.Vector3(), right: new THREE.Vector3(1, 0, 0), fwd: new THREE.Vector3(0, 0, -1),
@@ -10918,7 +10919,15 @@ function fitFont(ctx, font, text, w, min = 12) {
   const size = +/(\d+)px/.exec(font)[1], tw = ctx.measureText(text).width;
   if (tw > w) ctx.font = font.replace(size + 'px', Math.max(min, Math.floor(size * w / tw)) + 'px');
 }
-function drawMenu() {
+// Menu rysuje się najwyżej raz na klatkę i tylko wtedy, gdy je widać (wysyłanie obrazka do karty graficznej kosztuje)
+let menuDirty = true;
+function drawMenu() { menuDirty = true; }
+function flushMenu() {
+  if (!menuDirty || state.menuHidden) return;
+  menuDirty = false;
+  paintMenu();
+}
+function paintMenu() {
   const ctx = menuCtx;
   ctx.clearRect(0, 0, MENU_CANVAS_W, MENU_CANVAS_H);
   ctx.fillStyle = COLOR_MENU_BG;
@@ -11837,7 +11846,8 @@ function updateStatus(time) {
     const { L, w } = mwPath(state.mwLog);
     text = $t`1 m w goglach = ${formatMeters(9.4607e15 / Math.pow(10, L))}${w > 0.03 && w < 0.97 ? $t('  ·  lecisz do Ziemi') : ''}  ·  ${state.fps} FPS`;
   }
-  if (text !== state.status && time - statusTime > 250) {
+  // gdy zmienił się tylko licznik klatek, wystarczy odświeżać napis raz na 1,5 s
+  if (text !== state.status && time - statusTime > (text.replace(/\d+ FPS$/, '') === state.status.replace(/\d+ FPS$/, '') ? 1500 : 250)) {
     state.status = text;
     statusTime = time;
     drawMenu();
@@ -12011,6 +12021,7 @@ renderer.setAnimationLoop((time, frame) => {
 
   stars.position.copy(eyePos);       // gwiazdy zawsze "w nieskończoności"
   updateStatus(time);
+  flushMenu();
   renderer.render(scene, camera);
 });
 

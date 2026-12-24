@@ -94,9 +94,9 @@ export function create(ctx) {
       ps = s; pe = e;
     } }
   const EVENTS = [
-    { t: T0, title: $t('Orbita 100 km'), text: $t('Lądownik odłączył się od statku macierzystego. Lecimy 1630 m/s nad nocną stroną Księżyca, której nie widać z Ziemi. W dole czarno – tylko gwiazdy.') },
+    { t: T0, title: $t('Orbita 100 km'), text: $t('Lądownik odłączył się od statku macierzystego. Lecimy 1630 m/s nad nocną stroną Księżyca, której nie widać z Ziemi. Czarna plama bez gwiazd w dole to właśnie Księżyc.') },
     { t: EV.doi0, title: $t('Hamowanie DOI'), bar: 'DOI', text: $t`Krótkie odpalenie silnika na ok. 15% ciągu zmniejsza prędkość o ${fmt(F.dvDOI, 0)} m/s. Po drugiej stronie Księżyca orbita obniży się ze 100 do 15 km.` },
-    { t: EV.doi1 + 10, title: $t('Lot swobodny'), text: $t('Pół okrążenia bez napędu – prawie godzina. Lądownik leci oknami w dół, silnikiem do przodu, gotowy do hamowania.') },
+    { t: EV.doi1 + 10, title: $t('Lot swobodny'), text: $t('Pół okrążenia bez napędu – prawie godzina. Silnik jest z przodu, gotowy do hamowania. Gdy wzejdzie Słońce, lądownik obróci się oknami w dół.') },
     { t: tSun, title: $t('Wschód Słońca'), bar: $t('Słońce'), text: $t('Bez atmosfery Słońce wyskakuje zza horyzontu nagle, bez zorzy. Cienie są czarne jak smoła – nie ma powietrza, które rozprasza światło.') },
     { t: tEarth, title: $t('Wschód Ziemi'), bar: $t('Ziemia'), text: $t('Ziemia wyłania się zza horyzontu. Z powierzchni Księżyca prawie nie zmienia miejsca na niebie, bo Księżyc jest zawsze zwrócony do niej tą samą stroną.') },
     { t: EV.pdi, title: $t('PDI – początek schodzenia'), bar: 'PDI', text: $t('Silnik zejścia prawie na pełnym ciągu – trzeba wytracić 1690 m/s. Do celu 490 km. Lądownik leci bokiem, oknami w dół: grunt pędzi pod nami.') },
@@ -108,7 +108,7 @@ export function create(ctx) {
     { t: 0.6, title: $t('Wylądowaliśmy'), text: $t('Pył opadł natychmiast – w próżni nie ma chmury kurzu. Kliknij „Wyjdź”, żeby stanąć na Księżycu.') },
   ];
   function currentEvent(t) { let e = null; for (const x of EVENTS) if (t >= x.t) e = x; return e; }
-  const AUTO = [[T0, 1], [T0 + 25, 10], [EV.doi0 - 20, 2], [EV.doi1 + 10, 20], [tSun - 45, 5], [tSun + 25, 60], [tEarth - 90, 10], [tEarth + 50, 60],
+  const AUTO = [[T0, 1], [T0 + 14, 20], [EV.doi0 - 14, 2], [EV.doi1 + 8, 40], [tSun - 45, 5], [tSun + 25, 60], [tEarth - 90, 10], [tEarth + 50, 60],
     [EV.pdi - 60, 5], [EV.pdi + 15, 10], [EV.yaw - 10, 5], [EV.yaw + 25, 10], [EV.hg - 25, 3], [EV.lg - 15, 2], [EV.vert - 10, 1]];
   const autoSpeed = t => { let v = 1; for (const [t0, s] of AUTO) if (t >= t0) v = s; return v; };
   const curSpeed = () => S.speed || autoSpeed(S.t);
@@ -125,7 +125,8 @@ export function create(ctx) {
     const h = rr - RM;
     const Y = [-Math.sin(s2.pa), Math.cos(s2.pa), 0];                  // oś silnika
     const fUp = [-Y[1], Y[0], 0];                                       // okna „do nieba” / do przodu
-    const al = t < EV.yaw ? Math.PI : Math.PI * (1 - smooth(EV.yaw, EV.yaw + 22, t));
+    // do wschodu Słońca okna patrzą w bok (gwiazdy nad czarnym Księżycem), potem w dół na grunt, po PDI – w niebo
+    const al = t < EV.yaw ? Math.PI * (0.47 + 0.53 * smooth(tSun + 60, tSun + 420, t)) : Math.PI * (1 - smooth(EV.yaw, EV.yaw + 22, t));
     const side = vcross(Y, fUp);
     const Z = vlin(fUp, Math.cos(al), side, Math.sin(al));
     const X = vcross(Y, Z);
@@ -212,8 +213,8 @@ export function create(ctx) {
   const hemi = new THREE.HemisphereLight(0x000000, 0x8a857c, 0.5); world.add(hemi);
 
   // kamienie i ich cienie (płaskie plamy na gruncie – Słońce nisko, więc cienie długie)
-  const rockGeo = keep((() => {
-    const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, rnd = mulberry32(11);
+  const rockShape = detail => keep((() => {
+    const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, rnd = mulberry32(11);
     const bumps = Array.from({ length: 7 }, () => [rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1].map(v => v)).map(vnorm);
     for (let i = 0; i < p.count; i++) {
       const v = vnorm([p.getX(i), p.getY(i), p.getZ(i)]);
@@ -224,6 +225,7 @@ export function create(ctx) {
     g.computeVertexNormals();
     return g;
   })());
+  const rockGeo = rockShape(2);
   // materiały „zwykłe” (oświetlane przez three.js) dostają tę samą krzywą naświetlenia co grunt
   const toned = m => { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = 1.0 - exp(-max(gl_FragColor.rgb, 0.0));'); }; m.customProgramCacheKey = () => 'moonTone'; return m; };
   const rockMat = toned(new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(0.12, 0.115, 0.108) }));
@@ -246,21 +248,28 @@ export function create(ctx) {
       rocks.push({ x, z, sz, sx: 0.8 + 0.5 * rnd(), sy: 0.45 + 0.4 * rnd(), sz2: 0.8 + 0.5 * rnd(), rot: [rnd() * 6.3, rnd() * 6.3, rnd() * 6.3] });
     }
   }
-  const rockMesh = new THREE.InstancedMesh(rockGeo, rockMat, rocks.length);
+  // kamienie w trzech dokładnościach: blisko lądowiska i duże – dokładne, daleko – proste bryły (nie widać różnicy)
+  const rockLod = k => { const a = k.sz / Math.max(3, Math.hypot(k.x, k.z) - 25); return a > 0.012 ? 0 : a > 0.0022 ? 1 : 2; };
   const rockShadow = new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5)), shadowMat, rocks.length);
   {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3();
     const sh = Math.hypot(sunSL[0], sunSL[2]), tanE = sunSL[1] / sh, yawS = Math.atan2(-sunSL[0] / sh, -sunSL[2] / sh);
+    const sets = [[], [], []];
     rocks.forEach((k, i) => {
       const gy = groundY(k.x, k.z), hgt = k.sz * k.sy;
       p.set(k.x, gy + hgt * 0.35, k.z); sc.set(k.sz * k.sx, hgt, k.sz * k.sz2);
-      rockMesh.setMatrixAt(i, m.compose(p, q.setFromEuler(e.set(...k.rot)), sc));
+      sets[rockLod(k)].push(m.compose(p, q.setFromEuler(e.set(...k.rot)), sc).clone());
       p.set(k.x, gy + 0.012, k.z); sc.set(k.sz * 1.7, 1, hgt * 1.35 / tanE + k.sz);
       rockShadow.setMatrixAt(i, m.compose(p, q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yawS), sc));
     });
+    sets.forEach((ms, l) => {
+      if (!ms.length) return;
+      const im = new THREE.InstancedMesh(l ? rockShape(2 - l) : rockGeo, rockMat, ms.length);
+      ms.forEach((x, i) => im.setMatrixAt(i, x)); im.frustumCulled = false; world.add(im);
+    });
   }
-  rockMesh.frustumCulled = rockShadow.frustumCulled = false;
-  world.add(rockMesh, rockShadow);
+  rockShadow.frustumCulled = false;
+  world.add(rockShadow);
 
   // ---------------------------------------------------------------- lądownik
   const lmG = new THREE.Group(); world.add(lmG);
@@ -370,15 +379,31 @@ export function create(ctx) {
   // ---------------------------------------------------------------- kabina (wnętrze stopnia wznoszenia)
   const cabin = new THREE.Group(); anchor.add(cabin);
   const basic = o => new THREE.MeshBasicMaterial(o);
-  const wallM = basic({ color: 0x6a6f76 }), wallM2 = basic({ color: 0x585d64 }), frameM = basic({ color: 0x17191c }), floorM = basic({ color: 0x3a3d42 });
+  // blacha z nitami, przetłoczeniami i miękkim cieniem w rogach (bez tego ściany wyglądają jak szary papier)
+  const wallTex = (seed, W, H, c0) => keep((() => {
+    const [cv, g] = makeCanvas(W, H), rnd = mulberry32(seed);
+    g.fillStyle = c0; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '0,0,0'},${0.012 + rnd() * 0.02})`; g.fillRect(rnd() * W, rnd() * H, 10 + rnd() * 90, 1 + rnd() * 2); }
+    const step = W / 5;
+    for (let x = 0; x <= W; x += step) { g.fillStyle = 'rgba(0,0,0,.30)'; g.fillRect(x - 1.5, 0, 3, H); g.fillStyle = 'rgba(255,255,255,.13)'; g.fillRect(x + 1.5, 0, 2, H); for (let y = 10; y < H; y += 22) for (const o of [-9, 9]) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(x + o, y + 1, 2.4, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(x + o, y, 1.7, 0, 7); g.fill(); } }
+    for (const y of [H * 0.33, H * 0.7]) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, y, W, 3); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, y + 3, W, 2); }
+    const q = g.createRadialGradient(W / 2, H / 2, W * 0.18, W / 2, H / 2, W * 0.72); q.addColorStop(0, 'rgba(255,250,235,.10)'); q.addColorStop(1, 'rgba(0,0,0,.42)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+    return canvasTexture(cv);
+  })());
+  const wallM = basic({ map: wallTex(3, 1024, 664, '#7b8087') }), wallM2 = basic({ map: wallTex(5, 1024, 768, '#666b72') }), frameM = basic({ color: 0x17191c }), floorM = basic({ color: 0x3a3d42 });
   const WINL = [[-1.12, 0.55], [-0.12, 0.55], [-0.12, -0.8], [-0.45, -0.8]];
+  const shapeUV = sh => {                                                  // obrazek rozciągnięty na cały kształt
+    const g = new THREE.ShapeGeometry(sh), p = g.attributes.position, u = g.attributes.uv; g.computeBoundingBox(); const b = g.boundingBox;
+    for (let i = 0; i < p.count; i++) u.setXY(i, (p.getX(i) - b.min.x) / (b.max.x - b.min.x), (p.getY(i) - b.min.y) / (b.max.y - b.min.y));
+    return g;
+  };
   const poly = (pts, s = 1) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x * s, y)));
   const mirror = pts => pts.map(([x, y]) => [-x, y]).reverse();
   const shrink = (pts, k) => { const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length; return pts.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]); };
   {
     const front = new THREE.Shape([new THREE.Vector2(-1.25, -0.9), new THREE.Vector2(1.25, -0.9), new THREE.Vector2(1.25, 0.72), new THREE.Vector2(-1.25, 0.72)]);
     front.holes.push(new THREE.Path(shrink(WINL, 1.08).map(([x, y]) => new THREE.Vector2(x, y))), new THREE.Path(shrink(mirror(WINL), 1.08).map(([x, y]) => new THREE.Vector2(x, y))));
-    const fm = new THREE.Mesh(new THREE.ShapeGeometry(front), wallM); fm.position.z = -0.62; cabin.add(fm);
+    const fm = new THREE.Mesh(shapeUV(front), wallM); fm.position.z = -0.62; cabin.add(fm);
     for (const pts of [WINL, mirror(WINL)]) {                               // ramy okien
       const fr = poly(shrink(pts, 1.08)); fr.holes.push(new THREE.Path(pts.map(([x, y]) => new THREE.Vector2(x, y))));
       const m = new THREE.Mesh(new THREE.ShapeGeometry(fr), frameM); m.position.z = -0.615; cabin.add(m);
@@ -390,7 +415,7 @@ export function create(ctx) {
     plane(2.5, 1.6, floorM, 0, -1.65, 0.18, -Math.PI / 2);
     const ceil = new THREE.Shape([new THREE.Vector2(-1.25, -0.62), new THREE.Vector2(1.25, -0.62), new THREE.Vector2(1.25, 0.98), new THREE.Vector2(-1.25, 0.98)]);
     ceil.holes.push(new THREE.Path([new THREE.Vector2(-0.78, -0.42), new THREE.Vector2(-0.38, -0.42), new THREE.Vector2(-0.38, -0.05), new THREE.Vector2(-0.78, -0.05)]));
-    const cm = new THREE.Mesh(new THREE.ShapeGeometry(ceil), wallM2); cm.rotation.x = Math.PI / 2; cm.position.y = 0.72; cabin.add(cm);
+    const cm = new THREE.Mesh(shapeUV(ceil), wallM2); cm.rotation.x = Math.PI / 2; cm.position.y = 0.72; cabin.add(cm);
     // pulpit pod oknami (pochylony) z przełącznikami
     const panelTex = keep((() => {
       const [cv, g] = makeCanvas(1024, 256), rnd = mulberry32(9);
@@ -408,6 +433,31 @@ export function create(ctx) {
     plane(2.5, 0.42, pm, 0, -1.06, -0.5, -0.95);
     plane(2.5, 0.45, wallM2, 0, -1.43, -0.38);
     for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 8), frameM); h.rotation.x = Math.PI / 2; h.position.set(sx * 0.95, -0.55, -0.2); cabin.add(h); }
+  }
+  // między oknami: kula położenia (jak w Apollo: jasna połowa = niebo, ciemna = grunt) i niebieska lampka „LUNAR CONTACT”
+  const ballTex = keep((() => {
+    const [cv, g] = makeCanvas(512, 256);
+    g.fillStyle = '#e9e6dc'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#15171b'; g.fillRect(0, 128, 512, 128);
+    for (let k = 1; k < 6; k++) for (const [y, c] of [[128 - k * 21.3, '#33363c'], [128 + k * 21.3, '#cfd3d8']]) { g.fillStyle = c; g.fillRect(0, y - 0.8, 512, 1.6); }
+    for (let k = 0; k < 12; k++) { g.fillStyle = '#33363c'; g.fillRect(k * 42.67 - 0.8, 0, 1.6, 128); g.fillStyle = '#cfd3d8'; g.fillRect(k * 42.67 - 0.8, 128, 1.6, 128); }
+    g.fillStyle = '#d2452c'; g.fillRect(0, 125, 512, 6); g.fillRect(0, 0, 512, 12); g.fillRect(0, 244, 512, 12);
+    return canvasTexture(cv);
+  })());
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.052, 40, 24), basic({ map: ballTex }));
+  const ballBox = new THREE.Group(); ballBox.position.set(0, -0.2, -0.6); ballBox.scale.z = -1; ballBox.add(ball); cabin.add(ballBox);   // odbicie: na środku kuli widać to, na co patrzą okna
+  const contactM = basic({ color: 0x10203a });
+  {
+    const pan = (w, h, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); cabin.add(m); return m; };
+    const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.007, 10, 40), frameM); ringM.position.set(0, -0.2, -0.592); cabin.add(ringM);
+    pan(0.03, 0.0025, basic({ color: 0xffb020 }), -0.022, -0.2, -0.5455); pan(0.03, 0.0025, basic({ color: 0xffb020 }), 0.022, -0.2, -0.5455); pan(0.004, 0.004, basic({ color: 0xffb020 }), 0, -0.2, -0.5455);
+    const lab = keep((() => { const [cv, g] = makeCanvas(256, 96); g.fillStyle = '#23262b'; g.fillRect(0, 0, 256, 96); g.strokeStyle = '#8b9098'; g.lineWidth = 3; g.strokeRect(3, 3, 250, 90); g.fillStyle = '#e8ebef'; g.font = 'bold 34px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('LUNAR', 128, 42); g.fillText('CONTACT', 128, 80); return canvasTexture(cv); })());
+    pan(0.1, 0.0375, basic({ map: lab }), 0, -0.02, -0.612); const l = pan(0.05, 0.05, contactM, 0, 0.035, -0.612); l.geometry = new THREE.CircleGeometry(0.02, 24);
+  }
+  const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(), _bv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  function updateBall(s) {                                                 // oś kuli = pion Księżyca, widziany z kabiny
+    const cx = vmul(s.X, -1), cy = s.Y, cz = vmul(s.Z, -1), f = trackDir(s), sd = vnorm(vcross(f, s.ur)), fw = vcross(s.ur, sd);
+    [sd, s.ur, vmul(fw, -1)].forEach((a, i) => _bv[i].set(vdot(a, cx), vdot(a, cy), vdot(a, cz)));
+    ball.quaternion.copy(_bq.setFromRotationMatrix(_bm.makeBasis(..._bv)));
   }
   const screenFrameM = basic({ color: 0x15181d });
   function makeScreen(w, h, cw, ch, x, y, z, rx) {
@@ -694,6 +744,7 @@ export function create(ctx) {
     world.matrix.copy(_m4);
     const inCab = !S.eva && S.view === 0;
     cabin.visible = inCab;
+    if (inCab) { updateBall(s); contactM.color.setHex(t >= EV.contact && t < 14 ? 0x59b4ff : 0x10203a); }
     lmG.visible = !inCab;
     for (const sc of [scrL, scrR]) sc.frame.visible = inCab;
     cabin.position.set(0, 0, 0);
@@ -719,7 +770,7 @@ export function create(ctx) {
     S.expo = dt > 0 && dt < 0.5 ? S.expo + (expoT - S.expo) * Math.min(1, dt * 1.5) : expoT;
     skyU.uSunVis.value = lit ? 1 : 0;
     uExpo.value = S.expo;
-    skyU.uStars.value = lit ? 0.35 : 1.2;
+    skyU.uStars.value = lit ? 0.35 : 2.4;
     sunLight.intensity = lit ? 22 * S.expo : 0;
     earthU.uExpo.value = 0.45;
     hemi.intensity = lit ? 0.06 * 22 * S.expo * smooth(3000, 0, er - RM) + 0.15 : 0.35;

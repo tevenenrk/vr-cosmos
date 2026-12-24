@@ -55,8 +55,8 @@ export function coronaTexture() {
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1, r = Math.hypot(u, v), a = Math.atan2(v, u);
     let ray = 0; [3, 5, 8, 13, 21, 34].forEach((n, i) => { ray += Math.sin(a * n + ph[i]) / (1 + i * 0.55); });
-    const rs = 0.36, e = Math.max(0, r - rs) / (1 - rs);                       // tarcza zajmuje 0,36 promienia obrazka
-    let k = r < rs ? 1 : Math.exp(-e * (6.2 - ray * 0.75)) * 0.9 + Math.exp(-e * 22) * 0.5;
+    const rs = 0.36, e = Math.max(0, r - rs) / (1 - rs);                       // tarcza zajmuje 0,36 promienia obrazka; jej środek pusty (na skraju widoku kula jest wydłużona i obrazek by wystawał)
+    let k = r < rs ? Math.exp(-(rs - r) * 34) * 0.95 : Math.exp(-e * (6.2 - ray * 0.75)) * 0.9 + Math.exp(-e * 22) * 0.5;
     k *= Math.max(0, 1 - Math.max(0, r - 0.72) / 0.28);
     const o = (y * S + x) * 4; d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = Math.min(255, k * 255);
   }
