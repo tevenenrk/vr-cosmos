@@ -112,11 +112,11 @@ export const HELP = {
   },
   12: {
     pl: { about: 'Historia jednego atomu, który dziś jest w Tobie: od Wielkiego Wybuchu, przez wnętrza gwiazd, dinozaura i chleb.',
-      try: ['Naciśnij A i oglądaj jak film. Podpis mówi, czym jest teraz Twój atom.', 'Przeciągnij oś czasu, żeby cofnąć się do supernowej.', 'Złap scenę spustem i obejrzyj ją z drugiej strony.'],
+      try: ['Naciśnij A i oglądaj jak film. Podpis mówi, czym jest teraz Twój atom.', 'Na początku rozejrzyj się: Wielki Wybuch dzieje się wszędzie dookoła Ciebie, a gwiazdy pojawiają się dopiero, gdy naprawdę powstały.', 'Przeciągnij oś czasu, żeby cofnąć się do supernowej.', 'Złap scenę spustem i obejrzyj ją z drugiej strony.'],
       vr: [['A', 'Pauza / dalej'], ['B', 'Następny rozdział'], ['stickR lr', 'Przewijanie czasu'], ['trig', 'Złap scenę i obróć ją; na osi czasu: przeciągnij'], ['menu', 'Rozdziały i tempo']],
       pc: [['Spacja', 'pauza'], ['← →', 'rozdział wstecz / dalej'], [', / .', 'tempo'], ['Home', 'od początku']] },
     en: { about: 'The story of a single atom that is inside you today: from the Big Bang, through the hearts of stars, a dinosaur and bread.',
-      try: ['Press A and watch it like a film. The caption says what your atom is right now.', 'Drag the timeline to go back to the supernova.', 'Grab the scene with the trigger and look at it from the other side.'],
+      try: ['Press A and watch it like a film. The caption says what your atom is right now.', 'At the start look around: the Big Bang happens everywhere around you, and stars appear only once they really existed.', 'Drag the timeline to go back to the supernova.', 'Grab the scene with the trigger and look at it from the other side.'],
       vr: [['A', 'Pause / play'], ['B', 'Next chapter'], ['stickR lr', 'Move through time'], ['trig', 'Grab the scene and turn it; on the timeline: drag'], ['menu', 'Chapters and speed']],
       pc: [['Space', 'pause'], ['← →', 'previous / next chapter'], [', / .', 'speed'], ['Home', 'from the start']] },
   },

@@ -107,7 +107,11 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   (nasz proton staje się jednym z 6 protonów węgla) → supernowa → miliardy lat w Galaktyce → kolejna gwiazda
   (czerwony olbrzym, mgławica planetarna) → narodziny Słońca → Ziemia i Księżyc (CO₂ z wulkanu) → pierwsze
   komórki przy kominach na dnie oceanu → wapień, płyty i wulkany (obieg węgla) → paproć i dinozaur → pszenica
-  i chleb → Ty (białko mięśnia). Nasz atom świeci złotem i zostawia ślad; tablica pod sceną mówi, kiedy to jest,
+  i chleb → Ty (białko mięśnia). Obraz (`modes/atom-fx.js`): 30 tys. punktów (w goglach 20 tys.) liczonych przez kartę
+  graficzną, które przelatują z kształtu jednego rozdziału w następny; niebo zmienia się z epoką (gorąca plazma wszędzie
+  dookoła, potem ciemność bez gwiazd, ocean, dzień); gwiazdy z wrzącą powierzchnią, supernowa i mgławica z włóknami,
+  Galaktyka z prawdziwej mapy, dzieląca się komórka, przekrój skorupy ziemskiej, las z zauropodem, dojrzewający łan.
+  Nasz atom świeci złotem i zostawia ślad; tablica pod sceną mówi, kiedy to jest,
   czym atom akurat jest i co się dzieje. Oś czasu w menu przewija historię, a tempo zmienisz od ×¼ do ×4.
 - **Tryb 11 – 4D:** bryły z czterema wymiarami przestrzennymi, które bierzesz do ręki: tesserakt (hipersześcian),
   5-komórka, 16-komórka, 24-komórka i hipersfera. Widzisz je na dwa sposoby: **przekrój** – to, co naprawdę
@@ -157,6 +161,8 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   - **Wybuch jądrowy 1 Mt** i **Car-bomba 50 Mt** w powietrzu nad bezludną, zaśnieżoną tajgą: błysk (oko „przymyka
     się” i powoli przyzwyczaja), kula ognista stygnąca od bieli do czerwieni, wznoszenie i grzyb (20 km / 64 km),
     pierścień fali uderzeniowej w chmurach, rozwiane chmury, spalony las i pożary (łuna w nocy).
+    Widok „Z bliska” jest z ziemi: stoisz na zamarzniętym jeziorze 22 km (90 km dla Car-bomby) od wybuchu, najpierw
+    jest cichy błysk, a podmuch ze śniegiem i huk dochodzą później (`modes/blast-ground.js`).
   - **Planetoida Chicxulub** (66 mln lat temu): 10-kilometrowy kamień nadlatuje z prędkością 20 km/s,
     wejście w atmosferę (6 s), błysk, pióropusz par skalnych uciekający w kosmos, kurtyna wyrzutu, krater
     (100 → 180 km), fala uderzeniowa, tsunami w Zatoce Meksykańskiej i świecące niebo, gdy wyrzucona skała
@@ -296,6 +302,7 @@ Skala: od ok. **15 cm** (cały układ w dłoni) do **5 mln ×** (wtedy Ziemia ma
 | **Wspólny taniec, piłka** | **Ruchy ▸** → **Wspólny taniec** albo **Gra w piłkę** (na PC: **N**, **G**) |
 | **Odmachiwanie** | pomachaj ręką w goglach albo naciśnij **Pomachaj im** (na PC: **W**) |
 | **Kamera za ludzikiem** | **B** (albo przycisk w menu), potem wyceluj promieniem w ludzika i naciśnij **spust** |
+| **Steruj ludzikiem** | popatrz na ludzika (świeci nad nim żółta strzałka) i naciśnij **A**: lewa **gałka** = idź (mocno wychylona = biegnij), **A** = skok, **X** = pomachaj (inni odmachują), **spust** w planetę = biegnij w to miejsce, **B** = puść. Na PC: **E**, potem **WASD**, **Shift**, **spacja**, **F**, klik, **L** = puść. Ludzik sam omija wodę i domy (przy −30°C chodzi po lodzie) |
 | W trybie kamery | **gałka** góra/dół = zoom (4× – 80×), lewo/prawo = obejście ludzika dookoła; **B** = puść ludzika |
 
 ### Tryb 5 – Podróż
@@ -561,7 +568,7 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 | `J_OBS_R`, `J_WEB_*`, `J_GAL_FADE_*`, `J_CMB_*` | Tryb 5: sieć kosmiczna i obserwowalny Wszechświat – promień, liczba węzłów i poziomów pajęczyny, kiedy drobny poziom gaśnie (`J_WEB_HIDE_M`), kiedy znikają obrazki galaktyk i pojawia się brzeg |
 | `J_TILT45_*`, `J_TILT_*`, `J_UNTILT_*`, `J_*_POS_M` | Tryb 5, etap Ziemi: kiedy kamera unosi się do 45°, kiedy schodzi do widoku prostopadle na grunt i kiedy wraca do poziomu; gdzie stoją autobus, wieża Eiffla i Everest (względem człowieka) |
 | `J_SLOW_AT`, `J_SLOW_FACTOR`, `J_SLOW_HALF`, `J_SLOW_RAMP` | Tryb 5: domyślne zwolnienia (przycisk **Domyślne**) – gdzie lot zwalnia (skale widoków), jak bardzo, na jakim odcinku i jak płynnie; `J_SLOW_FACTORS` / `J_SLOW_HALVES` – kroki przycisków Słabiej/Mocniej i Krócej/Dłużej |
-| `HIST_POINTS`, `HIST_BRIGHTNESS`, `HIST_SPEEDS`, `HIST_DISTANCE_M` | Tryb 10 (w sekcji Trybu 10): liczba i jasność punktów, tempa, odległość sceny; długość rozdziałów – pole `dur` w tablicy `HIST` |
+| `HIST_POINTS`, `HIST_POINTS_VR`, `HIST_BLEND_S`, `HIST_SPEEDS`, `HIST_DISTANCE_M` | Tryb 10 (w sekcji Trybu 10): liczba punktów (komputer / gogle), czas przejścia między scenami, tempa, odległość sceny; długość rozdziałów – pole `dur` w tablicy `HIST` |
 | `T4_*` | Tryb 11: rozmiar i odległość bryły, siła perspektywy cienia (`T4_EYE_W`), zakres ruchu w 4. wymiarze, prędkość obrotu i rozpędu gałki |
 | `BH_*` | Tryb 12 (w sekcji Trybu 12): masy dziury do wyboru (`BH_MASSES`), tempo spadania (`BH_PACE`: sekunda pokazu → odległość), zwolnienia przy wydarzeniach, położenie dziury (`BH_DOWN_DEG`) i dysku (nachylenie, brzegi, temperatura, jasność), wytrzymałość ciała, statku (`*_BREAK_G` – różnica przyspieszeń w g, przy której pęka), położenie statku i kolegi na starcie, dokładność śledzenia promieni (`BH_NPSI`, `BH_NPHI`) |
 | `SR_*` | Tryb 8: „prędkość światła” w goglach, długość toru i statku, wysokość zegara świetlnego, prędkości do wyboru |
@@ -802,7 +809,8 @@ lang/               – języki (lang.js, en.js) i samouczek (help.js, help-view
 modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-flight.js (tor lotu), orbit.js (Tryb 14),
                       landing.js (Tryb 15), landing-flight.js (tor powrotu), earth.js (Ziemia z atmosferą,
                       wspólna dla Trybów 13–15), pad-ground.js (teren wokół wyrzutni, Tryby 13 i 15),
-                      volcloud.js (przestrzenne chmury katastrof, Tryb 14), m3fx.js (efekty Trybu 3),
+                      volcloud.js (przestrzenne chmury katastrof, Tryb 14), blast-ground.js (jezioro w tajdze, Tryb 14),
+                      atom-fx.js (obraz Historii atomu, Tryb 10), journey-earth.js (Ziemia w Trybie 5), m3fx.js (efekty Trybu 3),
                       quantum.js (Tryb 16), quantum-wave.js (równanie Schrödingera na karcie graficznej),
                       looks.js (Słońce, korona, czarna dziura, pulsar, warkocze, pierścienie, gwiazdy w tle),
                       moves.js (ruchy ludzików), scale-models.js (autobus, wieloryb, Burj Khalifa w Trybie 6),

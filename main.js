@@ -27,6 +27,7 @@ import { makeBus, makeWhale, makeBurj } from './modes/scale-models.js';
 import { soundOn, setSound } from './modes/sound.js';
 import { createPeoplePlay } from './modes/people-play.js';
 import { createGravity } from './modes/gravity.js';
+import { createAtomCloud, createAtomSky, tickAtom, makeHistStar, makeHistShell, nucleonMat, makeHistPlanet, makeHistCell, makeHistGround, makeHistDino, makeHistFern, leafMat, makeHistTrees, makeHistWheat, makeHistBread, makeHistSlice, makeHistVents, makeHistCrust, makeHistVessels, makeHistTrail, noise as hNoise } from './modes/atom-fx.js';
 import { loadPersonMoves, createMover, PERSON_MOVES } from './modes/moves.js';
 
 // =====================================================================
@@ -2884,7 +2885,7 @@ function personShow(model) {
     const m = model.mover;
     if (m) {
       if (m.name) { if (m.update(dt)) { model.play(PERSON_IDLE_ANIMATION); wait = 3 + Math.random() * 4; } }
-      else if ((wait -= dt) <= 0) m.perform(SHOW_MOVES[i++ % SHOW_MOVES.length], 5);
+      else if (!this.calm && (wait -= dt) <= 0) m.perform(SHOW_MOVES[i++ % SHOW_MOVES.length], 5);
     }
     model.update(dt);
   } };
@@ -6651,7 +6652,7 @@ async function journeyLoadEarth() {
 // Narysuj coś raz „na próbę” w obrazku 4 × 4 piksele: programy, siatki i tekstury trafiają do karty graficznej od razu
 let warmRT = null;
 function warmRender(roots, alt = null) {
-  if (!warmRT) { warmRT = new THREE.WebGLRenderTarget(4, 4); warmRT.texture.colorSpace = renderer.outputColorSpace; warmRT.isXRRenderTarget = true; }   // te same programy co na ekranie
+  if (!warmRT) { warmRT = new THREE.WebGLRenderTarget(4, 4, { samples: 4 }); warmRT.texture.colorSpace = renderer.outputColorSpace; warmRT.isXRRenderTarget = true; }   // te same programy co na ekranie
   const vis = [], cul = [], top = new Set();
   for (const root of roots) { let q = root; while (q.parent && q.parent !== scene) { if (!q.visible) { vis.push([q, false]); q.visible = true; } q = q.parent; } top.add(q); if (!q.visible) { vis.push([q, false]); q.visible = true; }
     root.traverse(o => { if (!o.visible) { vis.push([o, false]); o.visible = true; } if (o.frustumCulled) { cul.push(o); o.frustumCulled = false; } }); }
@@ -8223,15 +8224,16 @@ mode12Group.name = 'mode12';
 mode12Group.visible = false;
 scene.add(mode12Group);
 const mode12Light = makeHeadlight(mode12Group);
-const HIST_POINTS = 5000;                                  // ile punktów ma chmura (gaz, pył, cząstki)
-const HIST_BRIGHTNESS = 0.6;                               // jasność chmury punktów
+const QUEST_LIKE = /Quest|Android|Mobile/i.test(navigator.userAgent);
+const HIST_POINTS = 30000, HIST_POINTS_VR = 20000;         // ile punktów ma chmura (gaz, pył, cząstki) – na komputerze i w goglach
+const HIST_BLEND_S = 1.5;                                  // jak długo jedna scena przechodzi w drugą [s]
 const HIST_SPEEDS = [0.25, 0.5, 1, 2, 4];                  // tempo animacji (×1 = ok. 4 minuty całości)
 const HIST_DISTANCE_M = 1.25;                              // odległość sceny od oczu
 const HIST_GRAB = { minScale: 0.4, maxScale: 3, oneHand: 'remote' };
 state.hist = { p: 0, playing: true, speed: 1, menuT: 0, idx: -1 };
 const hSm = THREE.MathUtils.smoothstep;                    // hSm(x, od, do): płynnie 0 → 1
 const hMix = (a, b, f) => a + (b - a) * f;
-const _hv = new THREE.Vector3(), _hw = new THREE.Vector3(), _hu = new THREE.Vector3();
+const _hm = new THREE.Matrix4(), _hv = new THREE.Vector3(), _hw = new THREE.Vector3(), _hu = new THREE.Vector3();
 function hSph(a, b, out) { const u = 2 * a - 1, ph = 2 * Math.PI * b, s = Math.sqrt(Math.max(0, 1 - u * u)); return out.set(s * Math.cos(ph), u, s * Math.sin(ph)); }
 // punkt na łamanej z kluczami [[t, x, y, z], ...] (płynnie między kluczami)
 function hPath(keys, t, out) {
@@ -8287,17 +8289,9 @@ function makeFitBoard(width, lines) {
 const hist = (() => {
   const root = new THREE.Group();                            // środek sceny; lokalne +z = w stronę widza
   mode12Group.add(root);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(HIST_POINTS * 3), 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(HIST_POINTS * 3), 3));
-  const cloud = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.024, map: glowTexture, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  cloud.frustumCulled = false;
-  root.add(cloud);
-  const seeds = new Float32Array(HIST_POINTS * 4);
-  for (let i = 0; i < seeds.length; i++) seeds[i] = Math.random();
-  const fog = makeGlowSprite(0xffa060, 1.7, 0);              // „mgła” gorącego Wszechświata / wnętrze gwiazdy
-  fog.position.set(0, 0, -0.35);
-  root.add(fog);
+  const cloud = createAtomCloud(QUEST_LIKE ? HIST_POINTS_VR : HIST_POINTS); root.add(cloud.m);
+  const sky = createAtomSky(); mode12Group.add(sky.m);
+  const sun = new THREE.DirectionalLight(0xfff0d8, 0); mode12Group.add(sun, sun.target);
   // znacznik naszego atomu – zawsze widoczny (rysowany na wierzchu)
   const marker = new THREE.Group();
   root.add(marker);
@@ -8321,121 +8315,52 @@ const hist = (() => {
   mode12Group.add(label);
   // ślad: skąd atom przyleciał
   const TRAIL = 140;
-  const tGeo = new THREE.BufferGeometry();
-  tGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 3), 3));
-  tGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL * 3), 3));
-  const trail = new THREE.Line(tGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending }));
-  trail.frustumCulled = false; trail.renderOrder = 12;
-  root.add(trail);
+  const trail = makeHistTrail(TRAIL); root.add(trail.m);
   const board = makeFitBoard(2100, 5);
   board.sprite.material.depthTest = false;                   // zawsze na wierzchu (nie chowa się za podłogą sceny)
   mode12Group.add(board.sprite);
-  return { root, cloud, geo, seeds, fog, marker, glow, ring, shells, electrons, co2, label, trail, tGeo, TRAIL, tPts: [], board, clock: 0 };
+  return { root, cloud, sky, sun, marker, core, glow, ring, shells, electrons, co2, label, trail, TRAIL, tPts: [], board, clock: 0, out: null, mix: 1, from: new THREE.Vector3(), shown: new THREE.Vector3() };
 })();
-const histCtx = { pos: new THREE.Vector3(), name: '', e: 0, co2: false, when: '', text: [], fog: 0, fogColor: 0xffa060 };
-const _ho = { x: 0, y: 0, z: 0, r: 0, g: 0, b: 0 };
+const histCtx = { pos: new THREE.Vector3(), name: '', e: 0, co2: false, when: '', text: [], sky: null, sun: 0, sunC: 0xfff0d8, head: 1, mark: 1 };
 const HIST_TET = [V(1, 1, 1), V(1, -1, -1), V(-1, 1, -1), V(-1, -1, 1)].map(v => v.multiplyScalar(0.0105));
 const HIST_DM = [V(0.15, 0.05, 0), V(-0.3, 0.15, -0.1), V(-0.15, -0.25, 0.15), V(0.35, -0.2, -0.2), V(0.05, 0.3, -0.25), V(-0.4, -0.1, 0.25)];
-function histBase1(S, k, T, out) {                          // pozycja cząstki w gorącej zupie (Rozdział 2)
-  hSph(S[k], S[k + 1], out).multiplyScalar(Math.cbrt(S[k + 2]) * 0.5);
-  out.x += 0.012 * Math.sin(T * 5 + S[k + 3] * 50); out.y += 0.012 * Math.sin(T * 6 + S[k] * 50); out.z += 0.012 * Math.cos(T * 5.5 + S[k + 1] * 50);
-  return out;
-}
-const hRGB = (o, r, g, b, k = 1) => { o.r = r * k; o.g = g * k; o.b = b * k; };
-
-// --- modele do scen: paproć, dinozaur ---
-function makeHistFern() {
-  const g = new THREE.Group(), leafMat = stdMat(0x3f8f3a, { side: THREE.DoubleSide }), stem = stdMat(0x4a6a2a);
-  const leafGeos = [];
-  for (let f = 0; f < 8; f++) {
-    const a = f * Math.PI * 2 / 8 + 0.2, ca = Math.cos(a), sa = Math.sin(a);
-    const curve = new THREE.QuadraticBezierCurve3(V(0, 0, 0), V(ca * 0.1, 0.3, sa * 0.1), V(ca * 0.28, 0.18, sa * 0.28));
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.004, 4), stem));
-    if (f === 0) g.userData.leaf = curve.getPoint(0.62);
-    const side = V(-sa, 0, ca);
-    for (let s = 0.15; s < 0.97; s += 0.06) {
-      const p = curve.getPoint(s), tan = curve.getTangent(s), len = 0.05 * (1 - s * 0.7);
-      for (const sg of [-1, 1]) {
-        const x = side.clone().multiplyScalar(sg), z = new THREE.Vector3().crossVectors(x, tan).normalize();
-        const m = new THREE.Matrix4().makeBasis(x, tan, z).setPosition(p.clone().addScaledVector(x, len / 2).addScaledVector(UP, -len * 0.15));
-        leafGeos.push(new THREE.PlaneGeometry(len, 0.012).applyMatrix4(m));
-      }
-    }
-  }
-  g.add(mergedMesh(leafGeos, leafMat));
-  return g;
-}
-function makeHistDino() {                                    // roślinożerca z długą szyją (głowa w stronę −x)
-  const g = new THREE.Group(), skin = stdMat(0x6f8f4a, { roughness: 0.8 }), dark = hBasic(0x111111);
-  g.add(ellipsoid(skin, 0.15, 0.085, 0.08, 0, 0.17, 0));
-  g.add(beam(V(0.12, 0.19, 0), V(0.25, 0.14, 0), 0.04, skin, 8), beam(V(0.25, 0.14, 0), V(0.38, 0.08, 0), 0.022, skin, 8));
-  const legs = [];
-  for (const [x, z] of [[-0.08, 0.05], [-0.08, -0.05], [0.08, 0.05], [0.08, -0.05]]) {
-    const leg = new THREE.Group();
-    leg.position.set(x, 0.14, z);
-    leg.add(beam(V(0, 0, 0), V(0, -0.14, 0), 0.025, skin, 8));
-    g.add(leg); legs.push(leg);
-  }
-  const neck = new THREE.Group();
-  neck.position.set(-0.11, 0.2, 0);
-  g.add(neck);
-  neck.add(beam(V(0, 0, 0), V(-0.12, 0.15, 0), 0.026, skin, 8));
-  const head = ellipsoid(skin, 0.045, 0.028, 0.03, -0.14, 0.16, 0);
-  neck.add(head);
-  for (const s of [-1, 1]) neck.add(hBall(dark, 0.006, -0.16, 0.175, s * 0.024));
-  g.userData = { neck, head, legs };
-  return g;
-}
-
-// --- rozdziały: build(g) – raz, przy pierwszym pokazaniu; update(t, g, A, T, dt) – co klatkę (t = 0…1 w rozdziale);
-//     cloud(i, S, k, t, o, T) – położenie i kolor punktu i (S[k..k+3] – jego stałe liczby losowe) ---
+// niebo rozdziału: barwa przy horyzoncie, u góry i na dole, faktura [siła, skala, ruch], krycie (0 = widać gwiazdy)
+const hCa = new THREE.Color(), hCb = new THREE.Color(), H_SUN = new THREE.Vector3(-0.55, 0.5, -0.67).normalize();
+const hCol = (a, b, f) => hCa.set(a).lerp(hCb.set(b), f).getHex();
+const hSky = (A, mid, top, bot = null, n = null, k = 1, more = null) => { A.sky = { mid, top, bot: bot ?? mid, n, k, ...more }; };
+// --- rozdziały: build(g) – raz, przy pierwszym pokazaniu; update(t, g, A, T, dt) – co klatkę (t = 0…1 w rozdziale).
+//     Wzory chmury punktów dla każdego rozdziału są w modes/atom-fx.js (chap) ---
 const HIST = [
   {
     title: $t('Wielki Wybuch'), dur: 14,
-    build(g) { this.q = [0xff4a4a, 0x4aff6a, 0x5a8aff].map(c => { const m = hBall(hBasic(c), 0.011); g.add(m); return m; }); },
+    build(g) { this.q = [0xff4a4a, 0x4aff6a, 0x5a8aff].map(c => { const m = hBall(hBasic(c), 0.011); m.add(makeGlowSprite(c, 5, 0.8)); g.add(m); return m; }); this.p = hBall(nucleonMat(0xd8402c, [0xff6040, 0x60ff70, 0x70a0ff]), 0.02); g.add(this.p); },
     update(t, g, A, T) {
       A.pos.set(0.13, 0.05, 0.12).multiplyScalar(histExpand(t) / 0.55);
       const r = 0.012 + 0.05 * (1 - hSm(t, 0.3, 0.6));
       this.q.forEach((m, k) => {
         const a = T * 3 + k * 2.094;
         m.position.set(A.pos.x + Math.cos(a) * r, A.pos.y + Math.sin(a * 0.7) * r * 0.5, A.pos.z + Math.sin(a) * r);
-        m.visible = t < 0.6;
+        m.visible = t < 0.66;
       });
-      A.fog = 0.55 * (1 - 0.4 * t); A.fogColor = 0xffe0b0;
+      this.p.position.copy(A.pos); this.p.scale.setScalar(0.026 * hSm(t, 0.57, 0.63) + 1e-4);
+      hSky(A, hCol(0xf0b878, 0xa8541c, hSm(t, 0, 0.7)), hCol(0xf4c890, 0x8a3c12, hSm(t, 0, 0.7)), null, [0.55 * hSm(t, 0.05, 0.4), 3, 0.12]);
       A.name = t < 0.6 ? $t('jeszcze go nie ma – są 3 kwarki') : 'proton';
       A.when = t < 0.5 ? $t('13,8 mld lat temu – pierwsze ułamki sekundy') : $t('ok. 1 milionowa sekundy po Wielkim Wybuchu');
       A.text = [$t('Wszechświat jest niewyobrażalnie gorący i gęsty – i rozszerza się wszędzie naraz'), $t('(nie wybucha z jednego punktu jak bomba). Na razie są tylko kwarki, elektrony i światło.'),
         t > 0.55 ? $t('Trzy kwarki (2 „górne” i 1 „dolny”) łączą się w proton – to nasz bohater!') : $t('Kolorowe kulki to trzy kwarki – za chwilę się połączą.')];
     },
-    cloud(i, S, k, t, o, T) {
-      const a = histExpand(t), r = Math.cbrt(S[k + 2]) * a, j = 0.012 * (1 - 0.6 * t);
-      hSph(S[k], S[k + 1], _hv);
-      o.x = _hv.x * r + j * Math.sin(T * 9 + S[k + 3] * 40); o.y = _hv.y * r + j * Math.sin(T * 11 + S[k] * 40); o.z = _hv.z * r + j * Math.cos(T * 10 + S[k + 1] * 40);
-      const q = hSm(t, 0.4, 0.65), br = 0.7 - 0.4 * t, m = i % 3;
-      o.r = hMix(m === 0 ? 1 : 0.35, 1, q) * br; o.g = hMix(m === 1 ? 1 : 0.35, 0.9 - 0.35 * t, q) * br; o.b = hMix(m === 2 ? 1 : 0.4, 0.75 - 0.55 * t, q) * br;
-    },
   },
   {
     title: $t('Pierwsze minuty: jądra helu'), dur: 14,
+    build(g) { this.p = hBall(nucleonMat(0xd8402c, [0xff6040, 0x60ff70, 0x70a0ff]), 0.026); g.add(this.p); },
     update(t, g, A, T) {
       A.pos.set(0.14 * Math.cos(t * 2.5) + 0.01 * Math.sin(T * 6), 0.06 * Math.sin(t * 4), 0.14 * Math.sin(t * 2.5) + 0.06);
-      A.fog = 0.45; A.fogColor = 0xff9a50;
+      hSky(A, hCol(0xa04c1a, 0x7a2c0c, t), hCol(0x8a3c12, 0x6a2208, t), null, [0.6, 3.2, 0.1]);
+      this.p.position.copy(A.pos);
       A.name = $t('proton (czyli jądro wodoru)');
       A.when = $t('od 1 sekundy do ok. 20 minut po Wielkim Wybuchu');
       A.text = [$t('Jest goręcej niż we wnętrzu Słońca. Protony (czerwone) i neutrony (szare) zderzają się'), $t('i sklejają w jądra helu: 2 protony + 2 neutrony. Po ok. 20 minutach jest już za zimno.'),
         $t('Ok. 1/4 masy staje się helem, reszta zostaje pojedynczymi protonami – nasz też.')];
-    },
-    cloud(i, S, k, t, o, T) {
-      const g4 = (i >> 2) * 16;
-      histBase1(S, k, T, _hv);
-      let red = true;
-      if (S[g4 + 3] < 0.25) {                               // ta czwórka zlepia się w jądro helu
-        histBase1(S, g4, T, _hw).add(HIST_TET[i & 3]);
-        _hv.lerp(_hw, hSm(t, 0.1 + S[g4 + 2] * 0.5, 0.2 + S[g4 + 2] * 0.5));
-        red = (i & 3) < 2;
-      }
-      o.x = _hv.x; o.y = _hv.y; o.z = _hv.z;
-      if (red) hRGB(o, 0.95, 0.32, 0.28, 0.55); else hRGB(o, 0.72, 0.74, 0.8, 0.55);
     },
   },
   {
@@ -8443,27 +8368,19 @@ const HIST = [
     update(t, g, A, T) {
       A.pos.set(0.12, 0.05, 0.1);
       A.e = t > 0.5 ? 1 : 0;
-      A.fog = 0.55 * (1 - hSm(t, 0.35, 0.75)); A.fogColor = 0xff8a40;
+      { const f = hSm(t, 0.3, 0.8); hSky(A, hCol(0x7a2c0c, 0x070304, f), hCol(0x6a2208, 0x050204, f), null, [0.6 + 0.6 * f, 3.2 + 5 * f, 0.08 * (1 - f)]); }
       A.name = t > 0.5 ? $t('atom wodoru (H): proton + elektron') : 'proton';
       A.when = $t('380 000 lat po Wielkim Wybuchu');
       A.text = [$t('Wszechświat ostygł do ok. 3000°C. Światło nie wybija już elektronów (niebieskie)'), $t('i zostają one przy jądrach – powstają pierwsze atomy. Nasz proton łapie elektron.'),
         $t('Mgła znika, światło leci swobodnie – widzimy je do dziś jako mikrofalowe promieniowanie tła.')];
-    },
-    cloud(i, S, k, t, o, T) {
-      const nk = (i & ~1) * 4;
-      hSph(S[nk], S[nk + 1], _hw).multiplyScalar(Math.cbrt(S[nk + 2]) * 0.52);
-      if ((i & 1) === 0) { o.x = _hw.x; o.y = _hw.y; o.z = _hw.z; hRGB(o, 0.95, 0.35, 0.3, 0.5); return; }
-      const f = hSm(t, 0.3 + 0.3 * S[k + 3], 0.36 + 0.3 * S[k + 3]);
-      const fr = 0.08 * (1 - f) + 0.011 * f, w = hMix(9, 5, f), a1 = T * w + S[k] * 30, a2 = T * w * 0.77 + S[k + 1] * 30;
-      o.x = _hw.x + Math.cos(a1) * fr; o.y = _hw.y + Math.sin(a2) * fr * (1 - 0.6 * f); o.z = _hw.z + Math.sin(a1) * fr;
-      hRGB(o, 0.35, 0.6, 1, 0.6);
     },
   },
   {
     title: $t('Ciemne wieki'), dur: 13,
     build(g) { this.halos = HIST_DM.map(c => { const s = makeGlowSprite(0x8a5aff, 0.32, 0); s.position.copy(c); g.add(s); return s; }); },
     update(t, g, A) {
-      for (const s of this.halos) s.material.opacity = 0.3 * hSm(t, 0, 0.6);
+      for (const s of this.halos) s.material.opacity = 0.26 * hSm(t, 0, 0.6);
+      hSky(A, 0x03040a, 0x020308);
       A.pos.set(0.4, 0.2, 0.15).lerp(_hv.copy(HIST_DM[0]).add(_hw.set(0.03, 0.01, 0.02)), hSm(t, 0, 1));
       A.e = 1;
       A.name = $t('atom wodoru (H)');
@@ -8471,25 +8388,16 @@ const HIST = [
       A.text = [$t('Nie świeci jeszcze żadna gwiazda – to „ciemne wieki” Wszechświata.'), $t('Grawitacja – głównie niewidzialnej ciemnej materii (fioletowe plamy) – zbiera gaz w grudki i nitki.'),
         $t('Nasz atom wodoru dryfuje razem z gazem do jednej z grudek.')];
     },
-    cloud(i, S, k, t, o) {
-      const c = Math.min(5, Math.floor(S[k + 3] * 6)), C = HIST_DM[c];
-      if (i % 10 < 3) _hw.copy(C).lerp(HIST_DM[(c + 1) % 6], S[k]).add(_hu.set(S[k + 1] - 0.5, S[k + 2] - 0.5, S[k] - 0.5).multiplyScalar(0.04));
-      else hSph(S[k], S[k + 1], _hw).multiplyScalar(0.08 * Math.pow(S[k + 2], 1.5)).add(C);
-      _hv.set((S[k] - 0.5) * 1.1, (S[k + 1] - 0.5) * 0.75, (S[k + 2] - 0.5) * 0.75).lerp(_hw, 0.92 * hSm(t, 0, 1));
-      o.x = _hv.x; o.y = _hv.y; o.z = _hv.z;
-      hRGB(o, 0.45, 0.5, 0.68, 0.3 + 0.25 * t);
-    },
   },
   {
     title: $t('Pierwsza gwiazda'), dur: 13,
     build(g) {
-      this.star = hBall(hBasic(0xd8e6ff), 1); this.glow = makeGlowSprite(0x9fc0ff, 1, 0.9);
-      g.add(this.star, this.glow);
+      this.star = makeHistStar(makeGlowSprite); g.add(this.star.g); this.flash = makeGlowSprite(0xdfe9ff, 1, 0); g.add(this.flash);
     },
     update(t, g, A) {
       const s = hSm(t, 0.55, 0.8);
-      this.star.scale.setScalar(0.07 * s + 1e-4); this.star.visible = s > 0;
-      this.glow.scale.setScalar(0.7 * s + 1e-4);
+      this.star.set(0.085 * s, 0x86aaff, 0.12, s); { const fl = hSm(t, 0.68, 0.73) * (1 - hSm(t, 0.74, 0.92)); this.flash.material.opacity = 0.6 * fl; this.flash.scale.setScalar(0.4 + 1.5 * fl); }
+      hSky(A, hCol(0x03040a, 0x0a1026, s), 0x020308);
       const f = hSm(t, 0.05, 0.8), r = hMix(0.45, 0.0, f), ang = 0.7 + t * 2 * (0.45 / Math.max(r, 0.08));
       A.pos.set(Math.cos(ang) * r, 0.3 * r * (1 - f * 0.7), Math.sin(ang) * r);
       A.e = t < 0.75 ? 1 : 0;
@@ -8498,27 +8406,19 @@ const HIST = [
       A.text = [$t('Grudka gazu zapada się i kręci coraz szybciej – jak łyżwiarka, która przyciąga ręce.'), $t('W środku robi się tak gęsto i gorąco, że zaczyna się fuzja: zapala się jedna z pierwszych gwiazd,'),
         $t('ok. 100 razy cięższa od Słońca. Nasz atom wpada do jej środka.')];
     },
-    cloud(i, S, k, t, o) {
-      hSph(S[k], S[k + 1], _hv);
-      const r0 = 0.12 + 0.43 * S[k + 2], f = hSm(t, S[k + 3] * 0.5, S[k + 3] * 0.5 + 0.4), r = hMix(r0, 0.015 + 0.05 * S[k + 2], f);
-      const ang = t * 2.5 * Math.pow(r0 / r, 0.8), c = Math.cos(ang), s = Math.sin(ang);
-      o.x = (_hv.x * c - _hv.z * s) * r; o.y = _hv.y * r * (1 - 0.75 * f); o.z = (_hv.x * s + _hv.z * c) * r;
-      const hot = f * (1 - Math.min(1, r / 0.25));
-      hRGB(o, hMix(0.35, 1, hot), hMix(0.45, 0.8, hot), hMix(0.75, 0.55, hot), 0.4 + 0.3 * hot);
-    },
   },
   {
     title: $t('W środku gwiazdy: z wodoru hel, z helu węgiel'), dur: 18,
     build(g) {
-      const matP = stdMat(0xe04030, { emissive: 0x401008 }), matN = stdMat(0xb0b0b8, { emissive: 0x202024 });
+      const matP = nucleonMat(0xd8402c, [0xff6040, 0x60ff70, 0x70a0ff]), matN = nucleonMat(0x8c98ac, [0xff6040, 0x60ff70, 0x60ff70]);
       this.matN = matN;
-      this.balls = Array.from({ length: 12 }, (_, k) => { const m = hBall(k % 4 < 2 || k < 4 ? matP.clone() : matN, 0.03); g.add(m); return m; });
+      this.balls = Array.from({ length: 12 }, (_, k) => { const m = hBall(k % 4 < 2 || k < 4 ? matP : matN, 0.03); g.add(m); return m; });
       this.final = fibonacciDirs(12).sort((a, b) => b.z - a.z).map(d => d.multiplyScalar(0.062));
       this.tet = HIST_TET.map(v => v.clone().multiplyScalar(2));
       this.startA = [V(-0.3, 0.2, 0.1), V(0.3, 0.15, 0.05), V(0.1, -0.3, 0.1), V(-0.2, -0.2, -0.2)];
       this.far = [V(0, 0, 0), V(-0.38, 0.18, -0.1), V(0.36, -0.16, -0.05)];
       this.near = [V(0, 0.04, 0.024), V(-0.07, -0.02, -0.02), V(0.07, -0.024, -0.02)];
-      this.flash = makeGlowSprite(0xfff4c0, 0.3, 0); g.add(this.flash);
+      this.flash = makeGlowSprite(0xfff4c0, 0.3, 0); g.add(this.flash); this.wave = makeHistShell(0xffe0a0, 0xffa040); g.add(this.wave.m);
     },
     update(t, g, A, T) {
       const merge = hSm(t, 0.74, 0.84);
@@ -8529,7 +8429,7 @@ const HIST = [
           _hv.copy(this.startA[k]).add(_hw.set(Math.sin(T * 7 + k), Math.cos(T * 6 + k * 2), Math.sin(T * 5 + k * 3)).multiplyScalar(0.01 * (1 - f)));
           _hv.lerp(_hu.copy(this.tet[k]), f);
           _hv.add(_hw.copy(this.near[0]).multiplyScalar(hSm(t, 0.45, 0.74)));
-          if (k >= 2) m.material = t > 0.27 + 0.02 * k ? this.matN : this.balls[0].material;
+          if (k >= 2) m.material = t > 0.27 + 0.02 * k ? this.matN : this.balls[0].material; 
           m.visible = true;
         } else {                                            // dwa inne jądra helu przylatują
           const f = hSm(t, 0.45, 0.74);
@@ -8539,9 +8439,9 @@ const HIST = [
         m.position.copy(_hv).lerp(this.final[k], merge);
       }
       const fl = Math.max(hSm(t, 0.25, 0.29) * (1 - hSm(t, 0.29, 0.36)), hSm(t, 0.76, 0.8) * (1 - hSm(t, 0.8, 0.9)));
-      this.flash.material.opacity = fl; this.flash.scale.setScalar(0.1 + 0.35 * fl);
-      A.pos.copy(this.balls[0].position);
-      A.fog = 0.38; A.fogColor = 0xffb070;
+      this.flash.material.opacity = fl; this.flash.scale.setScalar(0.1 + 0.6 * fl); this.wave.set(0.05 + 0.75 * hSm(t, 0.27, 0.40) + 0.95 * hSm(t, 0.78, 0.94) - 0.75 * (t > 0.6 ? 1 : 0), 0.9 * fl);
+      A.pos.copy(this.balls[0].position); A.mark = 0.35;
+      hSky(A, hCol(0xb8601c, 0xc87a34, hSm(t, 0.42, 0.7)), 0xc06a24, 0x9a4412, [0.8, 3.4, 0.22]);
       A.name = t < 0.3 ? 'proton' : t < 0.8 ? $t('jądro helu (2 protony + 2 neutrony)') : $t('jądro węgla (6 protonów + 6 neutronów)');
       A.when = t < 0.42 ? $t('w środku gwiazdy, przez ok. 2–3 mln lat') : $t('pod koniec życia gwiazdy (ok. 100 mln °C)');
       A.text = t < 0.42
@@ -8550,28 +8450,22 @@ const HIST = [
         : [$t('Gdy wodór w środku się kończy, gwiazda kurczy się i grzeje jeszcze bardziej.'), $t('Wtedy trzy jądra helu łączą się w jedno jądro węgla.'),
           $t('Nasz proton jest teraz jednym z 6 protonów węgla – i zostanie nim aż do dziś!')];
     },
-    cloud(i, S, k, t, o, T) {
-      if (i % 2) return;
-      hSph(S[k], S[k + 1], _hv).multiplyScalar(0.15 + 0.4 * Math.cbrt(S[k + 2]));
-      o.x = _hv.x + 0.03 * Math.sin(T * 6 + S[k + 3] * 40); o.y = _hv.y + 0.03 * Math.sin(T * 7 + S[k] * 40); o.z = _hv.z + 0.03 * Math.cos(T * 6.5 + S[k + 1] * 40);
-      hRGB(o, 1, 0.65, 0.35, 0.22);
-    },
   },
   {
     title: $t('Supernowa'), dur: 13,
     build(g) {
-      this.star = hBall(hBasic(0xcfe0ff), 1); this.glow = makeGlowSprite(0xa8c8ff, 1, 0.8);
-      this.flash = makeGlowSprite(0xffffff, 1, 0); this.rest = makeGlowSprite(0xa0d0ff, 0.05, 0.9);
-      g.add(this.star, this.glow, this.flash, this.rest);
+      this.star = makeHistStar(makeGlowSprite); this.flash = makeGlowSprite(0xffffff, 1, 0); this.rest = makeGlowSprite(0xa0d0ff, 0.05, 0.9);
+      this.s1 = makeHistShell(0x6fb0ff, 0xffd070); this.s2 = makeHistShell(0xff5038, 0xffa050); this.s2.U.uS.value.set(4.4, 7, 0); this.wind = makeHistShell(0x4a90ff, 0xa0d8ff); this.wind.U.uS.value.set(6, 3, 0);
+      g.add(this.star.g, this.flash, this.rest, this.s1.m, this.s2.m, this.wind.m);
       this.dir = V(0.6, 0.35, 0.7).normalize();
     },
     update(t, g, A) {
-      const boom = 0.3, grow = hSm(t, 0, boom), col = new THREE.Color(0xcfe0ff).lerp(new THREE.Color(0xff7040), grow);
-      const R = t < boom ? hMix(0.12, 0.2, grow) : 0.2 * (1 - hSm(t, boom, boom + 0.03));
-      this.star.scale.setScalar(R + 1e-4); this.star.visible = R > 0.002; this.star.material.color.copy(col);
-      this.glow.scale.setScalar(3 * R + 1e-4); this.glow.material.color.copy(col);
-      const fl = hSm(t, boom, boom + 0.02) * (1 - hSm(t, boom + 0.03, 0.5));
-      this.flash.material.opacity = fl; this.flash.scale.setScalar(0.4 + 1.4 * fl);
+      const boom = 0.3, grow = hSm(t, 0, boom), fall = hSm(t, boom - 0.035, boom), R = t < boom ? hMix(0.11, 0.25, grow) * (1 - 0.55 * fall * fall) * (1 + 0.02 * Math.sin(t * 160) * grow) : 0;
+      this.star.set(R, hCol(0x9fc0ff, 0xff5a26, hSm(t, 0.02, boom * 0.8)), hMix(0.15, 1, grow), 1 + 1.2 * fall);
+      const fl = hSm(t, boom, boom + 0.015) * (1 - hSm(t, boom + 0.03, 0.55)), f = Math.max(0, (t - boom) / (1 - boom)), ex = Math.pow(f, 0.55), dim = 1 - 0.7 * f;
+      this.flash.material.opacity = fl; this.flash.scale.setScalar(0.4 + 3.2 * fl);
+      this.s1.set(0.04 + 0.62 * ex, t < boom ? 0 : 1.25 * dim); this.s2.set(0.05 + 0.86 * ex, t < boom ? 0 : 0.95 * dim); this.wind.set(0.16 * hSm(f, 0.25, 1), 0.9 * hSm(f, 0.25, 0.5)); this.rest.scale.setScalar(0.05 + 0.02 * Math.sin(t * 260));
+      hSky(A, 0xfff4e4, 0xfff4e4, null, null, 0.55 * hSm(t, boom, boom + 0.012) * (1 - hSm(t, boom + 0.015, boom + 0.12)));
       this.rest.visible = t > boom + 0.04;
       A.pos.copy(this.dir).multiplyScalar(t < boom ? 0.08 + 0.04 * grow : 0.12 + 0.38 * Math.pow(hSm(t, boom, 1), 0.7));
       A.name = $t('jądro węgla (C)');
@@ -8580,23 +8474,17 @@ const HIST = [
         ? [$t('Gwiazda zużywa paliwo i puchnie w ogromnego nadolbrzyma.'), $t('Tak ciężkie gwiazdy żyją krótko – zaledwie kilka milionów lat.'), '']
         : [$t('Środek gwiazdy zapada się w ułamku sekundy (zostaje gwiazda neutronowa albo czarna dziura),'), $t('a reszta zostaje wyrzucona w gigantycznym wybuchu – supernowej.'), $t('Nasz węgiel leci w kosmos z prędkością tysięcy kilometrów na sekundę.')];
     },
-    cloud(i, S, k, t, o) {
-      if (t < 0.31) return;
-      const f = (t - 0.31) / 0.69, layer = S[k + 3];
-      hSph(S[k], S[k + 1], _hv);
-      const finger = 1 + 0.12 * Math.sin(_hv.x * 13 + _hv.y * 7) * Math.sin(_hv.z * 11 + _hv.x * 5);
-      const r = (0.04 + 0.55 * Math.pow(f, 0.6)) * (0.55 + 0.45 * layer) * finger;
-      o.x = _hv.x * r; o.y = _hv.y * r; o.z = _hv.z * r;
-      const b = 0.75 * (1 - 0.6 * f);
-      if (layer < 0.33) hRGB(o, 0.55, 0.65, 1, b);          // żelazo, krzem
-      else if (layer < 0.66) hRGB(o, 1, 0.85, 0.35, b);     // węgiel, tlen
-      else hRGB(o, 1, 0.35, 0.3, b);                        // wodór, hel
-    },
   },
   {
     title: $t('Miliardy lat wędrówki po Galaktyce'), dur: 15,
+    build(g) {
+      const tex = MW_DISK_TEX, use = () => hist.cloud.galaxy(tex.image);
+      this.disk = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 1.24), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); this.disk.renderOrder = 4;
+      this.piv = new THREE.Group(); this.piv.rotation.x = 0.6; this.disk.rotation.x = Math.PI / 2; this.piv.add(this.disk); this.core = makeGlowSprite(0xffd8a0, 0.36, 0.28); g.add(this.piv, this.core);
+      const wait = () => { if (tex.image && tex.image.width) use(); else setTimeout(wait, 300); }; wait();
+    },
     update(t, g, A) {
-      const ang = 0.9 - t * 1.2;
+      const ang = 0.9 - t * 1.2; this.disk.rotation.z = -t * 1.2;
       A.pos.set(Math.cos(ang) * 0.3, 0, Math.sin(ang) * 0.3);
       hTilt(A.pos, 0.6);
       A.e = t > 0.08 ? 6 : 0;
@@ -8605,28 +8493,13 @@ const HIST = [
       A.text = [$t('Węgiel stygnie i łapie 6 elektronów – jest już pełnym atomem. Przykleja się do ziarenka pyłu.'), $t('Przez miliardy lat krąży po Galaktyce (jedno okrążenie trwa ok. 230 mln lat).'),
         $t('Wokół rodzą się i wybuchają kolejne pokolenia gwiazd – każda dokłada nowe pierwiastki.')];
     },
-    cloud(i, S, k, t, o, T) {
-      if (i % 5 === 0) {                                    // zgrubienie centralne
-        hSph(S[k], S[k + 1], _hv).multiplyScalar(0.09 * Math.cbrt(S[k + 2]));
-        o.x = _hv.x; o.y = _hv.y * 0.6; o.z = _hv.z;
-        hRGB(o, 1, 0.85, 0.6, 0.3);
-      } else {
-        const rr = 0.07 + 0.45 * Math.pow(S[k], 0.9), spread = (S[k + 1] - 0.5) * (1.3 - 0.8 * hSm(t, 0, 0.6));
-        const ang = (i & 1) * Math.PI + Math.log(rr / 0.07) * 2 + spread - t * 1.2;
-        o.x = Math.cos(ang) * rr; o.y = (S[k + 2] - 0.5) * 0.025; o.z = Math.sin(ang) * rr;
-        let b = 0.38;
-        if (S[k + 3] < 0.015) b += 1.8 * Math.pow(Math.max(0, Math.sin(T * 1.5 + S[k] * 60)), 20);   // błyski: nowe gwiazdy i supernowe
-        hRGB(o, 0.6, 0.7, 1, b);
-      }
-      hTilt(o, 0.6);
-    },
   },
   {
     title: $t('Kolejna gwiazda'), dur: 15,
     build(g) {
-      this.star = hBall(hBasic(0xffd890, { transparent: true, opacity: 0.85, depthWrite: false }), 1); this.glow = makeGlowSprite(0xffc070, 1, 0.7);
+      this.star = makeHistStar(makeGlowSprite); this.s1 = makeHistShell(0x40a8ff, 0x50ffc8); this.s2 = makeHistShell(0xff7838, 0xff3a4a); this.s1.U.uBi.value = 0.5; this.s2.U.uBi.value = 0.6; this.s2.U.uS.value.set(4, 5, 0);
       this.wd = makeGlowSprite(0xe8f0ff, 0.06, 0.95);
-      g.add(this.star, this.glow, this.wd);
+      g.add(this.star.g, this.s1.m, this.s2.m, this.wd);
       this.dir = V(0.55, 0.45, 0.7).normalize();
     },
     R(t) {
@@ -8635,9 +8508,8 @@ const HIST = [
       return 0.3 * (1 - hSm(t, 0.72, 0.82));
     },
     update(t, g, A) {
-      const R = this.R(t), col = new THREE.Color(0xffd890).lerp(new THREE.Color(0xff6a3a), hSm(t, 0.5, 0.7));
-      this.star.scale.setScalar(R + 1e-4); this.star.visible = R > 0.003; this.star.material.color.copy(col);
-      this.glow.scale.setScalar(3 * R + 1e-4); this.glow.material.color.copy(col);
+      const old = hSm(t, 0.5, 0.7), R = this.R(t) * (1 + 0.035 * old * Math.sin(t * 90)), f = hSm(t, 0.72, 1.04);
+      this.star.set(R, hCol(0xffc860, 0xff4a1c, old), hMix(0.25, 1, old), 1); this.s1.set(0.08 + 0.36 * f, 0.6 * hSm(t, 0.73, 0.8) * (1 - 0.35 * f)); this.s2.set(0.10 + 0.52 * f, 0.8 * hSm(t, 0.72, 0.78) * (1 - 0.35 * f));
       this.wd.visible = t > 0.78;
       const d = _hw.copy(this.dir).applyAxisAngle(UP, 0.6 * Math.sin(t * 9));
       if (t < 0.15) A.pos.set(0.4, 0.25, 0.25).lerp(_hv.copy(this.dir).multiplyScalar(Math.max(R, 0.02) * 0.9), hSm(t, 0, 0.15));
@@ -8652,27 +8524,14 @@ const HIST = [
           $t('Wiele atomów przeszło przez kilka gwiazd – dokładnej drogi jednego atomu nikt nie zna.')]
         : [$t('Gwiazda się starzeje: puchnie w czerwonego olbrzyma i łagodnie zdmuchuje swoje warstwy'), $t('(tak powstaje mgławica planetarna). Zostaje mały, gorący biały karzeł.'), $t('Nasz węgiel znów jest wolny i dryfuje w chmurze gazu i pyłu.')];
     },
-    cloud(i, S, k, t, o) {
-      hSph(S[k], S[k + 1], _hv);
-      if (t < 0.17) {
-        const f = hSm(t, S[k + 3] * 0.08, 0.17);
-        if (f >= 1) return;
-        const r = hMix(0.15 + 0.4 * S[k + 2], 0.12, f);
-        o.x = _hv.x * r; o.y = _hv.y * r; o.z = _hv.z * r;
-        hRGB(o, 0.4, 0.45, 0.6, 0.4);
-      } else if (t > 0.72) {
-        const f = hSm(t, 0.72, 1), r = (0.05 + 0.45 * f) * (0.75 + 0.25 * S[k + 2]) * (1 + 0.35 * _hv.y * _hv.y);
-        o.x = _hv.x * r; o.y = _hv.y * r; o.z = _hv.z * r;
-        if (S[k + 3] < 0.5) hRGB(o, 0.3, 0.85, 0.95, 0.45 * (1 - 0.5 * f)); else hRGB(o, 1, 0.35, 0.35, 0.45 * (1 - 0.5 * f));
-      }
-    },
   },
   {
     title: $t('Narodziny Słońca'), dur: 15,
-    build(g) { this.sun = hBall(hBasic(0xffe080), 1); this.glow = makeGlowSprite(0xffd060, 0.4, 0.9); g.add(this.sun, this.glow); },
+    build(g) { this.sun = makeHistStar(makeGlowSprite); g.add(this.sun.g); },
     update(t, g, A) {
       const s = hSm(t, 0.5, 0.65);
-      this.sun.scale.setScalar(0.035 * s + 1e-4); this.sun.visible = s > 0; this.glow.scale.setScalar(0.45 * s + 1e-4);
+      this.sun.set(0.045 * s, hCol(0xff7a30, 0xffc850, hSm(t, 0.6, 0.85)), 0.3, s);
+      hSky(A, 0x140c08, 0x1c1009, null, [0.8, 2.6, 0.02], 0.75 * (1 - hSm(t, 0.35, 0.7)));
       const f = hSm(t, 0.25, 0.65), ang = 1.0 + t * 5 * Math.pow(0.15 / 0.22, 1.5);
       A.pos.set(0.25, 0.12, 0.2).lerp(hTilt(_hv.set(Math.cos(ang) * 0.22, 0, Math.sin(ang) * 0.22), 0.5), f);
       A.e = 6;
@@ -8682,59 +8541,32 @@ const HIST = [
         ? [$t('Fala uderzeniowa – prawdopodobnie z pobliskiej supernowej – ściska chmurę gazu i pyłu.'), $t('W chmurze są atomy z wielu wcześniejszych gwiazd – także nasz.'), '']
         : [$t('Chmura zapada się w wirujący dysk, a w środku zapala się nowa gwiazda – nasze Słońce.'), $t('Pył zlepia się w coraz większe grudki. Nasz atom krąży tam,'), $t('gdzie za chwilę powstanie Ziemia.')];
     },
-    cloud(i, S, k, t, o) {
-      if (i < 800) {                                        // czoło fali uderzeniowej
-        if (t > 0.4) return;
-        const Rs = hMix(0.9, 2.1, t / 0.4), th = Math.acos(1 - S[k] * (1 - Math.cos(0.42))), ph = S[k + 1] * 2 * Math.PI;
-        o.x = -1.6 + Math.cos(th) * Rs; o.y = Math.sin(th) * Math.cos(ph) * Rs; o.z = Math.sin(th) * Math.sin(ph) * Rs;
-        hRGB(o, 1, 0.55, 0.3, 0.55 * (1 - t / 0.4));
-        return;
-      }
-      hSph(S[k], S[k + 1], _hv).multiplyScalar(0.12 + 0.33 * Math.cbrt(S[k + 2]));
-      _hv.x += 0.06 * hSm(t, 0.05, 0.3) * (0.4 - _hv.x);
-      const f = hSm(t, 0.25 + 0.1 * S[k + 3], 0.6 + 0.1 * S[k + 3]);
-      const rd = 0.035 + 0.45 * Math.pow(S[k + 2], 0.8), ang = S[k + 1] * 6.283 + t * 5 * Math.pow(0.15 / rd, 1.5);
-      _hw.set(Math.cos(ang) * rd, (S[k + 3] - 0.5) * 0.02 * (rd / 0.3), Math.sin(ang) * rd);
-      hTilt(_hw, 0.5);
-      _hv.lerp(_hw, f);
-      o.x = _hv.x; o.y = _hv.y; o.z = _hv.z;
-      let b = 0.5;
-      if (t > 0.75 && ((rd > 0.165 && rd < 0.19) || (rd > 0.29 && rd < 0.32))) b *= 1 - hSm(t, 0.75, 0.9);   // przerwy – tam rosną planety
-      const hot = rd < 0.1 ? f * (1 - rd / 0.1) : 0;
-      hRGB(o, hMix(0.55, 1, hot), hMix(0.45, 0.8, hot), hMix(0.35, 0.5, hot), b);
-    },
   },
   {
     title: $t('Narodziny Ziemi i Księżyca'), dur: 15,
     build(g) {
-      this.earthMat = stdMat(0x4a3a30, { roughness: 0.9, emissive: 0xff5010 });
-      this.earth = hBall(this.earthMat, 1);
-      this.theia = hBall(stdMat(0x8a7a6a, { emissive: 0x401a08 }), 0.055);
-      this.moon = hBall(stdMat(0x9a9a9a), 0.03);
+      this.earth = makeHistPlanet(2.3); this.theia = makeHistPlanet(8.1); this.theia.m.scale.setScalar(0.062);
+      this.moon = new THREE.Mesh(sphereGeometry, stdMat(0xffffff, { roughness: 1, map: textureLoader.load('textures/2k_moon.jpg', x => { x.colorSpace = THREE.SRGBColorSpace; }) }));
       this.flash = makeGlowSprite(0xffd8a0, 0.5, 0);
       this.atmo = makeGlowSprite(0x6fa8ff, 0.4, 0);
       this.dir = V(0.45, 0.6, 0.66).normalize();
-      this.volcano = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.035, 16), stdMat(0x2a2420));
-      this.volcano.quaternion.setFromUnitVectors(UP, this.dir);
       this.lava = makeGlowSprite(0xff7020, 0.05, 0);
-      g.add(this.earth, this.theia, this.moon, this.flash, this.atmo, this.volcano, this.lava);
+      g.add(this.earth.m, this.theia.m, this.moon, this.flash, this.atmo, this.lava);
     },
     update(t, g, A) {
       const R = 0.03 + 0.12 * hSm(t, 0, 0.55);
-      this.earth.scale.setScalar(R);
-      const heat = (t < 0.6 ? 0.9 : 0.9 * (1 - hSm(t, 0.65, 0.85))) + 0.6 * hSm(t, 0.58, 0.61) * (1 - hSm(t, 0.62, 0.72));
-      this.earthMat.emissiveIntensity = heat;
-      this.earthMat.color.setRGB(0.3, 0.25, 0.22).lerp(_c1.setRGB(0.18, 0.35, 0.7), hSm(t, 0.85, 1));
-      this.theia.visible = t > 0.45 && t < 0.61;
-      this.theia.position.set(-0.7, 0.3, -0.1).lerp(_hv.set(-0.15, 0.06, 0), hSm(t, 0.45, 0.6));
+      const U = this.earth.U, hit = hSm(t, 0.595, 0.61) * (1 - hSm(t, 0.64, 0.82));
+      this.earth.m.scale.setScalar(R); this.earth.m.rotation.y = t * 3; U.uHeat.value = t < 0.6 ? 0.85 - 0.3 * hSm(t, 0.35, 0.55) : Math.max(0.55 * (1 - hSm(t, 0.62, 0.92)), hit * 0.9); U.uSea.value = hSm(t, 0.84, 0.97);
+      U.uHit.value.set(-0.9, 0.35, 0.25, 1.3 * hit); _hv.set(-0.9, 0.35, 0.25).applyAxisAngle(UP, -t * 3); U.uHit.value.x = _hv.x; U.uHit.value.y = _hv.y; U.uHit.value.z = _hv.z;
+      this.theia.m.visible = t > 0.42 && t < 0.607; this.theia.U.uHeat.value = 0.25 + 0.5 * hSm(t, 0.55, 0.6); this.theia.m.rotation.y = t * 9;
+      { const k = hSm(t, 0.585, 0.607); this.theia.m.scale.set(0.062 * (1 - 0.45 * k), 0.062 * (1 + 0.25 * k), 0.062 * (1 + 0.25 * k)); }
+      this.theia.m.position.set(-0.95, 0.42, 0.1).lerp(_hv.set(-0.12, 0.048, 0.03), Math.pow(THREE.MathUtils.clamp((t - 0.42) / 0.185, 0, 1), 1.5));
       const fl = hSm(t, 0.59, 0.61) * (1 - hSm(t, 0.62, 0.7));
-      this.flash.material.opacity = fl; this.flash.position.set(-0.12, 0.05, 0.02); this.flash.scale.setScalar(0.2 + 0.5 * fl);
+      this.flash.material.opacity = fl; this.flash.position.set(-0.12, 0.05, 0.02); this.flash.scale.setScalar(0.2 + 1.1 * fl);
       this.moon.visible = t > 0.68;
       this.moon.scale.setScalar(0.03 * hSm(t, 0.66, 0.78) + 1e-4);
       this.moon.position.set(Math.cos(1 + t * 5) * 0.32, 0.05, Math.sin(1 + t * 5) * 0.32);
       this.atmo.material.opacity = 0.45 * hSm(t, 0.78, 0.95); this.atmo.scale.setScalar(2.8 * R);
-      this.volcano.position.copy(this.dir).multiplyScalar(R * 0.98);
-      this.volcano.visible = t > 0.65;
       this.lava.position.copy(this.dir).multiplyScalar(R + 0.03); this.lava.material.opacity = 0.9 * hSm(t, 0.7, 0.75);
       if (t < 0.3) A.pos.set(0.35, 0.25, 0.3).lerp(_hv.copy(this.dir).multiplyScalar(R), hSm(t, 0, 0.3));
       else if (t < 0.72) A.pos.copy(this.dir).multiplyScalar(R * 0.85);
@@ -8748,51 +8580,27 @@ const HIST = [
         : t < 0.72 ? [$t('Ziemia zderza się z planetą wielkości Marsa (nazywamy ją Theia).'), $t('Z wyrzuconych odłamków powstaje Księżyc.'), '']
           : [$t('Ziemia stygnie. Wulkany wypuszczają gazy – tak powstaje atmosfera, a para wodna skrapla się w oceany.'), $t('Nasz węgiel wydostaje się z wulkanu jako CO₂:'), $t('cząsteczka z 1 atomu węgla i 2 atomów tlenu (czerwone).')];
     },
-    cloud(i, S, k, t, o) {
-      if (i < 1500) {                                       // odłamki po zderzeniu → Księżyc
-        if (t < 0.6 || t > 0.82) return;
-        const rr = 0.2 + 0.15 * S[k], ang = S[k + 1] * 6.283 + t * 8;
-        o.x = Math.cos(ang) * rr; o.y = 0.05 + (S[k + 2] - 0.5) * 0.03; o.z = Math.sin(ang) * rr;
-        hRGB(o, 1, 0.55, 0.3, 0.1 * (1 - hSm(t, 0.66, 0.82)));
-        return;
-      }
-      const R = 0.03 + 0.12 * hSm(t, 0, 0.55), f = hSm(t, S[k + 3] * 0.45, S[k + 3] * 0.45 + 0.12);
-      if (f >= 1) return;
-      hSph(S[k], S[k + 1], _hv).multiplyScalar(hMix(0.18 + 0.37 * S[k + 2], R, f));
-      o.x = _hv.x; o.y = _hv.y; o.z = _hv.z;
-      const hot = hSm(f, 0.7, 1);
-      hRGB(o, hMix(0.55, 1, hot), hMix(0.5, 0.5, hot), hMix(0.45, 0.2, hot), 0.45);
-    },
   },
   {
     title: $t('Ocean i pierwsze życie'), dur: 16,
     build(g) {
-      const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.03, 48), stdMat(0x3a3028, { roughness: 1 }));
-      floor.position.y = -0.345;
-      g.add(floor);
-      const rock = stdMat(0x2a2622, { roughness: 1 });
-      [[0.035, 0.06, 0.12, -0.27], [0.028, 0.045, 0.1, -0.16], [0.02, 0.032, 0.07, -0.075]].forEach(([a, b, h, y]) => {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(a, b, h, 14), rock); m.position.set(-0.15, y, 0); g.add(m);
-      });
-      const water = makeGlowSprite(0x1a3a7a, 2.2, 0.75); water.position.set(0, 0, -0.45); g.add(water);
-      const vent = makeGlowSprite(0xff8a40, 0.1, 0.8); vent.position.set(-0.15, -0.04, 0); g.add(vent);
-      const cellMat = () => stdMat(0x7fd88f, { transparent: true, opacity: 0.35, depthWrite: false, emissive: 0x0a3a14 });
-      this.cells = [hBall(cellMat(), 1), hBall(cellMat(), 1)];
-      g.add(...this.cells);
+      const hill = (x, z) => 0.10 * hNoise(x * 3 + 5, z * 3) + 0.03 * hNoise(x * 11, z * 11) + 0.10 * Math.exp(-((x + 0.2) ** 2 + (z + 0.06) ** 2) * 14) - 0.05;
+      g.add(makeHistGround({ y: -0.36, R: 1.7, height: hill, color: (c, x, z, y) => c.setRGB(0.10, 0.13, 0.14).lerp(_c1.setRGB(0.36, 0.34, 0.28), hSm(hNoise(x * 7, z * 7, 3) + 2 * y, 0.45, 0.9)) }));
+      const at = (x, z, h, r, sd) => [x, -0.385 + hill(x, z), z, h, r, sd];
+      g.add(makeHistVents([[-0.19, -0.31, -0.02, 0.315, 0.05, 1.3], [-0.33, -0.33, -0.14, 0.235, 0.042, 4.2], [-0.08, -0.35, -0.1, 0.205, 0.036, 7.7], at(-0.25, 0.09, 0.13, 0.026, 2.2), at(-0.12, 0.07, 0.09, 0.02, 9.1), at(-0.42, -0.02, 0.15, 0.03, 5.5), at(0.42, -0.45, 0.36, 0.06, 3.1), at(0.55, -0.5, 0.24, 0.045, 6.4)]));
+      this.vents = [[-0.19, 0.01, -0.02], [-0.33, -0.09, -0.14], [-0.08, -0.14, -0.1]].map(q => { const v = makeGlowSprite(0xffc890, 0.09, 0.35); v.position.set(...q); g.add(v); return v; });
+      this.cell = makeHistCell(); g.add(this.cell.g);
     },
     cellPos(t, n, out) {
       const d = hSm(t, 0.7, 0.9);
-      return out.set(0.12 + (n ? 0.065 : -0.065) * d, -0.08, 0.08);
+      return out.set(0.12 + (n ? 0.078 : -0.078) * d, -0.06, 0.12);
     },
     update(t, g, A) {
       const appear = hSm(t, 0.35, 0.5), d = hSm(t, 0.7, 0.9);
-      this.cells.forEach((c, n) => {
-        this.cellPos(t, n, c.position);
-        c.scale.setScalar(0.065 * (1 - 0.22 * d) * appear + 1e-4);
-        c.visible = n === 0 ? appear > 0 : t > 0.7;
-      });
+      this.cell.g.position.set(0.12, -0.06, 0.12); this.cell.set(0.082 * appear, d); hist.cloud.U.uCell.value.set(0.12, -0.06, 0.12, d);
+      hSky(A, 0x05304e, 0x1a6a94, 0x020b14, [0.25, 2, 0.04], 1, { ray: 0.55 }); A.sun = 0.6; A.sunC = 0x9fdcff; A.head = 0.55;
       this.cellPos(t, 1, _hv).add(_hw.set(0.015, 0.012, 0.02));
-      hPath([[0, 0.35, 0.22, 0.1], [0.3, -0.1, -0.02, 0.05], [0.45, _hv.x, _hv.y, _hv.z]], t, A.pos);
+      hPath([[0, 0.35, 0.22, 0.1], [0.3, -0.13, 0.03, 0.05], [0.45, _hv.x, _hv.y, _hv.z]], t, A.pos);
       if (t > 0.45) A.pos.copy(_hv);
       A.e = 6; A.co2 = t < 0.3;
       A.name = t < 0.3 ? $t('CO₂ rozpuszczony w oceanie') : t < 0.45 ? $t('węgiel w cząsteczce organicznej') : $t('węgiel w jednej z pierwszych komórek');
@@ -8801,51 +8609,16 @@ const HIST = [
         ? [$t('W ciemnym oceanie, przy gorących źródłach na dnie (kominach hydrotermalnych),'), $t('z CO₂ i innych prostych cząsteczek powstają cząsteczki organiczne.'), $t('Nasz węgiel staje się częścią jednej z nich.')]
         : [$t('Z takich cząsteczek powstają pierwsze proste komórki. Komórka rośnie i dzieli się na dwie –'), $t('nasz węgiel jest w jednej z nich. (Jak dokładnie powstało życie, naukowcy wciąż badają;'), $t('kominy na dnie oceanu to jedna z głównych hipotez.)')];
     },
-    cloud(i, S, k, t, o, T) {
-      if (i < 2500) {                                       // gorąca woda z komina
-        if (i % 2) return;
-        const age = (S[k] + T * 0.12) % 1;
-        o.x = -0.15 + (S[k + 1] - 0.5) * 0.12 * age + 0.05 * age; o.y = -0.04 + age * 0.5; o.z = (S[k + 2] - 0.5) * 0.12 * age;
-        hRGB(o, 0.6, 0.4, 0.3, 0.13 * (1 - age));
-      } else if (i < 4000) {                                // drobne cząsteczki w wodzie
-        hSph(S[k], S[k + 1], _hv).multiplyScalar(0.4 * Math.cbrt(S[k + 2]));
-        o.x = -0.05 + _hv.x + 0.01 * Math.sin(T + S[k + 3] * 30); o.y = Math.max(-0.32, -0.1 + _hv.y * 0.6); o.z = _hv.z * 0.7;
-        hRGB(o, 0.3, 0.7, 0.8, 0.12);
-      } else {                                              // wnętrze komórek
-        const appear = hSm(t, 0.35, 0.5);
-        if (!appear) return;
-        const n = t > 0.7 ? i & 1 : 0;
-        this.cellPos(t, n, _hw);
-        hSph(S[k], S[k + 1], _hv).multiplyScalar(0.05 * Math.cbrt(S[k + 2]) * appear).add(_hw);
-        o.x = _hv.x; o.y = _hv.y; o.z = _hv.z;
-        hRGB(o, 0.4, 0.95, 0.5, 0.35);
-      }
-    },
   },
   {
     title: $t('Skały i wulkany – obieg węgla'), dur: 15,
     build(g) {
-      const D = 0.3;
-      const box = (w, h, d, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; };
-      box(1.1, 0.4, D, 0, -0.35, 0, stdMat(0x7a2a10, { emissive: 0x3a0c00 }));               // płaszcz Ziemi
-      box(0.7, 0.08, D, -0.2, -0.11, 0, stdMat(0x4a4a52));                                  // płyta oceaniczna
-      const slab = box(0.42, 0.08, D + 0.01, 0.15 + Math.cos(0.8) * 0.21, -0.11 - Math.sin(0.8) * 0.21, 0, stdMat(0x4a4a52));
-      slab.rotation.z = -0.8;
-      box(0.4, 0.3, D, 0.35, 0, 0, stdMat(0x7a5a3a));                                      // kontynent
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.2, 24), stdMat(0x4a3a30)); cone.position.set(0.35, 0.25, 0); g.add(cone);
-      box(0.7, 0.22, D, -0.2, 0.04, 0, stdMat(0x2a6ac8, { transparent: true, opacity: 0.45, depthWrite: false }));   // ocean
-      this.layers = [0, 1, 2].map(n => { const m = box(0.7, 0.012, D + 0.012, -0.2, -0.065 + 0.012 * n, 0, stdMat([0xe8dcc0, 0xd8c8a8, 0xeee4cc][n])); m.visible = false; return m; });
-      g.add(beam(V(0.32, -0.3, 0.16), V(0.35, 0.33, 0.16), 0.01, hBasic(0xff6a20)));
-      this.chamber = makeGlowSprite(0xff7020, 0.2, 0.8); this.chamber.position.set(0.33, -0.15, 0.16);
-      this.vent = makeGlowSprite(0xff8030, 0.12, 0);
-      this.vent.position.set(0.35, 0.36, 0.05);
-      g.add(this.chamber, this.vent);
+      g.add(makeHistCrust()); this.vent = makeGlowSprite(0xff8030, 0.16, 0); this.vent.position.set(0.28, 0.025, 0); this.mag = makeGlowSprite(0xff7020, 0.26, 0.35); this.mag.position.set(0.26, -0.376, 0.19); g.add(this.vent, this.mag);
     },
     update(t, g, A) {
-      this.layers.forEach((m, n) => { m.visible = t > 0.12 + 0.07 * n; });
-      this.vent.material.opacity = 0.9 * hSm(t, 0.78, 0.84);
-      hPath([[0, -0.2, 0.12, 0.17], [0.18, -0.2, -0.058, 0.17], [0.35, -0.2, -0.058, 0.17], [0.5, 0.12, -0.1, 0.17], [0.65, 0.31, -0.3, 0.17],
-        [0.75, 0.33, -0.12, 0.17], [0.86, 0.35, 0.34, 0.17], [1, 0.2, 0.5, 0.17]], t, A.pos);
+      { const e = hSm(t, 0.74, 0.84); this.vent.material.opacity = 0.25 + 0.7 * e * (0.8 + 0.2 * Math.sin(t * 400)); this.mag.material.opacity = 0.3 + 0.3 * e; hSky(A, hCol(0xbcd6ee, 0xb89a88, e), hCol(0x2f6cc0, 0x5a6478, e), 0x3a4656, [0.10 + 0.25 * e, 2.4, 0.03], 1, { sun: 0xffe8c0, sunD: H_SUN }); A.sun = 2.2 - 0.8 * e; A.head = 0.5; }
+      hPath([[0, -0.2, 0.12, 0.235], [0.18, -0.2, -0.058, 0.235], [0.35, -0.2, -0.058, 0.235], [0.5, 0.12, -0.1, 0.235], [0.65, 0.31, -0.3, 0.235],
+        [0.75, 0.33, -0.12, 0.235], [0.86, 0.35, 0.34, 0.235], [1, 0.2, 0.5, 0.235]], t, A.pos); A.pos.multiplyScalar(0.8).y -= 0.24;
       A.e = 6; A.co2 = t > 0.84;
       A.name = t < 0.2 ? $t('węgiel w martwej komórce') : t < 0.65 ? $t('węglan wapnia (CaCO₃) – wapień') : t < 0.84 ? $t('węgiel w stopionej skale (magmie)') : $t('CO₂ z wulkanu');
       A.when = $t('przez setki milionów lat (wiele razy)');
@@ -8854,40 +8627,25 @@ const HIST = [
         : t < 0.65 ? [$t('Płyty skorupy ziemskiej przesuwają się (kilka cm na rok). Płyta oceaniczna wsuwa się'), $t('pod kontynent i zabiera skałę z naszym atomem w głąb Ziemi.'), '']
           : [$t('W głębi skała się topi, a wulkan wyrzuca węgiel z powrotem do powietrza jako CO₂.'), $t('Taki obieg (powietrze → ocean → organizmy → skały → wulkany) nasz atom'), $t('mógł przejść wiele razy – jeden trwa miliony lat.')];
     },
-    cloud(i, S, k, t, o, T) {
-      if (i < 1500) {                                       // „śnieg morski” – resztki opadające na dno
-        const b = 0.2 * (1 - hSm(t, 0.3, 0.4));
-        if (!b || i % 3) return;
-        o.x = -0.55 + 0.7 * S[k]; o.y = 0.15 - ((S[k + 1] + T * 0.05) % 1) * 0.22; o.z = (S[k + 2] - 0.5) * 0.28;
-        hRGB(o, 1, 1, 1, b);
-      } else if (t > 0.8) {                                 // erupcja
-        const age = (S[k] + T * 0.4) % 1, b = hSm(t, 0.8, 0.88) * (1 - age);
-        o.x = 0.35 + (S[k + 1] - 0.5) * age * 0.25; o.y = 0.35 + age * 0.35 * (0.6 + 0.4 * S[k + 3]); o.z = (S[k + 2] - 0.5) * age * 0.2;
-        hRGB(o, hMix(1, 0.6, age), hMix(0.5, 0.55, age), hMix(0.15, 0.5, age), 0.6 * b);
-      }
-    },
   },
   {
     title: $t('Paproć i dinozaur'), dur: 16,
     build(g) {
-      const ground = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.02, 48), stdMat(0x5a6a2e, { roughness: 1 }));
-      ground.position.y = -0.36;
-      this.fern = makeHistFern(); this.fern.position.set(-0.2, -0.35, 0);
-      this.dino = makeHistDino();
-      const sun = makeGlowSprite(0xfff0a0, 0.5, 0.8); sun.position.set(-0.45, 0.42, -0.3);
-      g.add(ground, this.fern, this.dino, sun);
-      this.leaf = this.fern.userData.leaf.clone().add(this.fern.position);
+      const hill = (x, z) => 0.05 * hNoise(x * 2.5 + 3, z * 2.5) + 0.012 * hNoise(x * 14, z * 14) - 0.03, FY = -0.35;
+      g.add(makeHistGround({ y: FY, R: 2.2, height: hill, fade: 0.5, color: (c, x, z) => c.setRGB(0.10, 0.17, 0.05).lerp(_c1.setRGB(0.26, 0.20, 0.10), hSm(hNoise(x * 5, z * 5, 8), 0.5, 0.75)) }));
+      const fg = makeHistFern(13, 1), fm = leafMat(0.10); this.fern = new THREE.Mesh(fg, fm); this.fern.position.set(-0.2, FY + hill(-0.2, 0), 0); g.add(this.fern);
+      const other = [makeHistFern(9, 5), makeHistFern(7, 9)], M = new THREE.Matrix4(), rnd = seededRandom('paprocie');
+      for (const o of other) { const im = new THREE.InstancedMesh(o, fm, 26); for (let i = 0; i < 26; i++) { let x, z; do { x = (rnd() - 0.5) * 2.8; z = -1.3 + rnd() * 1.75; } while (z > -0.24 && z < 0.24 && x > -0.5 || z > 0.2 && Math.abs(x) < 0.55); const k = 0.25 + 0.55 * rnd(); im.setMatrixAt(i, M.compose(V(x, FY + hill(x, z) - 0.004, z), new THREE.Quaternion().setFromAxisAngle(UP, rnd() * 6.28), V(k, k, k))); } im.frustumCulled = false; g.add(im); }
+      const tr = []; for (let i = 0; i < 15; i++) { const z = -0.75 - 1.0 * rnd(), x = (rnd() - 0.5) * 3.4; tr.push([x, FY + hill(x, z) - 0.02, z, 0.75 + 0.5 * rnd(), THREE.MathUtils.clamp((-z - 0.45) / 1.6, 0, 0.75), i * 1.7]); } g.add(makeHistTrees(tr, 0xd8caa0));
+      this.hill = (x, z) => FY + hill(x, z); this.dino = makeHistDino(); g.add(this.dino.g); this.leaf = fg.userData.leaf.clone().add(this.fern.position);
+      { let best = 9; for (let a = 0; a < 1.5; a += 0.01) { const e = Math.abs(this.dino.headFor(a, _hv).y + this.hill(0.1, 0) - this.leaf.y); if (e < best) { best = e; this.bend = a; } } this.stop = this.leaf.x - this.dino.headFor(this.bend, _hv).x; }
     },
     update(t, g, A, T) {
-      const D = this.dino.userData, stopX = this.leaf.x + 0.11 + 0.212;
-      const walk = hSm(t, 0.28, 0.5), leave = hSm(t, 0.88, 1);
-      this.dino.position.set(hMix(0.85, stopX, walk) + leave * 0.15, -0.35, this.leaf.z);
-      const moving = (walk > 0 && walk < 1) || (leave > 0 && leave < 1);
-      D.legs.forEach((l, n) => { l.rotation.z = moving ? Math.sin(T * 8 + (n % 2) * Math.PI + (n >> 1) * 1.6) * 0.35 : 0; });
-      D.neck.rotation.z = 0.9 * hSm(t, 0.5, 0.58) * (1 - hSm(t, 0.68, 0.76));
-      this.dino.updateMatrixWorld(true);
-      D.head.getWorldPosition(_hw); hist.root.worldToLocal(_hw);         // pysk dinozaura (w układzie sceny)
-      const body = _hu.copy(this.dino.position).add(_hv.set(0, 0.17, 0));
+      const walk = hSm(t, 0.12, 0.5), leave = hSm(t, 0.88, 1.06), x = hMix(1.15, this.stop, walk) + leave * 0.12, moving = Math.min(1, 14 * walk * (1 - walk)) + Math.min(1, 6 * leave * (1 - leave)), bend = hSm(t, 0.47, 0.57) * (1 - hSm(t, 0.68, 0.78)), chew = hSm(t, 0.60, 0.63) * (1 - hSm(t, 0.80, 0.86));
+      this.dino.g.position.set(x, this.hill(x, 0), 0); this.dino.set(this.bend * bend + 0.05 * Math.sin(T * 0.8) * (1 - bend) + 0.035 * chew * Math.sin(T * 7), -x * 62, moving, T);
+      this.dino.head(_hw).add(this.dino.g.position); hist.cloud.U.uHead.value.copy(_hw);         // pysk dinozaura (w układzie sceny)
+      hSky(A, 0xe6d6a8, 0x3f7fc4, 0x3c4526, [0.16, 2.2, 0.02], 1, { sun: 0xffe6b0, sunD: H_SUN }); A.sun = 2.6; A.head = 0.45;
+      const body = _hu.copy(this.dino.g.position).add(_hv.set(0, 0.18, 0));
       if (t < 0.25) A.pos.set(0.3, 0.35, 0.1).lerp(this.leaf, hSm(t, 0, 0.25));
       else if (t < 0.58) A.pos.copy(this.leaf);
       else if (t < 0.62) A.pos.copy(this.leaf).lerp(_hw, hSm(t, 0.58, 0.62));
@@ -8901,48 +8659,18 @@ const HIST = [
         ? [$t('Paproć pobiera CO₂ z powietrza i dzięki energii światła słonecznego robi z niego cukier,'), $t('a do powietrza oddaje tlen. To fotosynteza.'), $t('Nasz węgiel jest teraz częścią liścia.')]
         : [$t('Roślinożerny dinozaur zjada liść. Cukier daje mu energię: w jego komórkach'), $t('„spala się” z tlenem z powrotem na CO₂ i wodę.'), $t('Dinozaur wydycha nasz węgiel jako CO₂.')];
     },
-    cloud(i, S, k, t, o, T) {
-      if (i < 1200) {                                       // powietrze
-        o.x = (S[k] - 0.5) * 1.0 + 0.02 * Math.sin(T * 0.5 + S[k + 3] * 20); o.y = -0.3 + S[k + 1] * 0.7; o.z = (S[k + 2] - 0.5) * 0.6;
-        hRGB(o, 0.5, 0.6, 0.7, 0.12);
-      } else if (i < 1800 && t > 0.1 && t < 0.55) {         // fotosynteza – iskierki światła na liściach
-        hSph(S[k], S[k + 1], _hv); _hv.y = Math.abs(_hv.y);
-        o.x = this.fern.position.x + _hv.x * 0.28 * S[k + 2]; o.y = -0.3 + _hv.y * 0.2; o.z = _hv.z * 0.28 * S[k + 2];
-        hRGB(o, 0.9, 1, 0.5, 0.5 * Math.pow(Math.max(0, Math.sin(T * 3 + S[k + 3] * 40)), 6));
-      }
-    },
   },
   {
     title: $t('Pszenica i chleb'), dur: 15,
     build(g) {
-      const ground = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.02, 48), stdMat(0x6a5030, { roughness: 1 }));
-      ground.position.y = -0.36;
-      g.add(ground);
-      this.stalkMat = stdMat(0x5a9a3a); this.earMat = stdMat(0x7aa84a);
-      this.field = new THREE.Group(); g.add(this.field);
-      const rnd = seededRandom('pszenica');
-      for (let i = 0; i < 44; i++) {
-        const x = i === 0 ? 0.05 : (rnd() - 0.5) * 0.85, z = i === 0 ? 0.14 : (rnd() - 0.5) * 0.55, h = 0.32 + (i === 0 ? 0.05 : rnd() * 0.12);
-        const s = new THREE.Group();
-        s.position.set(x, 0, z);
-        if (i) s.rotation.set((rnd() - 0.5) * 0.15, 0, (rnd() - 0.5) * 0.15);
-        s.add(beam(V(0, 0, 0), V(0, h, 0), 0.004, this.stalkMat, 5), beam(V(0, 0.1, 0), V(0.06, 0.2, 0.01), 0.003, this.stalkMat, 4));
-        s.add(ellipsoid(this.earMat, 0.012, 0.045, 0.012, 0, h + 0.04, 0));
-        this.field.add(s);
-        if (!i) this.s0 = { x, z, h };
-      }
-      this.field.position.y = -0.35;
-      this.bread = new THREE.Group();
-      this.bread.add(ellipsoid(stdMat(0xb8763a, { roughness: 0.8 }), 0.15, 0.075, 0.09, 0, 0.07, 0));
-      this.bread.position.set(0.02, -0.35, 0.06);
-      g.add(this.bread);
+      g.add(makeHistGround({ y: -0.35, R: 2.2, height: (x, z) => 0.014 * hNoise(x * 12, z * 12) + 0.008 * Math.sin(x * 46) - 0.012, fade: 0.5, color: (c, x, z) => c.setRGB(0.24, 0.15, 0.08).lerp(_c1.setRGB(0.38, 0.27, 0.12), hNoise(x * 9, z * 9)) }));
+      this.s0 = { x: 0.05, z: 0.14, h: 0.37 }; this.wheat = makeHistWheat(QUEST_LIKE ? 420 : 620, [0.95, 0.85, 0.28], this.s0); this.wheat.m.position.y = -0.35; g.add(this.wheat.m);
+      this.bread = makeHistBread(); this.bread.position.set(0.02, -0.325, 0.08); g.add(this.bread); hist.cloud.U.uBread.value.set(0.02, -0.27, 0.08);
     },
     update(t, g, A) {
       const ripe = hSm(t, 0.4, 0.62);
-      this.stalkMat.color.setHex(0x5a9a3a).lerp(_c1.setHex(0xd8b040), ripe);
-      this.earMat.color.setHex(0x7aa84a).lerp(_c1.setHex(0xe0b850), ripe);
-      const cut = 1 - hSm(t, 0.62, 0.72);
-      this.field.scale.y = cut + 1e-3; this.field.visible = cut > 0.01;
+      this.wheat.U.uRipe.value = ripe; const cutT = hSm(t, 0.61, 0.74), cut = 1 - hSm(t, 0.65, 0.72); this.wheat.U.uCut.value = cutT; this.wheat.m.visible = cutT < 1;
+      hSky(A, hCol(0xcfe2f2, 0xf2cf96, ripe), hCol(0x2f74cc, 0x4a7cba, ripe), 0x6a4c26, [0.14, 2.2, 0.02], 1, { sun: 0xffe0a8, sunD: H_SUN }); A.sun = 2.6; A.head = 0.45;
       this.bread.scale.setScalar(hSm(t, 0.68, 0.8) + 1e-4); this.bread.visible = t > 0.68;
       const s = this.s0, ear = -0.35 + (s.h + 0.04) * cut;
       hPath([[0, 0.4, 0.32, 0.15], [0.3, s.x + 0.05, -0.17, s.z + 0.01], [0.5, s.x, -0.35 + s.h + 0.04, s.z], [0.62, s.x, -0.35 + s.h + 0.04, s.z]], t, A.pos);
@@ -8959,22 +8687,23 @@ const HIST = [
   {
     title: $t('W Tobie'), dur: 18,
     build(g) {
-      const floor = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.015, 48), stdMat(0x30384a, { roughness: 1 }));
-      floor.position.y = -0.53;
+      const floor = makeCircleLineXZ(0.3, 72, 0x6fa8ff, 0.5); floor.position.y = -0.522;
       this.human = SCALE_BUILDERS.human();
       this.human.scale.setScalar(0.85);
       this.human.position.set(0, -0.52, 0);
       this.mixer = this.human.userData.mixer || null;
-      this.bread = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.012), stdMat(0xd9b07a));
+      this.bread = makeHistSlice(); this.bread.scale.setScalar(0.62); this.vessels = makeHistVessels(); this.vessels.renderOrder = 11; g.add(this.vessels);
       this.heart = makeGlowSprite(0xff3040, 0.06, 0.6);
       this.heart.material.depthTest = false; this.heart.renderOrder = 12;
       this.heart.position.set(0.03, 0.12, 0.06);
       g.add(floor, this.human, this.bread, this.heart);
     },
     update(t, g, A, T, dt) {
-      if (this.mixer) this.mixer.update(dt);
+      if (this.mixer) { this.mixer.calm = t < 0.88; this.mixer.update(dt); }                  // najpierw stoi spokojnie (żyły pasują do ciała), na koniec macha
       hPath([[0, 0.17, -0.14, 0.07], [0.1, 0.17, -0.14, 0.07], [0.2, 0, 0.225, 0.08], [0.35, 0, -0.01, 0.08], [0.5, 0.03, 0.12, 0.07], [0.62, 0.15, 0.09, 0.04]], t, A.pos);
-      this.bread.position.copy(A.pos); this.bread.visible = t < 0.2;
+      this.bread.position.copy(A.pos); this.bread.scale.setScalar(0.62 * (1 - hSm(t, 0.17, 0.21)) + 1e-4); this.vessels.material.uniforms.uO.value = 0.5 * hSm(t, 0.28, 0.36) * (1 - hSm(t, 0.68, 0.86));
+      if (hist.mix >= 1 && g.scale.x > 0.999) { hist.cloud.human(this.human, hist.root); }
+      hSky(A, 0x0b1226, 0x060a18, 0x04060e, null, 0.7 * (1 - hSm(t, 0.55, 0.8))); A.head = 0.9;
       this.heart.scale.setScalar(0.06 * (1 + 0.25 * Math.pow(Math.max(0, Math.sin(T * 7)), 8)));
       A.e = 6;
       A.name = t < 0.2 ? $t('skrobia w chlebie') : t < 0.35 ? $t('cukier w Twoim jelicie') : t < 0.62 ? $t('cząsteczka we krwi') : $t('węgiel w białku Twojego mięśnia');
@@ -8988,6 +8717,12 @@ const HIST = [
 ];
 const _c1 = new THREE.Color();
 
+// Wszystkie sceny powstają od razu przy wejściu (a programy karty graficznej – w tle), żeby żadna zmiana rozdziału nie przycinała
+function histPrepare() {
+  for (const ch of HIST) if (!ch.g) { ch.g = new THREE.Group(); ch.g.visible = false; hist.root.add(ch.g); if (ch.build) ch.build(ch.g); }
+  const go = () => { if (state.mode === 12) warmRender([mode12Group]); };
+  renderer.compileAsync(mode12Group, camera, scene).then(go).catch(e => { console.warn(e); });
+}
 function layoutMode12() {
   const fwd = horizontalForward();
   hist.root.position.copy(eyePos).addScaledVector(fwd, HIST_DISTANCE_M);
@@ -8995,7 +8730,7 @@ function layoutMode12() {
   hist.root.quaternion.setFromAxisAngle(UP, Math.atan2(-fwd.x, -fwd.z));   // lokalne +z w stronę widza
   hist.root.scale.setScalar(1);
   hist.tPts.length = 0;
-  if (!renderer.xr.isPresenting) orbitControls.target.copy(hist.root.position);
+  if (!renderer.xr.isPresenting) orbitControls.target.copy(hist.root.position).y -= 0.17;      // na ekranie widać też całą tablicę z opisem
 }
 function histSeek(p) {
   const H = state.hist, N = HIST.length;
@@ -9023,34 +8758,32 @@ function updateMode12(dt) {
     if (H.p >= N) { H.p = N; H.playing = false; drawMenu(); }
   }
   const idx = Math.min(N - 1, Math.floor(H.p)), t = Math.min(1, H.p - idx), ch = HIST[idx], T = hist.clock;
-  if (idx !== H.idx) {                                      // nowy rozdział: pokaż jego scenę
+  tickAtom(T);
+  const A = histCtx, CU = hist.cloud.U;
+  if (idx !== H.idx) {                                      // nowy rozdział: stara scena zwija się do atomu, nowa się z niego rozwija
     if (!ch.g) { ch.g = new THREE.Group(); hist.root.add(ch.g); if (ch.build) ch.build(ch.g); }
-    HIST.forEach((c, k) => { if (c.g) c.g.visible = k === idx; });
+    const old = HIST[H.idx]; if (hist.out && hist.out !== ch) hist.out.g.visible = false;
+    hist.out = old || null; hist.mix = old ? 0 : 1; hist.from.copy(hist.shown); CU.uPc.value = old ? H.idx : idx; CU.uPt.value = CU.uTc.value;
+    HIST.forEach((c, k) => { if (c.g) c.g.visible = k === idx || c === hist.out; });
     hist.tPts.length = 0;
     H.idx = idx;
     drawMenu();
   }
-  const A = histCtx;
-  A.e = 0; A.co2 = false; A.fog = 0; A.fogColor = 0xffa060; A.text = ['', '', ''];
+  A.e = 0; A.co2 = false; A.sky = null; A.sun = 0; A.sunC = 0xfff0d8; A.head = 1; A.mark = 1; A.text = ['', '', ''];
   ch.update(t, ch.g, A, T, dt);
-  // chmura punktów
-  if (ch.cloud) {
-    const pos = hist.geo.attributes.position.array, col = hist.geo.attributes.color.array, S = hist.seeds, o = _ho;
-    for (let i = 0; i < HIST_POINTS; i++) {
-      o.x = o.y = o.z = o.r = o.g = o.b = 0;
-      ch.cloud(i, S, i * 4, t, o, T);
-      const j = i * 3;
-      pos[j] = o.x; pos[j + 1] = o.y; pos[j + 2] = o.z;
-      col[j] = o.r * HIST_BRIGHTNESS; col[j + 1] = o.g * HIST_BRIGHTNESS; col[j + 2] = o.b * HIST_BRIGHTNESS;
-    }
-    hist.geo.attributes.position.needsUpdate = hist.geo.attributes.color.needsUpdate = true;
-  }
-  hist.cloud.visible = !!ch.cloud;
-  hist.fog.material.opacity = A.fog;
-  hist.fog.material.color.setHex(A.fogColor);
+  if (hist.mix < 1) hist.mix = Math.min(1, hist.mix + dt / HIST_BLEND_S);
+  const mx = hist.mix, inK = mx >= 1 ? 1 : hSm(mx, 0.25, 1), outK = 1 - hSm(mx, 0, 0.55);
+  if (mx < 1) A.pos.lerp(_hw.copy(hist.from), 1 - hSm(mx, 0, 0.8));
+  hist.shown.copy(A.pos);
+  ch.g.scale.setScalar(Math.max(1e-4, inK)); ch.g.position.copy(A.pos).multiplyScalar(1 - inK);
+  if (hist.out && hist.out !== ch) { const o = hist.out.g; o.visible = outK > 0.002; o.scale.setScalar(Math.max(1e-4, outK)); o.position.copy(A.pos).multiplyScalar(1 - outK); if (outK <= 0.002) hist.out = null; }
+  CU.uCh.value = idx; CU.uTc.value = t; CU.uMix.value = mx; CU.uPx.value = getPixelAngle(); CU.uK.value = hist.root.scale.x;
+  hist.sky.set(A.sky || { k: 0, mid: 0, top: 0 }); hist.sky.update(dt, eyePos);
+  hist.sun.intensity += (A.sun - hist.sun.intensity) * Math.min(1, dt * 3); hist.sun.color.set(A.sunC); hist.sun.position.copy(eyePos).add(_hv.copy(H_SUN).applyQuaternion(hist.root.quaternion).setY(0.8)); hist.sun.target.position.copy(eyePos);
+  mode12Light.intensity = SHELF_HEADLIGHT * A.head;
   // nasz atom: znacznik, elektrony, CO₂, ślad
   hist.marker.position.copy(A.pos);
-  hist.glow.scale.setScalar(0.09 * (1 + 0.15 * Math.sin(T * 4)));
+  hist.glow.material.opacity = 0.9 * A.mark; hist.core.visible = A.mark > 0.6; hist.glow.scale.setScalar(0.09 * (1 + 0.15 * Math.sin(T * 4)));
   hist.ring.visible = A.e > 0;
   hist.shells[1].visible = A.e > 2;
   hist.electrons.forEach((e, n) => {
@@ -9066,10 +8799,7 @@ function updateMode12(dt) {
     P.push(A.pos.clone());
     if (P.length > hist.TRAIL) P.shift();
   }
-  const tp = hist.tGeo.attributes.position.array, tc = hist.tGeo.attributes.color.array;
-  P.forEach((p, n) => { const f = (n + 1) / P.length * 0.8; tp[n * 3] = p.x; tp[n * 3 + 1] = p.y; tp[n * 3 + 2] = p.z; tc[n * 3] = f; tc[n * 3 + 1] = 0.75 * f; tc[n * 3 + 2] = 0.3 * f; });
-  hist.tGeo.setDrawRange(0, P.length);
-  hist.tGeo.attributes.position.needsUpdate = hist.tGeo.attributes.color.needsUpdate = true;
+  hist.trail.update(P, _hv.copy(eyePos).applyMatrix4(_hm.copy(hist.root.matrixWorld).invert()));
   hist.marker.getWorldPosition(_hv);
   placeLabel(hist.label, _hv, 0.03 * hist.root.scale.x, 1.5);
   // tablica z opisem
@@ -10812,7 +10542,7 @@ function setMode(mode) {
   state.jCosmos = false;
   mwSkyUniforms.uDim.value = 1;                     // Podróż przyciemnia gwiazdy w dzień – w innych trybach normalnie
   stars.material.color.setScalar(1);
-  if (mode === 5 || mode === 6 || mode === 7 || mode === 10) loadCosmosTextures();
+  if (mode === 5 || mode === 6 || mode === 7 || mode === 10 || mode === 12) loadCosmosTextures();
   mode8Group.visible = mode === 8;
   if (mode !== 8 && gravity) gravity.silence();
   if (prev !== mode && (mode === 8 || prev === 8) && !state.menuHidden) state.menuNeedsPlacement = true;   // w Grawitacji menu stoi z boku
@@ -10829,6 +10559,7 @@ function setMode(mode) {
   if (mode === 0 && state.menuHidden) setMenuHidden(false);   // w menu głównym panel zawsze widoczny
   if (mode === 3) loadMode3Assets();
   if (mode === 6) setTimeout(loadScaleAssets, 0);      // po ułożeniu trybu (najpierw obiekty najbliżej środka)
+  if (mode === 12) histPrepare();
   if (mode === 10) loadJourneyAssets();
   if (EXT_MODES[mode] && !(ext && ext.mode === mode)) { loadExtMode(mode); return; }
   if (!state.placed[mode]) { layoutMode(mode); state.placed[mode] = true; }
@@ -10871,7 +10602,7 @@ function focusOrbitOnMode(mode) {
   if (mode === 8) gravityGet().focus();
   if (mode === 9) orbitControls.target.copy(sr.origin);
   if (mode === 11) orbitControls.target.copy(atom.group.position);
-  if (mode === 12) orbitControls.target.copy(hist.root.position);
+  if (mode === 12) orbitControls.target.copy(hist.root.position).y -= 0.17;
   if (mode === 0) { placeMenu(); orbitControls.target.copy(menuMesh.position).y += 0.11; }       // panel trochę pod środkiem ekranu, obok ramki z opisem
   if (mode === 13) orbitControls.target.copy(t4.root.position);
   if (mode === 14) orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.25);
@@ -11673,6 +11404,8 @@ setMode(0);
 
 // Dostęp do obiektów z konsoli przeglądarki (pomocne przy debugowaniu)
 window.solar = {
+  HIST, histPrepare,
+  hist, histLook: v => { hist.root.rotation.y += v; },
   m3Drive, m3Trees, m3SurfaceQuery: d => m3Surface.query(d), m3StartDrive, m3StopDrive, m3DriveAction, m3DriveJump, m3DriveGreet, m3DriveTo, m3LookRay,
   THREE, scene, camera, renderer, state, systemGroup, bodies, moons, orbitControls,
   toggleHelp, helpPressed, get help() { return help; },
