@@ -223,7 +223,7 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
 - **Tryb 17 – Księżyc:** lądowanie na Księżycu z orbity 100 km, a potem spacer po powierzchni. Lądownik okrąża
   Księżyc, robi manewr DOI (obniżenie orbity do 15 km), leci w ciemności nad nocną stroną (wschód Słońca, wschód
   Ziemi), a od PDI hamuje silnikiem – obraca się oknami do góry, przechodzi przez bramę wysoką i niską i siada
-  pionowo z prędkością ok. 2 m/s. Widoki: *Kabina* (przez okna lądownika, z ekranami: wysokość, prędkość, paliwo,
+  pionowo z prędkością ok. 2 m/s. Widoki: *Kabina* (stoisz na miejscu dowódcy, przed lewym oknem lądownika, z ekranami: wysokość, prędkość, paliwo,
   schemat orbity, profil zejścia), *Pościg*, *Spód* (lądownik u góry, powierzchnia rośnie w dole) i *Z gruntu*.
   Tempo *Auto* (cały lot ok. 6 min) albo ×1 … ×100; **Skok ⏭** do następnego etapu.
   Po wylądowaniu przycisk **Wyjdź 👣** stawia Cię na powierzchni obok lądownika: chodzisz gałką, skaczesz

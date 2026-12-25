@@ -41,7 +41,7 @@ void main() {
   gl_FragColor = vec4(vec2(sqrt(clamp(S / max(1.0 - T, 1e-3) / 1.5, 0.0, 1.0)), A / max(1.0 - T, 1e-3)) * a, 0.0, a);      // mnożone przez krycie: bez ciemnych obwódek
 }`;
 
-export function createCumulus({ renderer, U, keep, seed = 4, near = [], count = 210 }) {
+export function createCumulus({ renderer, U, keep, seed = 4, near = [], count = 210, skip = null }) {
   const rt = keep(new THREE.WebGLRenderTarget(AZ * TW, EL * SH * TH, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }));
   const noise = keep(noise3D()), quad = keep(new THREE.PlaneGeometry(2, 2)), bakeU = { uN: { value: noise }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3() }, uSunL: { value: new THREE.Vector3() }, uSeed: { value: 0 } };
   const bakeM = keep(new THREE.ShaderMaterial({ uniforms: bakeU, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: BAKE }));
@@ -67,6 +67,7 @@ export function createCumulus({ renderer, U, keep, seed = 4, near = [], count = 
     const a = rnd() * 6.283, d = Math.sqrt(rnd()) * 27000, x = Math.cos(a) * d, z = Math.sin(a) * d, inland = smooth(-3500, 5000, z - 0.28 * -x * 0 + x * 0.35);
     if (rnd() > 0.10 + 0.9 * inland || d < 1700) continue;
     const R = (420 + 950 * rnd() ** 1.8) * (0.65 + 0.45 * inland); if (list.some(q => Math.hypot(q.x - x, q.z - z) < (q.R + R) * 0.72)) continue;
+    if (skip && skip(x, z)) { rnd(); rnd(); continue; }
     list.push({ x, y: 1050 + rnd() * 130 - (x * x + z * z) / 12742000, z, R, s: (rnd() * SH) | 0 });
   }
   const n = list.length, base = keep(new THREE.PlaneGeometry(1, 1)), g = keep(new THREE.InstancedBufferGeometry()); g.index = base.index; g.attributes.position = base.attributes.position; g.attributes.uv = base.attributes.uv;

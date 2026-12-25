@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { $t } from '../lang/lang.js';
 import { createEarth, REGIONS, R_EARTH, enu, ecef, sunDir, sunTransmittance } from './earth.js';
-import { createKolobrzeg, SEA_Y, PIER, PIER_H } from './kolobrzeg.js';
+import { createKolobrzeg, SEA_Y, PIER_H } from './kolobrzeg.js';
 import { createCumulus } from './cumulus.js';
 import { createSound } from './sound.js';
 import { createShell, drawTimeline } from './shell.js';
@@ -16,14 +16,14 @@ export function create(ctx) {
   const VIEWS = [$t('Z mola'), $t('Z orbity'), $t('Cała Ziemia'), $t('Model')], SPEEDS = [0, 1, 20, 100], SPL = ['Auto', '×1', '×20', '×100'], S = { t: -900, playing: true, speed: 0, view: 0, scope: false, filter: false, miss: 0, menuT: 0, real: 0, expo: 1, prev: 1, modelA: 0 };
   const b = enu(LAT, LON), P0 = ecef(LAT, LON, 4), toE = v => vadd(vadd(vmul(b.east, v[0]), vmul(b.up, v[1])), vmul(b.north, -v[2])), toP = v => [vdot(v, b.east), vdot(v, b.up), -vdot(v, b.north)], posE = p => vadd(P0, toE(p));
   const mPad = new THREE.Matrix3().set(b.east[0], b.up[0], -b.north[0], b.east[1], b.up[1], -b.north[1], b.east[2], b.up[2], -b.north[2]);
-  const sunE = sunDir(LAT, LON, 34, 232), sunP = toP(sunE), eyePier = [PIER[0], SEA_Y + PIER_H + 1.7 - (PIER[0] ** 2 + PIER[2] ** 2) / (2 * R_EARTH), PIER[2]];
+  const sunE = sunDir(LAT, LON, 34, 232), sunP = toP(sunE), EP = [-8752, 0, 1442.3], eyePier = [EP[0], SEA_Y + PIER_H + 1.7 - (EP[0] ** 2 + EP[2] ** 2) / (2 * R_EARTH), EP[2]];
   // cień biegnie na północny wschód; w chwili t = 0 jego środek trafia w molo
   const track = vadd(vmul(b.east, Math.sin(68 * DEG)), vmul(b.north, Math.cos(68 * DEG))), w = vnorm(vsub(track, vmul(sunE, vdot(track, sunE)))), side = vcross(sunE, w), C0 = posE(eyePier);
   const moonAt = t => vadd(vadd(C0, vmul(sunE, DM)), vadd(vmul(w, VS * t), vmul(side, S.miss)));
   const share = (P, M) => { const d = vsub(M, P), l = vlen(d), sep = vlen(vcross(vmul(d, 1 / l), sunE)), rm = RMOON / l, u = clamp((sep - (rm - RS)) / (2 * RS), 0, 1); return { f: 1 - 2 / Math.PI * (Math.acos(u) - u * Math.sqrt(1 - u * u)), sep, rm, d: vmul(d, 1 / l) }; };
 
   const earth = createEarth({ renderer, region: REGIONS.europa, fine: REGIONS.pomorze, clear: { lat: LAT, lon: LON, radiusKm: 28 }, ecl: true }); group.add(earth.mesh); const EU = earth.uniforms;
-  const land = createKolobrzeg({ keep, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); world.add(land.group); const clouds = createCumulus({ renderer, U: land.U, keep, seed: 11, count: 90, near: [] }); world.add(clouds.group);
+  const land = createKolobrzeg({ keep, aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()) }); world.add(land.group); const clouds = createCumulus({ renderer, U: land.U, keep, seed: 11, count: 90, near: [], skip: (x, z) => { const dx = x - EP[0], dz = z - EP[2], l = Math.hypot(dx, dz) || 1, h = Math.hypot(sunP[0], sunP[2]); return l < 2600 || (l < 7000 && (dx * sunP[0] + dz * sunP[2]) / l / h > 0.82); } }); world.add(clouds.group);
   land.setSun(sunP); clouds.setSun(sunP); const E0 = land.U.uE.value.clone(), K0 = land.U.uSky.value.clone(), Ts0 = land.U.uTs.value.clone();
   // planety, które w czasie zaćmienia pokazują się na niebie
   const dot = (() => { const [cv, g] = makeCanvas(64, 64), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#fff'); q.addColorStop(0.18, 'rgba(255,255,255,.9)'); q.addColorStop(0.4, 'rgba(255,255,255,.12)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return keep(canvasTexture(cv)); })();

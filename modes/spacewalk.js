@@ -17,6 +17,27 @@ export function astronaut(B, x = 0, y = 0, z = 0, pack = true) {                
   return B;
 }
 
+// poszycie stacji: panele osłon przeciw meteoroidom ze szwami i nitami, pofałdowana biała tkanina, delikatne smugi – rysowane w shaderze, bez obrazków
+function hullLook(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = 'varying vec3 vHp, vHn;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vHp = position; vHn = normal;');
+    sh.fragmentShader = `varying vec3 vHp, vHn; uniform mat3 normalMatrix;
+float hh(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float hn(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(hh(i), hh(i + vec3(1, 0, 0)), f.x), mix(hh(i + vec3(0, 1, 0)), hh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hh(i + vec3(0, 0, 1)), hh(i + vec3(1, 0, 1)), f.x), mix(hh(i + vec3(0, 1, 1)), hh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  float hK = smoothstep(0.35, 0.7, min(diffuseColor.r, diffuseColor.b)), hF = length(fwidth(vHp)); vec3 hB = vec3(0.0);
+  if (hK > 0.0) {
+    vec3 cell = vec3(1.15, 0.92, 0.92), q = vHp / cell, id = floor(q), w = abs(fract(q) - 0.5) * 2.0, g = smoothstep(0.25, 0.75, 1.0 - abs(normalize(vHn)));
+    vec3 dl = (1.0 - w) * cell * 0.5; float aa = 0.006 + hF * 0.7, vis = 1.0 - smoothstep(0.02, 0.12, hF);
+    vec3 ln = (1.0 - smoothstep(0.010, 0.010 + aa, dl)) * g; float seam = max(ln.x, max(ln.y, ln.z));
+    diffuseColor.rgb *= mix(1.0, (0.90 + 0.13 * hh(id + 3.0)) * (1.0 - 0.55 * seam * vis), hK);                        // każdy panel ma trochę inny odcień
+    diffuseColor.rgb *= 1.0 - 0.10 * hK * smoothstep(0.45, 0.8, hn(vHp * vec3(0.9, 2.6, 2.6)));
+    if (hF < 0.02) { float k = hK * (1.0 - smoothstep(0.006, 0.02, hF)); vec3 p = vHp * 5.5; hB = k * 0.34 * (vec3(hn(p), hn(p + 13.0), hn(p + 29.0)) - 0.5); }
+  }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  normal = normalize(normal + normalMatrix * hB);');
+  };
+  mat.customProgramCacheKey = () => 'hull'; return mat;
+}
+
 export function create(ctx) {
   const { renderer, makeCanvas, canvasTexture, drawMenu, eyePos } = ctx, sh = createShell(ctx), { world, keep, anchor, group } = sh, snd = createSound(), AX = new THREE.Vector3(0, 1, 0);
   const S = { t: 0, rate: 1, view: 0, rope: false, real: 0, menuT: 0, fuel: DV, got: 0, note: '', noteT: 0, hold: false, beep: 0, hits: 0 }, P = { p: START.slice(), v: [0, 0, 0], yaw: 0.55, mx: 0, my: 0, mz: 0, turnX: 0, acc: 0 };
@@ -25,11 +46,16 @@ export function create(ctx) {
   const sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0x10141c, 0x6f9ad0, 1); world.add(sun, sun.target, hemi);
 
   // ------------------------------------------------ stacja: x – kierunek lotu, y – od Ziemi, z – w prawo
-  const mat = keep(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 30, specular: 0x333333, side: THREE.DoubleSide })), st = new THREE.Group(); world.add(st); const cap = [], box = [];
+  const mat = keep(hullLook(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 30, specular: 0x333333, side: THREE.DoubleSide }))), st = new THREE.Group(); world.add(st); const cap = [], box = [];
   {
     const B = builder(), W = '#e2e3e2', G = '#a9aeb4', D = '#4b5058', Y = '#c7a24a', mod = (x0, x1, y, z, r, c = W) => { const L = x1 - x0; B.cyl(c, r, r, L - 0.8, (x0 + x1) / 2, y, z, 0, 0, Math.PI / 2).cyl(G, r, r * 0.62, 0.4, x1 - 0.2, y, z, 0, 0, Math.PI / 2).cyl(G, r, r * 0.62, 0.4, x0 + 0.2, y, z, 0, 0, -Math.PI / 2); for (let i = 1; i < L / 1.4; i++) B.tube(i % 3 ? '#cfd1d0' : D, r + 0.03, r + 0.03, 0.07, x0 + i * 1.4, y, z, 0, 0, Math.PI / 2); for (const a of [0.6, 2.4, 4.1]) B.rod(Y, [x0 + 0.8, y + Math.cos(a) * (r + 0.12), z + Math.sin(a) * (r + 0.12)], [x1 - 0.8, y + Math.cos(a) * (r + 0.12), z + Math.sin(a) * (r + 0.12)], 0.022); cap.push([[x0 + r, y, z], [x1 - r, y, z], r]); };
     const cross = (x, y, z, L, r, ax) => { const rx = ax === 'z' ? Math.PI / 2 : 0; B.cyl(W, r, r, L, x, y, z, rx); for (const e of [-1, 1]) B.cyl(G, r * 0.8, r, 0.3, x, y + (ax === 'y' ? e * (L / 2 + 0.1) : 0), z + (ax === 'z' ? e * (L / 2 + 0.1) : 0), rx + (e < 0 ? Math.PI : 0)); for (let i = 1; i < L / 1.3; i++) B.tube(D, r + 0.02, r + 0.02, 0.05, x, y + (ax === 'y' ? i * 1.3 - L / 2 : 0), z + (ax === 'z' ? i * 1.3 - L / 2 : 0), rx); const h = L / 2 - r; cap.push([[x, y - (ax === 'y' ? h : 0), z - (ax === 'z' ? h : 0)], [x, y + (ax === 'y' ? h : 0), z + (ax === 'z' ? h : 0)], r]); };
     mod(-33, -20.5, 0, 0, 2.05, '#d6d4c8'); mod(-20, -8, 0, 0, 2.05, '#d6d4c8'); mod(-7.4, -1.6, 0, 0, 2.2); mod(-1, 8, 0, 0, 2.2); mod(8.6, 15.4, 0, 0, 2.2); cross(12, 0, -7, 8.4, 2.2, 'z'); cross(12, 0, 6.6, 6.6, 2.2, 'z'); cross(3, 0, 5.0, 5.4, 1.9, 'z'); cross(-4.5, -4.6, 0, 5.2, 2.1, 'y'); cross(-14, -4.2, 0, 5.0, 1.5, 'y'); cross(-27, 4.2, 0, 4.6, 1.4, 'y');
+    // pierścienie łączące moduły (bez nich między modułami było widać kosmos) i okrągłe luki dokujące na wolnych końcach
+    for (const x of [-20.25, -7.7, -1.3, 8.3]) B.cyl(D, 1.32, 1.32, 1.3, x, 0, 0, 0, 0, Math.PI / 2).cyl(G, 1.5, 1.5, 0.22, x, 0, 0, 0, 0, Math.PI / 2);
+    for (const [x, z] of [[12, -2.5], [12, 2.7], [3, 2.1]]) B.cyl(D, 1.4, 1.4, 1.6, x, 0, z, Math.PI / 2);
+    for (const [x, y] of [[-4.5, -2.0], [-14, -1.8], [-27, 1.8]]) B.cyl(D, 1.1, 1.1, 1.2, x, y, 0);
+    for (const [z, s] of [[-11.45, -1], [10.15, 1]]) { B.cyl(G, 1.25, 1.25, 0.12, 12, 0, z, Math.PI / 2).cyl(D, 0.78, 0.78, 0.16, 12, 0, z + s * 0.02, Math.PI / 2).add(new THREE.TorusGeometry(1.0, 0.06, 8, 28), '#c9ccd0', 12, 0, z + s * 0.08); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.785; B.box(D, 0.22, 0.22, 0.14, 12 + Math.cos(a) * 1.35, Math.sin(a) * 1.35, z); } }
     // kopułka z oknami
     B.cyl(G, 1.4, 1.1, 0.8, -4.5, -7.7, 0).cyl('#17222e', 1.05, 0.55, 0.6, -4.5, -8.35, 0).cyl('#17222e', 0.5, 0.5, 0.05, -4.5, -8.68, 0); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; B.rod(W, [-4.5 + Math.cos(a) * 1.1, -8.05, Math.sin(a) * 1.1], [-4.5 + Math.cos(a) * 0.56, -8.66, Math.sin(a) * 0.56], 0.06); }
     // statki: Sojuz pod spodem, kapsuła załogowa z przodu
