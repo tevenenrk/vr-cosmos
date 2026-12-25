@@ -119,12 +119,18 @@ void main() {
     float n1 = texture2D(uDet, p / 61.0).g, n2 = texture2D(uDet, p / 9.7 + 0.3).g, n3 = texture2D(uDet, p / 410.0).g;
     float near = 1.0 - smoothstep(0.4, 3.0, px);
     float lum = dot(alb, vec3(0.3, 0.6, 0.1)), veg = smoothstep(1.05, 1.35, alb.g / max(alb.r, 1e-3));
+    float sand = (1.0 - veg) * smoothstep(0.10, 0.19, lum) * (1.0 - built) * (1.0 - smoothstep(6.0, 60.0, px));
+    alb = mix(alb, vec3(0.150, 0.116, 0.076) * (0.86 + 0.28 * n3), sand * 0.9);           // bałtycki piasek: ciepły i jasny, ale nie biały
     vec3 c = alb * (1.0 + (n1 - 0.5) * mix(0.35, 0.8, veg) * (1.0 - forest * 0.6) * (1.0 - smoothstep(2.0, 14.0, px)) + (n2 - 0.5) * 0.9 * near * (0.35 + 0.65 * veg) + (n3 - 0.5) * 0.16);
     c = mix(c, c * mix(vec3(1.18, 1.05, 0.75), vec3(0.85, 1.05, 0.9), n1), veg * 0.5 * (1.0 - smoothstep(3.0, 20.0, px)));
     if (px < 0.6) {                                                  // tuż przed oczami: źdźbła, ziarna piasku, ślady wiatru
       float n4 = texture2D(uDet, p / 2.3).g, n5 = texture2D(uDet, p / 0.71 + 0.5).b, rp = texture2D(uDet, vec2(dot(p, vec2(0.8, 0.6)) / 1.9, dot(p, vec2(-0.6, 0.8)) / 9.0)).g, k = 1.0 - smoothstep(0.06, 0.6, px);
       c *= 1.0 + k * ((n4 - 0.5) * mix(0.35, 1.1, veg) + (n5 - 0.5) * mix(0.30, 1.2, veg) + (rp - 0.5) * 0.55 * (1.0 - veg));
       c = mix(c, c * vec3(1.25, 1.05, 0.7), veg * k * smoothstep(0.55, 0.8, n4) * 0.6);
+      if (sand > 0.05) {                                             // zagłębienia wydeptane w piasku: jedna strona w słońcu, druga w cieniu
+        vec2 s = uSun.xz * 0.05; float h0 = texture2D(uDet, p / 3.1).r + 0.5 * texture2D(uDet, p / 1.27 + 0.4).r, h1 = texture2D(uDet, (p + s) / 3.1).r + 0.5 * texture2D(uDet, (p + s) / 1.27 + 0.4).r;
+        c *= mix(1.0, clamp(1.0 + (h0 - h1) * 2.2, 0.72, 1.18), sand * k);
+      }
     }
     float form = 1.0;
     if (forest > 0.01) {                                             // korony: jaśniejsze od strony Słońca, między nimi ciemno

@@ -41,6 +41,9 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   skały po łukach, fala uderzeniowa kładzie drzewa, a krater ma wał, środkową górkę i stygnące stopione skały; lawa
   płynie w dół po rzeźbie terenu i zastyga; przy zmianie temperatury śnieg i lód rosną od biegunów i gór, trawa żółknie,
   morza parują i odsłaniają dno.
+  Z bliska planeta wygląda jak miejsce: gładka linia brzegu, turkusowe płycizny, fale z pianą i mokry piasek, kępy trawy,
+  świerki i drzewa liściaste kołyszące się na wietrze. Z poziomu ludzika niebo jest błękitne w dzień, czerwone o zachodzie,
+  a nocą widać gwiazdy. Dom, który zasłania śledzonego ludzika, robi się w tym miejscu przezroczysty.
   Ludziki reagują: patrzą na zdarzenie, chowają się w domach, uciekają pod górę przed tsunami, przychodzą
   popatrzeć na start rakiety i machają.
   Mają 35 ruchów (`modes/moves.js`, plik `models/person_moves.bin`): sami z siebie przeciągają się, siadają, tańczą

@@ -395,6 +395,7 @@ export function create(ctx) {
   }
 
   // ---------------------------------------------------------------- kabina (wnętrze stopnia wznoszenia)
+  const CAB_X = 0.46;                                                        // stoisz na miejscu dowódcy: lewe okno jest na wprost
   const cabin = new THREE.Group(); anchor.add(cabin);
   const basic = o => new THREE.MeshBasicMaterial(o);
   // blacha z nitami, przetłoczeniami i miękkim cieniem w rogach (bez tego ściany wyglądają jak szary papier)
@@ -467,7 +468,7 @@ export function create(ctx) {
   {
     const pan = (w, h, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); cabin.add(m); return m; };
     const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.058, 0.007, 10, 40), frameM); ringM.position.set(0, -0.2, -0.592); cabin.add(ringM);
-    pan(0.03, 0.0025, basic({ color: 0xffb020 }), -0.022, -0.2, -0.5455); pan(0.03, 0.0025, basic({ color: 0xffb020 }), 0.022, -0.2, -0.5455); pan(0.004, 0.004, basic({ color: 0xffb020 }), 0, -0.2, -0.5455);
+    pan(0.018, 0.0025, basic({ color: 0xffb020 }), -0.014, -0.2, -0.5455); pan(0.018, 0.0025, basic({ color: 0xffb020 }), 0.014, -0.2, -0.5455); pan(0.004, 0.004, basic({ color: 0xffb020 }), 0, -0.2, -0.5455);
     const lab = keep((() => { const [cv, g] = makeCanvas(256, 96); g.fillStyle = '#23262b'; g.fillRect(0, 0, 256, 96); g.strokeStyle = '#8b9098'; g.lineWidth = 3; g.strokeRect(3, 3, 250, 90); g.fillStyle = '#e8ebef'; g.font = 'bold 34px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText('LUNAR', 128, 42); g.fillText('CONTACT', 128, 80); return canvasTexture(cv); })());
     pan(0.1, 0.0375, basic({ map: lab }), 0, -0.02, -0.612); const l = pan(0.05, 0.05, contactM, 0, 0.035, -0.612); l.geometry = new THREE.CircleGeometry(0.02, 24);
   }
@@ -828,8 +829,8 @@ export function create(ctx) {
     if (inCab) { updateBall(s); contactM.color.setHex(t >= EV.contact && t < 14 ? 0x59b4ff : 0x10203a); }
     lmG.visible = !inCab;
     for (const sc of [scrL, scrR]) sc.frame.visible = inCab;
-    cabin.position.set(0, 0, 0);
-    if (inCab && S.playing && thr > 0.01) { const k = 0.0007 * thr; cabin.position.set((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, (Math.random() - 0.5) * k); }
+    cabin.position.set(CAB_X, 0, 0);
+    if (inCab && S.playing && thr > 0.01) { const k = 0.0007 * thr; cabin.position.set(CAB_X + (Math.random() - 0.5) * k, (Math.random() - 0.5) * k, (Math.random() - 0.5) * k); }
     anchor.updateMatrixWorld(true);
 
     // oko w układzie SL i Księżyca

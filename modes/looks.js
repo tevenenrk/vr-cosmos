@@ -65,8 +65,18 @@ export function coronaTexture() {
   return coronaTex;
 }
 // R – promień gwiazdy; tarcza zasłania środek korony
+// Poświata zwrócona dokładnie do oka: kula z boku pola widzenia ma ją równo dookoła. „R” = część obrazka zajęta przez samą kulę (0 = zwykła poświata)
+export function faceEye(mat, disc = 0) {
+  mat.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('mvPosition.xy += rotatedPosition;', `vec3 feW = normalize(-mvPosition.xyz), feU = normalize(cross(vec3(0.0, 1.0, 0.0), feW)), feV = cross(feW, feU);
+	float feR = ${(disc / 2).toFixed(4)} * scale.x, feD = length(mvPosition.xyz); rotatedPosition *= feR > 0.0 && feD > feR * 1.02 ? feD / sqrt(feD * feD - feR * feR) : 1.0;
+	mvPosition.xyz += feU * rotatedPosition.x + feV * rotatedPosition.y;`);
+  };
+  mat.customProgramCacheKey = () => 'faceEye' + disc;
+  return mat;
+}
 export function makeCorona(R, color = 0xffb04a, opacity = 0.8) {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: coronaTexture(), color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const s = new THREE.Sprite(faceEye(new THREE.SpriteMaterial({ map: coronaTexture(), color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }), 0.36));
   s.scale.setScalar(2 * R / 0.36);
   return s;
 }

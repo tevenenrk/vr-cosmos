@@ -21,8 +21,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createM3Fx } from './modes/m3fx.js';
-import { patchStar, makeCorona, makeBlackHoleMesh, beamMaterial, tailMaterial, fieldLines, tickLooks, patchRing, patchRingShadow, makeStarField } from './modes/looks.js';
+import { createM3Fx, M3_SHELF, M3_FLOOR } from './modes/m3fx.js';
+import { patchStar, makeCorona, faceEye, makeBlackHoleMesh, beamMaterial, tailMaterial, fieldLines, tickLooks, patchRing, patchRingShadow, makeStarField } from './modes/looks.js';
 import { makeBus, makeWhale, makeBurj } from './modes/scale-models.js';
 import { soundOn, setSound } from './modes/sound.js';
 import { createPeoplePlay } from './modes/people-play.js';
@@ -932,9 +932,9 @@ const softGlowTexture = (() => {
 })();
 
 function makeGlowSprite(color, size, opacity = 1, texture = glowTexture) {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({
+  const s = new THREE.Sprite(faceEye(new THREE.SpriteMaterial({
     map: texture, color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
-  }));
+  })));
   s.scale.setScalar(size);
   return s;
 }
@@ -2526,7 +2526,7 @@ function makeProceduralPlanet(R, seed, paletteName, detail, mountain = MODE3_MOU
   const baseHeight = d => noise(d.x * 1.7, d.y * 1.7, d.z * 1.7) * 1.15 - MODE3_SEA_LEVEL + 0.04 * noise(d.x * 9, d.y * 9, d.z * 9, 2);
   const extra = prepare ? prepare(baseHeight) : null;
   const height = extra ? (d => baseHeight(d) + extra.bump(d)) : baseHeight;
-  const radiusAt = h => (h > 0 || !pal.ocean ? 1 + Math.max(h, -0.2) * mountain : 1 + h * 0.03) * R;
+  const radiusAt = h => (h > -M3_SHELF || !pal.ocean ? 1 + Math.max(h, -0.2) * mountain : 1 - M3_SHELF * mountain + (h + M3_SHELF) * M3_FLOOR) * R;
   let geo = new THREE.IcosahedronGeometry(1, detail);
   geo.deleteAttribute('normal'); geo.deleteAttribute('uv');
   geo = mergeVertices(geo);
@@ -2558,7 +2558,11 @@ function makeProceduralPlanet(R, seed, paletteName, detail, mountain = MODE3_MOU
   const group = new THREE.Group();
   group.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 })));
   if (pal.ocean) {
-    const water = new THREE.Mesh(new THREE.IcosahedronGeometry(R, Math.min(detail, 24)), new THREE.MeshStandardMaterial({
+    let wg = new THREE.IcosahedronGeometry(R, Math.min(detail, 40)); wg.deleteAttribute('uv'); wg = mergeVertices(wg);
+    const wp = wg.attributes.position, dep = new Float32Array(wp.count);
+    for (let i = 0; i < wp.count; i++) dep[i] = height(d.fromBufferAttribute(wp, i).normalize());
+    wg.setAttribute('aDep', new THREE.BufferAttribute(dep, 1));
+    const water = new THREE.Mesh(wg, new THREE.MeshStandardMaterial({
       color: pal.ocean, roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.88,
     }));
     group.add(water);
@@ -2625,8 +2629,22 @@ function planFeatures(baseHeight) {
 // Powierzchnia planety: promień gruntu i "czy to woda" w danym kierunku (w układzie planety, skala 1)
 const m3Flags = { dry: false };            // np. 300°C: brak wody (ludziki mogą chodzić po dawnym dnie)
 const m3DynFields = [];                     // zmiany rzeźby terenu ze scenariuszy (góry, krater)
-const m3Trees = { uFig: { value: new THREE.Vector4() }, uEyeL: { value: new THREE.Vector3() }, trunks: null, crowns: null, dirs: [] };
+const m3Trees = { uT: { value: 0 }, uFig: { value: new THREE.Vector4() }, uEyeL: { value: new THREE.Vector3() }, trunks: null, crowns: null, dirs: [] };
 let m3Surface;
+// Korona drzewa: jedna siatka z dwoma kształtami – świerk (piętra gałęzi) i drzewo liściaste (kłębiasta kula); wybiera shader, więc cały las to nadal jedno rysowanie
+function makeCrownGeometry() {
+  const N = 7, spruce = [[0.30, 0.26], [0.12, 0.50], [0.24, 0.48], [0.09, 0.74], [0.17, 0.72], [0.0, 1.14]], leafy = [[0.06, 0.34], [0.27, 0.42], [0.36, 0.62], [0.33, 0.84], [0.20, 1.02], [0.0, 1.08]];
+  const build = (prof, lump) => {
+    const p = [], ix = [];
+    prof.forEach(([r, y], j) => { for (let i = 0; i <= N; i++) { const a = (i % N + (j % 2) * 0.5) / N * Math.PI * 2, k = 1 + lump * Math.sin(a * 3 + j * 2.1); p.push(Math.cos(a) * r * k, y + (lump ? 0.05 * Math.sin(a * 2 + j) * (r > 0 ? 1 : 0) : 0), Math.sin(a) * r * k); } });
+    for (let j = 0; j + 1 < prof.length; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
+  };
+  const g = build(spruce, 0), l = build(leafy, 0.16), n = l.attributes.position.count, ln = l.attributes.normal, col = [];
+  for (let i = 0; i < n; i++) { const v = new THREE.Vector3().fromBufferAttribute(l.attributes.position, i); v.y -= 0.6; v.normalize(); ln.setXYZ(i, v.x, v.y, v.z); const j = Math.floor(i / (N + 1)), s = [0.62, 0.72, 0.9, 0.9, 1.08, 1.2][j]; col.push(s, s, s); }
+  g.setAttribute('aAlt', l.attributes.position); g.setAttribute('aAltN', ln); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return g;
+}
 let m3Proc = null;
 let m3Features = { volcano: null, villages: [] };
 if (!models.smallPlanet) {
@@ -2639,9 +2657,9 @@ if (!models.smallPlanet) {
   // drzewka: pień + korona, po jednej instancji na cały las
   const rnd = seededRandom('trees');
   const trunkGeo = new THREE.CylinderGeometry(0.06, 0.09, 0.4, 5).translate(0, 0.2, 0);
-  const crownGeo = new THREE.ConeGeometry(0.28, 0.75, 7).translate(0, 0.72, 0);
+  const crownGeo = makeCrownGeometry();
   const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.9 }), MODE3_TREE_COUNT);
-  const crowns = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), MODE3_TREE_COUNT);
+  const crowns = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, vertexColors: true }), MODE3_TREE_COUNT);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), col = new THREE.Color();
   let n = 0;
   for (let tries = 0; n < MODE3_TREE_COUNT && tries < MODE3_TREE_COUNT * 30; tries++) {
@@ -2665,7 +2683,13 @@ if (!models.smallPlanet) {
   // drzewo, które zasłania śledzonego ludzika, na chwilę maleje
   for (const m of [trunks.material, crowns.material]) m.onBeforeCompile = sh => {
     sh.uniforms.uFig = m3Trees.uFig; sh.uniforms.uEyeL = m3Trees.uEyeL;
-    sh.vertexShader = 'uniform vec4 uFig; uniform vec3 uEyeL;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    sh.uniforms.uT = m3Trees.uT;
+    const crown = m === crowns.material;
+    if (crown) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = mix(normal, aAltN, leafy);')
+      .replace('void main() {', 'void main() {\n  float leafy = step(0.5, fract(dot(instanceMatrix[3].xyz, vec3(917.3, 533.1, 711.7))));').replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.rgb *= mix(vec3(0.82, 0.95, 0.95), vec3(1.5, 1.25, 0.90), leafy);');
+    sh.vertexShader = 'uniform vec4 uFig; uniform vec3 uEyeL; uniform float uT;\n' + (crown ? 'attribute vec3 aAlt, aAltN;\n' : '') + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  ${crown ? 'transformed = mix(position, aAlt, leafy);' : ''}
+  { float sw = max(position.y - 0.25, 0.0) * 0.055, tp = uT * 1.5 + dot(instanceMatrix[3].xyz, vec3(9.0, 7.0, 11.0)); transformed.x += sw * (sin(tp) + 0.4 * sin(tp * 2.7)); transformed.z += sw * 0.6 * cos(tp * 0.8); }
 #ifdef USE_INSTANCING
   if (uFig.w > 0.0) { vec3 L = uFig.xyz - uEyeL, o = instanceMatrix[3].xyz * 1.012 - uEyeL; float t = dot(o, L) / dot(L, L); if (t < 0.985) transformed *= 0.12 + 0.88 * smoothstep(0.011, 0.024, length(o - L * max(t, 0.0))); }
 #endif`);
@@ -2934,14 +2958,14 @@ function pickFreeMove(rnd = Math.random) {
 
 // kłębiasta chmura: lista brył (podstawa na wysokości 0), pofalowanych szumem, z barwą jaśniejszą ku górze
 function cumulus(rnd, n, size, wide, k, tall = 1) {
-  const out = [], puff = new THREE.IcosahedronGeometry(1, 2), v = new THREE.Vector3(), nn = new THREE.Vector3(), n0 = new THREE.Vector3(), lump = makeNoise3('chmurki' + k);
+  const out = [], puff = new THREE.IcosahedronGeometry(1, 4), v = new THREE.Vector3(), nn = new THREE.Vector3(), n0 = new THREE.Vector3(), lump = makeNoise3('chmurki' + k);
     for (let i = 0; i < n; i++) {                       // kłąb: największe kule w środku, płaska podstawa jak u prawdziwego cumulusa
       const a = i * 2.4, d = Math.sqrt((i + 0.3) / n), r = (0.026 - 0.013 * d) * size * (0.85 + rnd() * 0.35);
       const ox = Math.cos(a) * d * wide, oz = Math.sin(a) * d * wide * 0.62, oy = r * 0.55 + (1 - d) * 0.010 * size * tall * tall;
       const g = puff.clone(), p = g.attributes.position, nr = g.attributes.normal, col = new Float32Array(p.count * 3);
       for (let j = 0; j < p.count; j++) {
         v.fromBufferAttribute(p, j);
-        v.multiplyScalar(r * (1 + 0.22 * (lump(v.x * 2.2 + i * 3, v.y * 2.2 + k, v.z * 2.2, 2) - 0.5) * 2));
+        v.multiplyScalar(r * (1 + 0.22 * (lump(v.x * 2.2 + i * 3, v.y * 2.2 + k, v.z * 2.2, 3) - 0.5) * 2));
         v.x += ox; v.y = v.y * 0.9 + oy; v.z += oz;
         if (v.y < 0) v.y *= 0.2;
         nn.set(v.x / wide, v.y / (0.03 * size), v.z / wide).normalize().lerp(n0.fromBufferAttribute(nr, j), 0.55).normalize();   // wspólne światło całego kłębu
@@ -2974,14 +2998,16 @@ const m3Clouds = new THREE.Group();
 
 // Atmosfera: niebieska poświata wokół planety i lekka mgiełka przy jej krawędzi (kolor zależy od temperatury)
 const m3Atmo = (() => {
-  const shared = { uColor: { value: new THREE.Color(0x6fa8ff) }, uStrength: { value: 1 }, uInside: { value: 0 }, uRim: { value: 1 } };
+  const shared = { uColor: { value: new THREE.Color(0x6fa8ff) }, uStrength: { value: 1 }, uInside: { value: 0 }, uRim: { value: 1 }, uSunW: { value: new THREE.Vector3(0, 1, 0) } };
   const vert = `
 #include <common>
 #include <logdepthbuf_pars_vertex>
-varying vec3 vN;
+uniform vec3 uSunW;
+varying vec3 vN, vUp, vSun;
 varying vec3 vP;
 void main() {
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vUp = -modelViewMatrix[3].xyz; vSun = (viewMatrix * vec4(uSunW, 1.0)).xyz;
   vN = normalize(normalMatrix * normal);
   vP = mv.xyz;
   gl_Position = projectionMatrix * mv;
@@ -2994,14 +3020,21 @@ uniform vec3 uColor;
 uniform float uStrength;
 uniform float uInside;
 uniform float uRim;
-varying vec3 vN;
+varying vec3 vN, vUp, vSun;
 varying vec3 vP;
 void main() {
   #include <logdepthbuf_fragment>
   float d = dot(normalize(vN), normalize(-vP));
   float i;
-  ${back ? `if (uInside > 0.5) i = 0.18 + 0.3 * (1.0 - abs(d));          // z wnętrza: niebo, jaśniejsze przy horyzoncie
-  else i = pow(clamp(-d / 0.42, 0.0, 1.0), 1.6);                        // z zewnątrz: poświata przy krawędzi planety`
+  ${back ? `if (uInside > 0.0) {                                     // z wnętrza: niebo – błękit w dzień, czerwień przy zachodzie, noc z gwiazdami
+    vec3 V = normalize(vP), U = normalize(vUp), S = normalize(vSun);
+    float el = dot(V, U), s = dot(S, U), c = max(dot(V, S), 0.0), day = smoothstep(-0.24, 0.16, s);
+    vec3 sky = mix(vec3(0.60, 0.79, 0.97), vec3(0.16, 0.38, 0.80), pow(clamp(el + 0.10, 0.0, 1.0), 0.6)) * (0.03 + 0.97 * day);
+    sky += vec3(1.0, 0.40, 0.12) * exp(-s * s / 0.03) * exp(-max(el + 0.1, 0.0) * 4.5) * (0.12 + 0.75 * c * c);
+    sky += vec3(1.0, 0.88, 0.66) * (0.30 * pow(c, 24.0) + 0.35 * pow(c, 220.0)) * smoothstep(-0.2, 0.1, s);
+    gl_FragColor = vec4(sky * uColor / vec3(0.159, 0.392, 1.0) * uStrength * uInside, 1.0); return;
+  }
+  i = pow(clamp(-d / 0.42, 0.0, 1.0), 1.6);                        // z zewnątrz: poświata przy krawędzi planety`
     : `i = pow(clamp(1.0 - d, 0.0, 1.0), 3.0) * 0.55 * uRim;                      // mgiełka przy krawędzi; z bliska znika (nie zasłania domów)`}
   gl_FragColor = vec4(uColor * i * uStrength, 1.0);
 }`;
@@ -3023,12 +3056,19 @@ function m3SetAtmosphere(T, color = null, strength = null) {
   m3Atmo.goal.color.setHex(color ?? a[0]);
   m3Atmo.goal.strength = strength ?? a[1];
 }
+let m3Night = 0;
 function m3UpdateAtmosphere(dt) {
   const k = Math.min(1, dt * 1.2), sh = m3Atmo.shared;
   sh.uColor.value.lerp(m3Atmo.goal.color, k);
   sh.uStrength.value += (m3Atmo.goal.strength - sh.uStrength.value) * k;
   const eyeR = eyePos.distanceTo(m3Planet.position) / (M3_R * m3Planet.scale.x);
-  sh.uInside.value = eyeR < 1.1 ? 1 : 0;
+  const inK = sh.uInside.value = 1 - THREE.MathUtils.smoothstep(eyeR, 1.06, 1.1);
+  m3Atmo.halo.scale.setScalar(inK > 0 ? 1.09 : 1);                    // z ziemi niebo jest nad chmurami
+  m3Helio.getWorldPosition(sh.uSunW.value); m3Planet.getWorldPosition(_v1);
+  _v2.copy(sh.uSunW.value).sub(_v1).normalize(); _v1.subVectors(eyePos, _v1).normalize();
+  stars.material.color.setScalar(1 - inK * THREE.MathUtils.smoothstep(_v1.dot(_v2), -0.30, -0.04) * Math.min(1, sh.uStrength.value));   // w dzień gwiazd nie widać
+  const nightK = inK * (1 - THREE.MathUtils.smoothstep(_v1.dot(_v2), -0.28, 0.12));       // noc widziana z ziemi: ciemniej i chłodniej
+  const amb = mode3Group.children[0]; amb.intensity = MODE3_AMBIENT * (1 - 0.55 * nightK); amb.color.setRGB(1 - 0.35 * nightK, 1 - 0.18 * nightK, 1); m3Night = nightK; m3Clouds.children[0].material.emissiveIntensity = 1 - 0.8 * nightK;
   sh.uRim.value = THREE.MathUtils.smoothstep(eyeR, 1.12, 1.6);
 }
 
@@ -3234,6 +3274,24 @@ function updateMode3World(dt) {
 
 // Modele z teksturą na planecie: budynki, auta, samoloty (raz, przy pierwszym wejściu w Tryb 3)
 let m3AssetsStarted = false;
+// Dom między okiem a śledzonym ludzikiem robi się w tym miejscu przezroczysty (kamera nigdy nie patrzy w ścianę)
+function m3SeeThrough(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uFig = m3Trees.uFig; sh.uniforms.uEyeL = m3Trees.uEyeL;
+    sh.vertexShader = 'varying vec3 vPl;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  vPl = (instanceMatrix * vec4(position, 1.0)).xyz;
+#endif`);
+    sh.fragmentShader = 'uniform vec4 uFig; uniform vec3 uEyeL; varying vec3 vPl;\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (uFig.w > 0.0) {
+    vec3 L = uFig.xyz - uEyeL, o = vPl - uEyeL; float t = dot(o, L) / dot(L, L), q = length(o - L * clamp(t, 0.0, 1.0));
+    float n = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (t < 0.93 && q < mix(0.030, 0.0085, clamp(t, 0.0, 1.0)) * (0.80 + 0.20 * n)) discard;
+  }`);
+  };
+  mat.customProgramCacheKey = () => 'm3house'; mat.side = THREE.DoubleSide; mat.needsUpdate = true;
+  return mat;
+}
 async function loadMode3Assets() {
   if (m3AssetsStarted || !m3Proc) return;
   m3AssetsStarted = true;
@@ -3243,7 +3301,7 @@ async function loadMode3Assets() {
     const col = new THREE.Color(), rnd = seededRandom('tint');
     names.forEach((name, j) => {
       const list = m3Extras.buildings.filter(b => b.name === name);
-      const mesh = new THREE.InstancedMesh(built[j].geo, built[j].mat, list.length);
+      const mesh = new THREE.InstancedMesh(built[j].geo, m3SeeThrough(built[j].mat), list.length);
       list.forEach((b, i) => { mesh.setMatrixAt(i, b.m); mesh.setColorAt(i, col.setScalar(0.88 + rnd() * 0.12)); });   // drobne różnice odcienia
       m3Planet.add(mesh);
     });
@@ -3421,6 +3479,7 @@ function updateM3Look(dt) {
     m3Drive.mark = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd23c, transparent: true, opacity: 0.92 })); mode3Group.add(m3Drive.mark);
   }
   m3Trees.uFig.value.w = state.follow ? 1 : 0;
+  m3Trees.uT.value += dt;
   if (state.follow) { const F = state.follow, r = F.r + MODE3_PERSON_HEIGHT_M * 0.5; m3Trees.uFig.value.set(F.p.x * r, F.p.y * r, F.p.z * r, 1); m3Trees.uEyeL.value.copy(eyePos).applyMatrix4(_m3.copy(m3Planet.matrixWorld).invert()); }
   const m = m3Drive.mark, free = !state.follow && !state.m3Ride && models.person;
   if (free && (m3Drive.lookT -= dt) <= 0) { m3Drive.lookT = 0.12; const r = m3LookRay(); m3Drive.look = pickPerson(r.origin.clone(), r.direction.clone()); }
@@ -6649,10 +6708,18 @@ async function journeyLoadEarth() {
     });
   } catch (e) { console.error(e); }
 }
+// Jak renderer.compileAsync, ale wyjście z trybu w trakcie (materiały już zwolnione) niczego nie psuje
+function compileSoon(root) {
+  const mats = renderer.compile(root, camera, scene), wait = renderer.extensions.has('KHR_parallel_shader_compile');
+  return new Promise(done => {
+    const check = () => { for (const m of mats) { const pr = renderer.properties.get(m).currentProgram; if (!pr || pr.isReady()) mats.delete(m); } if (mats.size) setTimeout(check, 10); else done(); };
+    if (wait) check(); else setTimeout(check, 10);
+  });
+}
 // Narysuj coś raz „na próbę” w obrazku 4 × 4 piksele: programy, siatki i tekstury trafiają do karty graficznej od razu
 let warmRT = null;
 function warmRender(roots, alt = null) {
-  if (!warmRT) { warmRT = new THREE.WebGLRenderTarget(4, 4, { samples: 4 }); warmRT.texture.colorSpace = renderer.outputColorSpace; warmRT.isXRRenderTarget = true; }   // te same programy co na ekranie
+  if (!warmRT) { warmRT = new THREE.WebGLRenderTarget(4, 4, { samples: 4 }); warmRT.texture.colorSpace = renderer.outputColorSpace; warmRT.texture.internalFormat = 'RGBA8'; warmRT.isXRRenderTarget = true; }   // te same programy co na ekranie
   const vis = [], cul = [], top = new Set();
   for (const root of roots) { let q = root; while (q.parent && q.parent !== scene) { if (!q.visible) { vis.push([q, false]); q.visible = true; } q = q.parent; } top.add(q); if (!q.visible) { vis.push([q, false]); q.visible = true; }
     root.traverse(o => { if (!o.visible) { vis.push([o, false]); o.visible = true; } if (o.frustumCulled) { cul.push(o); o.frustumCulled = false; } }); }
@@ -6674,7 +6741,7 @@ function journeyWarm() {
   const step = () => { if (state.mode !== 10) return; for (const t0 = performance.now(); list.length && performance.now() - t0 < 2;) { const t = list.pop(); if (t.image) renderer.initTexture(t); } if (list.length) setTimeout(step, 14); };
   step();
   const go = () => { if (state.mode !== 10) return; const W = journey.world; warmRender([mode7Group, mode5Group], W && (on => { W.shell.material = W.earth.materials[on ? 0 : 1]; })); journey.warm = true; };
-  loadCosmosTextures().then(() => renderer.compileAsync(mode7Group, camera, scene)).then(() => renderer.compileAsync(mode5Group, camera, scene)).then(go).catch(e => { console.warn(e); });
+  loadCosmosTextures().then(() => compileSoon(mode7Group)).then(() => compileSoon(mode5Group)).then(go).catch(e => { console.warn(e); });
 }
 function journeyFreeEarth() {
   const J = journey, W = J.world;
@@ -8721,7 +8788,7 @@ const _c1 = new THREE.Color();
 function histPrepare() {
   for (const ch of HIST) if (!ch.g) { ch.g = new THREE.Group(); ch.g.visible = false; hist.root.add(ch.g); if (ch.build) ch.build(ch.g); }
   const go = () => { if (state.mode === 12) warmRender([mode12Group]); };
-  renderer.compileAsync(mode12Group, camera, scene).then(go).catch(e => { console.warn(e); });
+  compileSoon(mode12Group).then(go).catch(e => { console.warn(e); });
 }
 function layoutMode12() {
   const fwd = horizontalForward();
@@ -10557,7 +10624,7 @@ function setMode(mode) {
   if (mode === 5) jCosmosReset();                        // w przestrzeni międzygalaktycznej nie ma pobliskich gwiazd
   if (prev && prev !== mode) freeMode(prev, mode);
   if (mode === 0 && state.menuHidden) setMenuHidden(false);   // w menu głównym panel zawsze widoczny
-  if (mode === 3) loadMode3Assets();
+  if (mode === 3) { loadMode3Assets(); m3WorldInit(); }
   if (mode === 6) setTimeout(loadScaleAssets, 0);      // po ułożeniu trybu (najpierw obiekty najbliżej środka)
   if (mode === 12) histPrepare();
   if (mode === 10) loadJourneyAssets();
@@ -11359,7 +11426,7 @@ renderer.setAnimationLoop((time, frame) => {
     updateM3Look(dt);
     updateM3World(dt);
     updateMode3World(dt);
-    updateHeadlight(mode3Light);
+    updateHeadlight(mode3Light); mode3Light.intensity = 0.55 * (1 - 0.6 * m3Night);
   } else if (state.mode === 5) {
     updateMode5Pinch();
     updateGalaxies(dt);
