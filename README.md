@@ -249,7 +249,8 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
 **Dźwięk** (silniki, wiatr, oddech w skafandrze, muzyka do tańca) jest liczony w kodzie, bez plików. Jeden wspólny
 włącznik: przycisk **Dźwięk** w menu głównym (zapamiętywany).
 
-Ziemia w Trybach 1–12 to model 3D z teksturą (`models/earth.glb`). W Trybach 13–15, 19 i 20 Ziemia jest liczona w shaderze
+Ziemia i Mars oglądane jako kule (Tryby 1–8) to prawdziwe mapy z satelitów i sond (`modes/globe.js`): kontynenty, góry
+z wysokości zmierzonych laserem i radarem, chmury z cieniami, światła miast po nocnej stronie i poświata atmosfery. W Trybach 13–15, 19 i 20 Ziemia jest liczona w shaderze
 (kula + atmosfera, zdjęcia NASA) – dzięki temu wygląda dobrze i z wyrzutni, i z orbity.
 
 ---

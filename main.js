@@ -22,6 +22,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createM3Fx, M3_SHELF, M3_FLOOR } from './modes/m3fx.js';
+import { makeGlobe, loadGlobe, hook as hookGlobe } from './modes/globe.js';
 import { patchStar, makeCorona, faceEye, makeBlackHoleMesh, beamMaterial, tailMaterial, fieldLines, tickLooks, patchRing, patchRingShadow, makeStarField } from './modes/looks.js';
 import { makeBus, makeWhale, makeBurj } from './modes/scale-models.js';
 import { soundOn, setSound } from './modes/sound.js';
@@ -221,7 +222,6 @@ const MODE3_PULL_GAP_M = 0.15;         // planeta przyciągnięta promieniem zat
 //  Jeśli pliku nie ma, aplikacja używa prostych kształtów z kodu.
 const MODEL_PATH = 'models/';
 const MODEL_FILES = {
-  earth: 'earth.glb',               // Ziemia z teksturą – używana we wszystkich trybach
   ...(MODE3_USE_MODEL_PLANET_FILE ? { smallPlanet: 'small_planet.glb' } : {}),   // planeta Trybu 3 z pliku (opcjonalnie)
   person: 'person.glb',             // ludzik ze szkieletem i animacją chodu (Tryb 3 i Tryb 6)
 };
@@ -718,30 +718,6 @@ const models = {};
 const personMoves = models.person ? await loadPersonMoves(MODEL_PATH + 'person_moves.bin').catch(e => { console.warn('[modele] person_moves.bin', e); return null; }) : null;
 if (loadingEl) loadingEl.style.display = 'none';
 
-// Promień modelu (największe odchylenie od środka) – do normalizacji rozmiaru
-function modelRadius(root) {
-  const box = new THREE.Box3().setFromObject(root);
-  return Math.max(...box.min.toArray().map(Math.abs), ...box.max.toArray().map(Math.abs));
-}
-const earthModelRadius = models.earth ? modelRadius(models.earth.scene) : 1;
-
-// Ziemia z modelu: kopia z własnymi materiałami (żeby można było ją przyciąć nożem)
-function buildEarthModel(R, clip = null) {
-  const group = new THREE.Group();
-  const m = models.earth.scene.clone(true);
-  const materials = [];
-  m.traverse(o => {
-    if (!o.isMesh) return;
-    o.material = o.material.clone();
-    o.material.clippingPlanes = clip;
-    o.frustumCulled = false;
-    materials.push(o.material);
-  });
-  m.scale.setScalar(R / earthModelRadius);
-  group.add(m);
-  return { group, materials };
-}
-
 // =====================================================================
 //  TEKSTURY POMOCNICZE (generowane w kodzie)
 // =====================================================================
@@ -971,6 +947,7 @@ function cloneWithTexture(material) {
   const c = material.clone();
   c.onBeforeCompile = material.onBeforeCompile; c.customProgramCacheKey = material.customProgramCacheKey;   // clone() tego nie kopiuje
   for (const e of fileTextures.values()) if (e.materials.has(material)) useTextureFile(c, e.name);
+  if (material.userData.globe) hookGlobe(c, material.userData.globe);
   return c;
 }
 function forgetMaterial(material) {
@@ -1241,8 +1218,8 @@ for (const def of BODIES) {
   b.pivot.rotation.z = def.tilt * DEG;
   systemGroup.add(b.pivot);
 
-  b.mesh = (def.id === 'earth' && models.earth)
-    ? buildEarthModel(1).group                                  // Ziemia z modelu 3D
+  b.mesh = def.id === 'earth' || def.id === 'mars'
+    ? makeGlobe(def.id, 1).group                               // prawdziwa mapa Ziemi i Marsa (modes/globe.js)
     : new THREE.Mesh(sphereGeometry, makePlanetMaterial(def));
   b.mesh.scale.setScalar(b.radiusUnits);
   b.mesh.visible = false;
@@ -1738,8 +1715,8 @@ function zoomSystemAround(pivot, factor, keepTrack = false) {
 // =====================================================================
 function buildVisual(def, R, clipPlane = null) {
   const clip = clipPlane ? [clipPlane] : null;
-  if (def.id === 'earth' && models.earth) {
-    const v = buildEarthModel(R, clip);
+  if (def.id === 'earth' || def.id === 'mars') {
+    const v = makeGlobe(def.id, R, clip);
     v.group.rotation.z = (def.tilt || 0) * DEG;
     return v;
   }
@@ -6008,8 +5985,7 @@ const SCALE_BUILDERS = {
     return g;
   },
   earth() {
-    const def = BODIES.find(b => b.id === 'earth');
-    const v = models.earth ? buildEarthModel(0.5) : buildPlanetVisual(def, 0.5, null);
+    const v = makeGlobe('earth', 0.5);
     v.group.position.y = 0.5;
     v.group.rotation.z = 23.44 * DEG;
     const g = new THREE.Group();
@@ -11468,6 +11444,7 @@ renderer.setAnimationLoop((time, frame) => {
 
 resetSystem();
 setMode(0);
+loadGlobe('earth').then(() => loadGlobe('mars'));        // mapy Ziemi i Marsa wczytują się w tle (do tego czasu gładkie kule)
 
 // Dostęp do obiektów z konsoli przeglądarki (pomocne przy debugowaniu)
 window.solar = {

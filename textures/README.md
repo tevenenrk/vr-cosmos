@@ -8,7 +8,8 @@ Jeśli któregoś pliku brakuje, aplikacja działa dalej i używa prostej, kolor
 | `2k_sun.jpg` | Słońce | zrobiona w kodzie: ziarnistość i grupy plam (układ plam wymyślony) |
 | `2k_mercury.jpg` | Merkury | MESSENGER, NASA/JHUAPL/USGS; barwy przygaszone z mapy o wzmocnionych kolorach |
 | `2k_venus_surface.jpg` | Wenus (powierzchnia) | z modelu `wenus.glb` |
-| `2k_mars.jpg`, `2k_jupiter.jpg`, `2k_neptune.jpg` | Mars, Jowisz, Neptun | z modeli `.glb` |
+| `2k_mars.jpg` | Mars (Tryb 18, z daleka) | zmniejszona mapa z `mars/globe_mars.webp` |
+| `2k_jupiter.jpg`, `2k_neptune.jpg` | Jowisz, Neptun | z modeli `.glb` |
 | `2k_moon.jpg` (4096×2048) | Księżyc | z modelu `ksiezyc.glb` |
 | `2k_saturn.jpg`, `2k_uranus.jpg` | Saturn, Uran | zrobione w kodzie: pasy w prawdziwych barwach, drobne szczegóły wymyślone |
 | `2k_saturn_ring_alpha.png` | pierścienie Saturna | zrobione w kodzie z prawdziwych odległości (pierścienie C, B, A, F, przerwy Cassiniego i Enckego) |
@@ -25,9 +26,8 @@ Mapy pochodzą z USGS Astrogeology i zostały zmniejszone do 2048×1024 albo 102
   (np. południe Plutona, północ Trytona). Te miejsca są wypełnione wymyśloną, pasującą powierzchnią.
 
 ## Tekstury z modeli 3D (już w repozytorium)
-Księżyc, Wenus, Mars, Jowisz i Neptun mają tekstury przeliczone z modeli `.glb` (model ma własny rozkład tekstury,
+Księżyc, Wenus, Jowisz i Neptun mają tekstury przeliczone z modeli `.glb` (model ma własny rozkład tekstury,
 więc kolor każdego punktu kuli został przepisany na zwykłą mapę równokątną 2:1, jak w pozostałych plikach).
-Mars w modelu ma biegun wzdłuż osi X – przy przeliczaniu kula została obrócona tak, żeby czapy polarne były u góry i u dołu.
 
 ## Chcesz inną teksturę?
 Podmień plik na własny o tej samej nazwie (mapa równokątna 2:1). Gotowe mapy planet ma np. Solar System Scope
@@ -37,6 +37,14 @@ chmury, pobierz stamtąd `2k_venus_atmosphere.jpg` i wpisz tę nazwę w tablicy 
 ## Jak wrzucić pliki na GitHub (bez wiersza poleceń)
 Otwórz repozytorium na github.com, wejdź do folderu `textures`, kliknij **Add file → Upload files**,
 przeciągnij pliki i kliknij **Commit changes** (na tej samej gałęzi, z której działa GitHub Pages).
+
+## Ziemia i Mars jako kule (`modes/globe.js`)
+| Plik | Zawartość | Źródło |
+|---|---|---|
+| `earth/globe_day.webp` | kolor Ziemi 4096×2048, alfa = chmury | NASA Blue Marble (październik, z pakietu npm `three-globe`, domena publiczna), barwy lekko ożywione, morza przemalowane; chmury z `earth_cloud8k_*`, nad Azją z Solar System Scope (CC BY 4.0) |
+| `earth/globe_relief.jpg` | R, G = pochylenie terenu (góry przesadzone ok. 9×), B = woda / ląd / światła miast | wysokości: Terrain Tiles na AWS (SRTM, GMTED i inne); reszta z `earth_aux_4k.jpg` |
+| `mars/globe_mars.webp` | kolor Marsa 4096×2048, alfa = cienkie chmury (wymyślone, tam gdzie bywają naprawdę) | mozaika Viking, NASA/JPL/USGS (domena publiczna); sztucznie niebieskie ciemne miejsca zmienione na naturalne barwy |
+| `mars/globe_mars_relief.jpg` | R, G = pochylenie terenu | wysokości z lasera MOLA (Mars Global Surveyor), NASA/USGS |
 
 ## Ziemia z bliska – folder `earth/` (Tryby 13–15, już w repozytorium)
 | Plik | Zawartość | Źródło |
