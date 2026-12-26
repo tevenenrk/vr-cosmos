@@ -11,7 +11,7 @@ import { $t, LOCALE } from '../lang/lang.js';
 import * as THREE from 'three';
 import { createSound, soundOn, setSound } from './sound.js';
 import { createEarth, REGIONS, ecef, enu, sunDir, sunTransmittance, R_EARTH, SUN_I } from './earth.js';
-import { computeFlight, LAUNCH, T_START, T_END, T_ORB, OMEGA_E, STEER } from './rocket-flight.js';
+import { computeFlight, LAUNCH, ROCKET, T_START, T_END, T_ORB, OMEGA_E, STEER } from './rocket-flight.js';
 import { mulberry } from './pad-ground.js';
 import { createKolobrzeg, SEA_Y, PIER, PIER_H } from './kolobrzeg.js';
 import { createCumulus } from './cumulus.js';
@@ -23,7 +23,7 @@ const SPEEDS = [0.25, 0.5, 1, 2, 5, 10, 30, 100];
 const SPEED_LABELS = ['×¼', '×½', '×1', '×2', '×5', '×10', '×30', '×100'];
 const MOUNT_H = 6;                         // wysokość stołu startowego (podstawa silników nad płytą) [m]
 const EYE_Y = 64.8;                        // oczy w kapsule (od podstawy silników) [m]
-const SKY_DAY = { elev: 38, az: 128, exposure: 1.05 };
+const SKY_DAY = { elev: 49, az: 160, exposure: 1.05 };      // tuż przed południem: dzień jest wtedy nad Karaibami, Indiami, Iranem i Europą
 const SKY_DUSK = { elev: -6.5, az: 292, exposure: 3.2 };
 
 // --- drobne działania na wektorach [x, y, z] (liczby JS = podwójna precyzja) ---
@@ -61,11 +61,11 @@ export function create(ctx) {
   for (const r of rows) { if (r.r - R_EARTH > 100000) { t100 = r.t; break; } }
   const sAtSeco = sample(EV.SECO);
 
-  // pierwszy stopień po rozdzieleniu: obrót, odpalenie silników z powrotem (jak przy powrocie na lądowisko), potem spadanie
+  // pierwszy stopień po rozdzieleniu: obrót, odpalenie silników z powrotem (hamowanie przed lądowaniem na barce), potem spadanie
   const booster = (() => {
     const s0 = sample(EV.SEP), out = [];
-    let r = s0.r, th = s0.th, vr = s0.vr - 1.0 * Math.sin(s0.phi), vt = s0.vt - 1.0 * Math.cos(s0.phi), m = 25600 + 34000, t = EV.SEP;
-    const dt = 0.05, MU = 3.986004418e14, tb0 = EV.SEP + 24, tb1 = EV.SEP + 66;
+    let r = s0.r, th = s0.th, vr = s0.vr - 1.0 * Math.sin(s0.phi), vt = s0.vt - 1.0 * Math.cos(s0.phi), m = ROCKET.s1.dry + ROCKET.s1.reserve, t = EV.SEP;
+    const dt = 0.05, MU = 3.986004418e14, tb0 = EV.SEP + 24, tb1 = EV.SEP + 41;
     const phiAt = tt => {
       if (tt < EV.SEP + 5) return s0.phi;
       if (tt < EV.SEP + 21) return s0.phi + (170 * DEG - s0.phi) * smooth(EV.SEP + 5, EV.SEP + 21, tt);
@@ -135,7 +135,7 @@ export function create(ctx) {
   const group = new THREE.Group(); group.name = 'mode15';
   const anchor = new THREE.Group(); group.add(anchor);
   const world = new THREE.Group(); world.matrixAutoUpdate = false; anchor.add(world);
-  const earth = createEarth({ renderer, region: REGIONS.europa, fine: REGIONS.pomorze, clear: { lat: LAUNCH.lat, lon: LAUNCH.lon, radiusKm: 28 } });
+  const earth = createEarth({ renderer, clear: { lat: LAUNCH.lat, lon: LAUNCH.lon, radiusKm: 28 } });
   group.add(earth.mesh);
   const disposables = [];
   const keep = x => { disposables.push(x); return x; };
@@ -417,32 +417,51 @@ void main() {
   const kPa = fmt(EV.maxQkPa, 0);
   // gdzie jesteśmy: szerokość i długość geograficzna pod rakietą
   const under = t => { const u = rocketAt(t).upE; return [Math.asin(u[2]) / DEG, Math.atan2(u[1], u[0]) / DEG]; };
-  const when = (lon, from = 3000) => { for (let t = from; t < T_END; t += 4) { const l = under(t)[1]; if (l > lon && l < lon + 12) return t; } return T_END - 60; };
-  const tEur = when(-24), tIre = when(-10), tDe = when(7), tPl = when(14.4), tUa = when(24.5);
+  const when = (lon, from) => { for (let t = from; t < T_END; t += 4) { const d = ((lon - under(t)[1]) % 360 + 360) % 360; if (d < 12) return t; } return T_END - 60; };      // lecimy na zachód: długość maleje
+  const tKar = when(-60, 900), tKol = when(-72, tKar), tPac = when(-90, tKol), tNZ = when(178, tPac), tAu = when(134, tNZ), tInd = when(108, tAu), tIn = when(82, tInd), tIr = when(63, tIn), tKa = when(47, tIr), tUa = when(33, tKa), tPl = when(23.5, tUa), tBa = when(14.5, tPl), tEur = tKa;
   const EVENTS = [
     { t: -10, title: $t('Odliczanie'), text: $t('Załoga zapięta, rękaw odsunięty. Za chwilę zapłon 9 silników.') },
     { t: -3, title: $t('Zapłon silników'), text: $t('Silniki ruszają 3 s przed startem – zaczepy trzymają rakietę, aż komputer sprawdzi ciąg.') },
     { t: 0, bar: $t('Start'), title: $t('START!'), text: $t('Ciąg 7,6 MN jest większy niż ciężar rakiety (5,5 MN) – więc rusza w górę.') },
-    { t: STEER.tVert, title: $t('Obrót na kurs'), text: $t('Po minięciu wieży rakieta lekko się pochyla; dalej skręca sama – „zakręt grawitacyjny”.') },
+    { t: STEER.tVert, title: $t('Obrót na kurs'), text: $t('Po minięciu wieży rakieta pochyla się na zachód. Ziemia kręci się w drugą stronę, więc nie pomaga – trzeba spalić więcej paliwa.') },
     { t: tMach, mark: 1, title: $t('Prędkość dźwięku'), text: $t('Rakieta przebija barierę dźwięku – czasem otacza ją obłok kondensacji.') },
     { t: EV.maxQ, bar: 'Max Q', title: 'Max Q', text: $t`Największy nacisk powietrza na rakietę (ok. ${kPa} kPa). Silniki zdławione do 72%.` },
     { t: STEER.qT1, title: $t('Pełny ciąg'), text: $t('Powietrze rzednie – silniki wracają na 100%. Spaliny rozszerzają się coraz bardziej.') },
     { t: EV.MECO, bar: 'MECO', title: $t('MECO – wyłączenie 1. stopnia'), text: $t('Silniki gasną na wysokości ok. 78 km. Przez kilka sekund jesteś w nieważkości.') },
-    { t: EV.SEP, title: $t('Rozdzielenie stopni'), text: $t('Pierwszy stopień odpada, obraca się i odpala silniki, żeby wrócić na Ziemię.') },
+    { t: EV.SEP, title: $t('Rozdzielenie stopni'), text: $t('Pierwszy stopień odpada, obraca się i odpala silniki, żeby wyhamować i wylądować na barce.') },
     { t: EV.SES, mark: 1, title: $t('Zapłon drugiego stopnia'), text: $t('Jeden silnik z ogromną dyszą do pracy w próżni. Spaliny rozlewają się szeroko.') },
     { t: t100, mark: 1, title: $t('Granica kosmosu'), text: $t('Linia Kármána – 100 km nad Ziemią. Niebo jest czarne, widać krzywiznę Ziemi.') },
-    { t: EV.SECO, bar: 'SECO', title: $t('SECO – jesteś na orbicie!'), text: $t('Prędkość 7,8 km/s (28 000 km/h) – okrążenie Ziemi trwa ok. 89 minut.') },
-    { t: T_ORB, mark: 1, title: $t('Lot dookoła Ziemi'), text: $t('Silniki milczą. Przyspiesz czas (×30, ×100) – za półtorej godziny wrócisz nad Europę.') },
-    { t: tEur, bar: $t('Europa'), title: $t('Zbliża się Europa'), text: $t('Przed Tobą Atlantyk i zachodni brzeg Europy. Od startu minęło prawie całe okrążenie.') },
-    { t: tIre, title: $t('Irlandia i Wielka Brytania'), text: $t('Wyspy Brytyjskie mijasz w dwie minuty – lecisz 7,8 km w każdej sekundzie.') },
-    { t: tDe, title: $t('Niemcy'), text: $t('W dole Holandia i Niemcy. Na północy widać Danię i Bałtyk.') },
-    { t: tPl, bar: $t('Polska'), title: $t('Jesteś nad Polską!'), text: $t('Kołobrzeg jest teraz na północ od Ciebie. Podczas okrążenia Ziemia obróciła się o 24°, więc tor wypada bardziej na południe.') },
-    { t: tUa, title: $t('Ukraina'), text: $t('Europa zostaje w tyle. Możesz przejść do trybu „Orbita” i oglądać Ziemię dalej.') },
+    { t: EV.SECO, bar: 'SECO', title: $t('SECO – jesteś na orbicie!'), text: $t('Mijasz Ziemię z prędkością 8 km/s (29 000 km/h). Pełne okrążenie trwa ok. 89 minut.') },
+    { t: T_ORB, mark: 1, title: $t('Lot dookoła Ziemi'), text: $t('Silniki milczą. Przyspiesz czas (×30, ×100) – za półtorej godziny wrócisz nad Polskę od wschodu.') },
+    { t: tKar, bar: $t('Karaiby'), title: $t('Karaiby'), text: $t('Atlantyk przeleciany w kwadrans. W dole łuk małych wysp, a wokół nich turkusowe płycizny.') },
+    { t: tKol, title: $t('Kolumbia i Ekwador'), text: $t('Ameryka Południowa: zielona dżungla i ośnieżone Andy. Za chwilę przetniesz równik.') },
+    { t: tPac, title: $t('Pacyfik'), text: $t('Największy ocean Ziemi. Przez ok. 20 minut nie zobaczysz tu prawie żadnego lądu.') },
+    { t: tNZ, mark: 1, title: $t('Na południe od Nowej Zelandii'), text: $t('To najdalej na południe wysunięty kawałek trasy: 54° szerokości południowej. Niżej jest już tylko Antarktyda.') },
+    { t: tAu, bar: $t('Australia'), title: $t('Australia'), text: $t('Jest tu teraz noc. Mijasz południowy brzeg Australii i światła miasta Perth.') },
+    { t: tInd, title: $t('Ocean Indyjski'), text: $t('Lecisz z powrotem na północ. Po prawej zostają wyspy Indonezji: Jawa i Sumatra.') },
+    { t: tIn, bar: $t('Indie'), title: $t('Sri Lanka i Indie'), text: $t('Całe Indie, od południowego cypla po Bombaj, mijasz w niecałe pięć minut. Daleko po prawej Himalaje.') },
+    { t: tIr, title: $t('Pakistan i Iran'), text: $t('Pustynie, słone jeziora i pofałdowane góry Zagros. Po lewej Zatoka Perska.') },
+    { t: tKa, title: $t('Morze Kaspijskie i Kaukaz'), text: $t('Po prawej Morze Kaspijskie, przed Tobą ośnieżony Kaukaz, a za nim Morze Czarne.') },
+    { t: tUa, title: $t('Ukraina'), text: $t('Mozaika wielkich pól i szeroki Dniepr. Po lewej Karpaty, a dalej już Polska.') },
+    { t: tPl, bar: $t('Polska'), title: $t('Jesteś nad Polską!'), text: $t('Wracasz od wschodu, choć wystartowałeś na zachód – Ziemia jest okrągła! Całą Polskę mijasz w półtorej minuty.') },
+    { t: tBa, title: $t('Koniec okrążenia'), text: $t('Kołobrzeg jest teraz ok. 230 km na północ od Ciebie. Możesz przejść do trybu „Orbita” i oglądać Ziemię dalej.') },
   ];
+  // Lot na zachód o zmierzchu dogania Słońce: widać, jak wschodzi na zachodzie
+  { const sd = sunDir(LAUNCH.lat, LAUNCH.lon, SKY_DUSK.elev, SKY_DUSK.az); let t = 60; for (; t < 900; t += 2) { const b = rocketAt(t); if (Math.asin(vdot(b.upE, spin(sd, Math.max(0, t - 400)))) > -Math.acos(R_EARTH / (R_EARTH + Math.max(0, b.h)))) break; }
+    EVENTS.push({ t: t + 6, dusk: true, title: $t('Słońce wschodzi na zachodzie!'), text: $t('Lecisz na zachód szybciej, niż obraca się Ziemia, więc doganiasz Słońce. Zachód zamienia się we wschód.') }); EVENTS.sort((a, b) => a.t - b.t); }
+  // Dokładne mapy wzdłuż trasy: na zmianę w dwóch miejscach karty graficznej; każda wczytuje się, gdy jest jeszcze za horyzontem
+  const CHAIN = ['pomorze', 'europa', 'atlantic', 'karaiby', 'pacyfik', 'pacyfikpd', 'nowazelandia', 'australia', 'indyjski', 'indie', 'iran', 'europa', 'pomorze'].map(k => REGIONS[k]);
+  const chainT = (() => {
+    const over = (rg, t, m) => { const [la, lo] = under(t), x = ((lo - rg.lon0 + m) % 360 + 360) % 360, c = Math.max(0.3, Math.cos(la * DEG)); return la > rg.lat0 - m && la < rg.lat1 + m && ((x - m + m / c) % 360 + 360) % 360 < rg.lon1 - rg.lon0 + 2 * m / c; };
+    const out = [T_START - 1, T_START - 1]; let t = 0;
+    for (let i = 2; i < CHAIN.length; i++) { t = Math.max(t, out[i - 1]); while (t < T_END && over(CHAIN[i - 2], t, i === CHAIN.length - 1 ? 3 : 5)) t += 10; out.push(t); }
+    return out;
+  })();
+  function routeAt(t) { const r = [null, null]; for (let i = 0; i < CHAIN.length; i++) if (t >= chainT[i]) r[i % 2] = CHAIN[i]; earth.route(r[1], r[0]); }
   function place(t) {
-    const [la, lo] = under(t), B = [[36, 60, -11, -5, $t('Irlandia')], [49, 60, -5, 2, $t('Wielka Brytania')], [50, 56, 2, 7, $t('Holandia')], [47, 56, 7, 14.4, $t('Niemcy')], [49, 55, 14.4, 24, $t('Polska')], [44, 53, 24, 40, $t('Ukraina')], [35, 72, 40, 180, $t('Azja')], [0, 34, 95, 125, $t('Azja')], [15, 60, -130, -60, $t('Ameryka Płn.')], [-56, 12, -82, -35, $t('Ameryka Płd.')], [-35, 35, -17, 45, $t('Afryka')], [-40, -11, 113, 154, $t('Australia')]];
+    const [la, lo] = under(t), B = [[51, 56, -11, -5.5, $t('Irlandia')], [50, 59, -5.5, 2, $t('Wielka Brytania')], [51, 54, 2, 7, $t('Holandia')], [54.4, 58, 7, 13, $t('Dania')], [47, 54.4, 7, 14.4, $t('Niemcy')], [49, 54.4, 14.4, 24, $t('Polska')], [45.5, 53, 22, 38, $t('Ukraina')], [41, 45.5, 36, 48, $t('Kaukaz')], [25, 41, 44, 62, $t('Iran')], [24, 34, 62, 70, $t('Pakistan')], [6, 30, 68, 88, $t('Indie')], [0, 12, -79, -68, $t('Kolumbia')], [-5, 0, -81, -75, $t('Ekwador')], [12, 24, -78, -58, $t('Karaiby')], [-37, -15, 114, 150, $t('Australia')]];
     for (const [a, b, c, d, n] of B) if (la > a && la < b && lo > c && lo < d) return n;
-    return lo > -70 && lo < 20 ? $t('Atlantyk') : lo > 40 && lo < 100 && la < 25 ? $t('Ocean Indyjski') : $t('Pacyfik');
+    return lo > -70 && lo < 20 ? $t('Atlantyk') : lo > 40 && lo < 128 ? $t('Ocean Indyjski') : $t('Pacyfik');
   }
   function phaseText(t, s) {
     if (t < 0) return $t('Odliczanie – rakieta stoi na stole startowym, pełna paliwa (560 ton)');
@@ -455,7 +474,7 @@ void main() {
   function currentEvent(t) {
     const win = Math.max(t > T_ORB ? 45 : 12, 3 * S.speed);
     let ev = null;
-    for (const e of EVENTS) if (t >= e.t && t - e.t < win) ev = e;
+    for (const e of EVENTS) if (t >= e.t && t - e.t < win && (!e.dusk || S.dusk)) ev = e;
     return ev;
   }
 
@@ -479,10 +498,10 @@ void main() {
       const pos = vadd(vadd(rs.pos, vmul(rs.N, EYE_Y)), vmul(rs.B, AX_Y));
       return { pos, q: quatFromBasis(vcross(rs.B, rs.N), vmul(rs.B, -1), vmul(rs.N, -1)) };
     }
-    if (v === 1) {                                                   // pościg: z boku, poziomy horyzont
+    if (v === 1) {                                                   // pościg: z boku (od południa, od strony Słońca), poziomy horyzont
       const side = vnorm(vcross(rs.up, rs.f));
       const mid = vadd(rs.pos, vmul(rs.N, 36));
-      const pos = vadd(vadd(vadd(mid, vmul(side, -125)), vmul(rs.f, -30)), vmul(rs.up, -14));
+      const pos = vadd(vadd(vadd(mid, vmul(side, 125)), vmul(rs.f, -30)), vmul(rs.up, -14));
       let fw = vsub(mid, pos); fw = vnorm(vsub(fw, vmul(rs.up, vdot(fw, rs.up))));
       return { pos, q: quatFromBasis(vcross(fw, rs.up), rs.up, vmul(fw, -1)) };
     }
@@ -584,9 +603,10 @@ void main() {
     earth.update(eyePos, eyeE, _w2e, sunE);
     const eyeH = Math.hypot(...eyeE) - R_EARTH;
     // z wysoka Ziemia w pełnym słońcu jest bardzo jasna – oko (i kamera) „przymyka się”
-    const expo = (S.dusk ? SKY_DUSK : SKY_DAY).exposure * (1 - 0.79 * smooth(9000, 55000, eyeH));
+    // i przyzwyczaja się do tego, czy pod rakietą jest dzień, czy noc
+    const expo = (SKY_DUSK.exposure + (SKY_DAY.exposure - SKY_DUSK.exposure) * smooth(-0.1, 0.22, muR)) * (1 - 0.79 * smooth(9000, 55000, eyeH));
     earth.uniforms.uExposure.value = expo;
-    earth.tune(dt);
+    earth.tune(dt); routeAt(t);
     // z bliska chmury to bryły nad startowiskiem, wyżej przechodzą w prawdziwe zdjęcie chmur z satelity
     // dopóki widać dokładny teren (do 42 km), nad startowiskiem nie ma chmur z mapy – inaczej teren wycinał w nich dziury
     clouds.update(dt, eyePad, 1 - smooth(20000, 43000, eyeH)); earth.uniforms.uClearK.value = smooth(43000, 95000, eyeH);

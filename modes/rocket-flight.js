@@ -11,20 +11,20 @@ const RHO0 = 1.225;                       // gęstość powietrza przy ziemi [kg
 
 // Rakieta (własny, typowy projekt dwustopniowy z kapsułą załogową; liczby rzędu prawdziwych rakiet tej klasy)
 export const ROCKET = {
-  s1: { dry: 25600, prop: 411000, reserve: 34000, fVac: 8.227e6, fSL: 7.607e6, ispVac: 311 },   // 9 silników
+  s1: { dry: 25600, prop: 411000, reserve: 21000, fVac: 8.227e6, fSL: 7.607e6, ispVac: 311 },   // 9 silników
   s2: { dry: 4000, prop: 107500, fVac: 0.981e6, ispVac: 348 },                                   // 1 silnik próżniowy
-  payload: 13000,                          // kapsuła z załogą i bagażnikiem
+  payload: 11500,                          // kapsuła z załogą i bagażnikiem (lżejsza: na zachód Ziemia nie pomaga)
   area: 10.5, cd: 0.32,                    // przekrój i współczynnik oporu
   gMax: 3.9,                               // dławienie silników, żeby nie przekroczyć ~4 g
 };
-export const LAUNCH = { lat: 54.2013, lon: 15.6970, az: 90 };   // stanowisko nad Bałtykiem, 9 km od Kołobrzegu; kurs na wschód wzdłuż wybrzeża (nachylenie orbity 54°)
+export const LAUNCH = { lat: 54.2013, lon: 15.6970, az: 270 };  // stanowisko nad Bałtykiem, 9 km od Kołobrzegu; kurs na zachód, pod prąd obrotu Ziemi (nachylenie orbity 126°)
 export const T_START = -10;               // odliczanie od T−10 s
 export const T_ORB = 640;                 // dotąd tor liczony gęsto (start); dalej swobodny lot po orbicie
-export const T_END = 5960;                // prawie całe okrążenie: na końcu przelot nad Europą i Polską
+export const T_END = 5960;                // prawie całe okrążenie: na końcu przelot nad Ukrainą, Polską i Danią
 export const OMEGA_E = 7.2921159e-5;
 
 // Domyślne parametry sterowania (dobrane tak, by trafić na orbitę ok. 200 km przy SECO ≈ T+9 min)
-export const STEER = { tVert: 9, kick: 2.4, kickDur: 12, maxQThrottle: 0.72, qT0: 58, qT1: 86, tanA: 0.22, tanB: 0.0002, targetH: 200000 };
+export const STEER = { tVert: 9, kick: 2.8, kickDur: 12, maxQThrottle: 0.72, qT0: 58, qT1: 86, tanA: 0.36, tanB: 0.0007, targetH: 200000 };
 
 export function computeFlight(steer = STEER, dt = 0.02, store = 0.25) {
   const R = ROCKET, s1 = R.s1, s2 = R.s2;

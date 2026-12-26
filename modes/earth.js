@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 
 export const R_EARTH = 6371000;
-const DEG = Math.PI / 180;
+const DEG = Math.PI / 180, clampK = x => Math.min(1, Math.max(0, x));
 
 // położenie na kuli [m] w układzie związanym z Ziemią (ECEF: z = biegun północny, x = południk 0)
 export function ecef(latDeg, lonDeg, h = 0) {
@@ -42,6 +42,15 @@ export const REGIONS = {
   pomorze: { file: 'earth_pomorze.webp', lon0: 12.6, lon1: 18.6, lat0: 52.6, lat1: 55.8 },
   siberia: { file: 'earth_siberia.webp', lon0: 66, lon1: 114, lat0: 46, lat1: 66, clouds: false },
   tonga: { file: 'earth_tonga.webp', lon0: -180, lon1: -160, lat0: -32, lat1: -10 },
+  // wycinki wzdłuż toru rakiety startującej na zachód (Tryb 13)
+  karaiby: { file: 'earth_karaiby.webp', lon0: -92, lon1: -58, lat0: -20, lat1: 28 },
+  pacyfik: { file: 'earth_pacyfik.webp', lon0: -135, lon1: -80, lat0: -42, lat1: 2 },
+  pacyfikpd: { file: 'earth_pacyfikpd.webp', lon0: -185, lon1: -118, lat0: -60, lat1: -34 },
+  nowazelandia: { file: 'earth_nowazelandia.webp', lon0: 142, lon1: 190, lat0: -60, lat1: -34 },
+  australia: { file: 'earth_australia.webp', lon0: 112, lon1: 156, lat0: -45, lat1: -17 },
+  indyjski: { file: 'earth_indyjski.webp', lon0: 76, lon1: 120, lat0: -34, lat1: 8 },
+  indie: { file: 'earth_indie.webp', lon0: 56, lon1: 94, lat0: 2, lat1: 34 },
+  iran: { file: 'earth_iran.webp', lon0: 28, lon1: 72, lat0: 22, lat1: 58 },
   tongaisl: { file: 'earth_tongaisl.webp', lon0: -180, lon1: -170, lat0: -23, lat1: -18 },
 };
 
@@ -68,6 +77,8 @@ uniform float uH;           // wysokość oka nad poziomem morza [m]
 #endif
 uniform vec3 uSun;          // kierunek na Słońce (ECEF)
 uniform sampler2D uDay, uAux, uReg, uFine, uLum, uCloud, uDet, uLut;
+uniform vec4 uSlot;                    // wycinki: siła pokazania (duży, mały) i wielkość szczegółu chmur [m]
+uniform vec2 uTexW;                    // szerokość wycinków [piksele]
 uniform vec4 uRegRect, uFineRect;      // wycinki dokładniejszych map: dł0, szer0, dł1, szer1 [rad]
 uniform vec4 uHas;          // czy wczytane: jasność 8k, chmury 8k; szerokość przejścia chmur z wycinka na mapę świata [m]: duży, mały (0 = nie wczytany)
 uniform vec4 uClear;        // rejon bez chmur (pogoda startowa): kierunek xyz, promień kątowy [rad]
@@ -131,17 +142,18 @@ Spot spotAt(vec3 n, vec3 d, float t, float pa) {
 }
 const vec2 LL2UV = vec2(0.15915494, 0.31830989);
 float rectW(vec4 rc, vec2 ll, float edge, out vec2 uv) {
-  uv = (ll - rc.xy) / (rc.zw - rc.xy);
+  float dx = ll.x - rc.x; dx -= 6.283185307 * floor(dx / 6.283185307);                    // wycinek może przechodzić przez 180° długości
+  uv = vec2(dx, ll.y - rc.y) / (rc.zw - rc.xy);
   vec2 e = min(uv, 1.0 - uv) * (rc.zw - rc.xy) * RE;
   return smoothstep(0.0, edge, min(e.x, e.y));
 }
 vec3 srgb2lin(vec3 c) { return c * c * (0.75 + 0.25 * c); }
 vec3 groundMap(Spot s) {
   vec2 uv; vec3 c = vec3(0.0); float left = 1.0;
-  float w = rectW(uFineRect, s.ll, 9e4, uv);
+  float w = uSlot.y * rectW(uFineRect, s.ll, 9e4, uv);
   if (w > 0.0) { vec2 k = 1.0 / (uFineRect.zw - uFineRect.xy); c = srgb2lin(textureGrad(uFine, uv, s.gx * k, s.gy * k).rgb) * w; left = 1.0 - w; }
   if (left > 0.0) {
-    w = rectW(uRegRect, s.ll, 9e4, uv);
+    w = uSlot.x * rectW(uRegRect, s.ll, 9e4, uv);
     if (w > 0.0) { vec2 k = 1.0 / (uRegRect.zw - uRegRect.xy); c += srgb2lin(textureGrad(uReg, uv, s.gx * k, s.gy * k).rgb) * w * left; left *= 1.0 - w; }
     if (left > 0.0) {
       uv = s.ll * LL2UV + 0.5;
@@ -159,12 +171,12 @@ float gTexel;                                    // rozdzielczość ostatnio czy
 float cloudMap(Spot s) {
   vec2 uv; float a = 0.0, left = 1.0, w = 0.0; gTexel = 4900.0;
   if (uHas.w > 0.0) {
-    w = rectW(uFineRect, s.ll, uHas.w, uv);
-    if (w > 0.0) { vec2 k = 1.0 / (uFineRect.zw - uFineRect.xy); a = textureGrad(uFine, uv, s.gx * k, s.gy * k).a * w; left = 1.0 - w; gTexel = mix(gTexel, 450.0, w); }
+    w = uSlot.y * rectW(uFineRect, s.ll, uHas.w, uv);
+    if (w > 0.0) { vec2 k = 1.0 / (uFineRect.zw - uFineRect.xy); a = textureGrad(uFine, uv, s.gx * k, s.gy * k).a * w; left = 1.0 - w; gTexel = mix(gTexel, uSlot.w, w); }
   }
   if (left > 0.0 && uHas.z > 0.0) {
-    w = rectW(uRegRect, s.ll, uHas.z, uv);
-    if (w > 0.0) { vec2 k = 1.0 / (uRegRect.zw - uRegRect.xy); a += textureGrad(uReg, uv, s.gx * k, s.gy * k).a * w * left; gTexel = mix(gTexel, 2200.0, w * left); left *= 1.0 - w; }
+    w = uSlot.x * rectW(uRegRect, s.ll, uHas.z, uv);
+    if (w > 0.0) { vec2 k = 1.0 / (uRegRect.zw - uRegRect.xy); a += textureGrad(uReg, uv, s.gx * k, s.gy * k).a * w * left; gTexel = mix(gTexel, uSlot.z, w * left); left *= 1.0 - w; }
   }
   if (left > 0.0) {
     uv = s.ll * LL2UV + 0.5;
@@ -186,12 +198,12 @@ vec4 detail(vec3 P, vec3 n, float size, float px) {
 float cloudFast(vec2 ll, float m) {
   vec2 uv; float a = 0.0, left = 1.0, w = 0.0;
   if (uHas.w > 0.0) {
-    w = rectW(uFineRect, ll, uHas.w, uv);
-    if (w > 0.0) { a = textureLod(uFine, uv, log2(m * 4096.0 / ((uFineRect.z - uFineRect.x) * RE))).a * w; left = 1.0 - w; }
+    w = uSlot.y * rectW(uFineRect, ll, uHas.w, uv);
+    if (w > 0.0) { a = textureLod(uFine, uv, log2(m * uTexW.y / ((uFineRect.z - uFineRect.x) * RE))).a * w; left = 1.0 - w; }
   }
   if (left > 0.0 && uHas.z > 0.0) {
-    w = rectW(uRegRect, ll, uHas.z, uv);
-    if (w > 0.0) { a += textureLod(uReg, uv, log2(m * 4096.0 / ((uRegRect.z - uRegRect.x) * RE))).a * w * left; left *= 1.0 - w; }
+    w = uSlot.x * rectW(uRegRect, ll, uHas.z, uv);
+    if (w > 0.0) { a += textureLod(uReg, uv, log2(m * uTexW.x / ((uRegRect.z - uRegRect.x) * RE))).a * w * left; left *= 1.0 - w; }
   }
   if (left > 0.0) {
     uv = ll * LL2UV + 0.5;
@@ -428,7 +440,7 @@ void main() {
     if (EARTH_N > 5 && ns > 0.0 && uH > 2e3 && near > 0.006) {
       vec3 ts = uSun - n * ns; ts /= max(length(ts), 1e-3);
       float cl = max(sqrt(n.x * n.x + n.y * n.y), 1e-3), tn = max(ns, 0.12) / sqrt(max(1.0 - ns * ns, 0.02));
-      gTexel = uHas.w > 0.0 && rectW(uFineRect, sp.ll, 1e5, uv) > 0.5 ? 450.0 : uHas.z > 0.0 && rectW(uRegRect, sp.ll, 1e5, uv) > 0.5 ? 2200.0 : 4900.0;
+      gTexel = uHas.w > 0.0 && uSlot.y * rectW(uFineRect, sp.ll, 1e5, uv) > 0.5 ? uSlot.w : uHas.z > 0.0 && uSlot.x * rectW(uRegRect, sp.ll, 1e5, uv) > 0.5 ? uSlot.z : 4900.0;
       gsh = cloudShade(sp, vec2(dot(ts, vec3(-n.y, n.x, 0.0)) / (cl * cl), dot(ts, cross(n, vec3(-n.y, n.x, 0.0))) / cl) / RE, 0.0, tn, clearSky(n)) * uCloudK;
       E *= 1.0 - 0.86 * gsh;
     }
@@ -590,7 +602,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
     uSun: { value: new THREE.Vector3(1, 0, 0) },
     uDay: { value: blank }, uAux: { value: blankAux }, uReg: { value: blank }, uFine: { value: blank }, uLum: { value: blank }, uCloud: { value: blank },
     uDet: { value: detailTexture() }, uLut: { value: sunLut() },
-    uRegRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uFineRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uHas: { value: new THREE.Vector4() },
+    uRegRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uFineRect: { value: new THREE.Vector4(10, 10, 11, 11) }, uHas: { value: new THREE.Vector4() }, uSlot: { value: new THREE.Vector4(1, 1, 2200, 450) }, uTexW: { value: new THREE.Vector2(4096, 4096) },
     uGlow: { value: 0.016 }, uClock: { value: 0 },
     uClear: { value: new THREE.Vector4(0, 0, 1, 0) }, uClearK: { value: 0 },
     uExposure: { value: 1.6 }, uStars: { value: 1 }, uCloudK: { value: 1 }, uNight: { value: 1 }, uTime: { value: 0 }, uNoDepthNear: { value: 0 }, uNoDepthFar: { value: 1e12 },
@@ -669,6 +681,49 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
     } });
   }
   function setRegion(rg, fn) { setRect('uReg', 'uRegRect', 'z', rg); setRect('uFine', 'uFineRect', 'w', fn); }
+  // Łańcuch wycinków wzdłuż trasy (start rakiety): dwa miejsca na mapę na zmianę. Stary wycinek gaśnie, nowy wczytuje się w tle,
+  // idzie na kartę graficzną po kawałku (ok. 1 mln pikseli na klatkę) i łagodnie się pojawia – bez zacięć i bez skoku obrazu.
+  const slots = [['uReg', 'uRegRect', 'z', 'x'], ['uFine', 'uFineRect', 'w', 'y']].map(([key, rect, has, k]) => ({ key, rect, has, k, want: null, cur: null, img: null, up: null, a: 0 }));
+  let tSlot = 0;
+  function setSlot(i, rg) {
+    const s = slots[i]; if ((s.want && s.want.file) === (rg && rg.file)) return;
+    s.want = rg; if (s.img) { s.img.close(); s.img = null; }
+    if (s.up) { gl.deleteTexture(s.up.t); s.up.img.close(); s.up = null; }
+    if (!rg || s.cur === rg) return;
+    bitmap(rg.file).then(img => { if (disposed || s.want !== rg) img.close(); else s.img = img; }).catch(() => console.info(`[ziemia] brak pliku ${path}${rg.file}`));
+  }
+  function stepSlot(s, i, dt) {
+    const on = s.cur && s.cur === s.want; s.a = clampK(s.a + (on ? dt : -dt) / 0.9); U.uSlot.value[s.k] = s.a * s.a * (3 - 2 * s.a);
+    if (on || s.a > 0) return;
+    if (s.cur) {                                                                          // zgasł: zwolnij pamięć przed następnym
+      const old = U[s.key].value; U[s.key].value = blank; if (old !== blank) { textures.splice(textures.indexOf(old), 1); old.dispose(); }
+      U[s.rect].value.set(10, 10, 11, 11); U.uHas.value[s.has] = 0; s.cur = null;
+    }
+    const prev = gl.getParameter(gl.TEXTURE_BINDING_2D);
+    if (s.img && !s.up) {
+      const img = s.img, t = gl.createTexture(); s.img = null; s.up = { t, img, y: 0, rg: s.want };
+      gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(img.width, img.height))) + 1, gl.RGBA8, img.width, img.height);
+      for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const e = gl.getExtension('EXT_texture_filter_anisotropic'); if (e) gl.texParameterf(gl.TEXTURE_2D, e.TEXTURE_MAX_ANISOTROPY_EXT, aniso);
+    } else if (s.up) {
+      const { t, img, rg } = s.up, w = img.width, h = Math.min(img.height - s.up.y, Math.ceil(1e6 / w)); gl.bindTexture(gl.TEXTURE_2D, t);
+      if (h > 0) {
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, s.up.y);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, s.up.y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); s.up.y += h;
+      } else {
+        gl.generateMipmap(gl.TEXTURE_2D); const tex = new THREE.Texture(); tex.dispose = () => gl.deleteTexture(t); textures.push(tex);
+        const pr = renderer.properties.get(tex); pr.__webglTexture = t; pr.__webglInit = true;
+        U[s.key].value = tex; U.uTexW.value[s.k] = w; U.uSlot.value[s.has] = rg.lon1 - rg.lon0 > 19 ? 2200 : 450;
+        U[s.rect].value.set(rg.lon0 * DEG, rg.lat0 * DEG, rg.lon1 * DEG, rg.lat1 * DEG); U.uHas.value[s.has] = rg.clouds === false ? 2.6e5 : 1.2e5; s.cur = rg; s.up = null; img.close();
+      }
+    }
+    gl.bindTexture(gl.TEXTURE_2D, prev);
+  }
+  // ustaw oba miejsca i posuń pracę o jedną klatkę (wołane co klatkę)
+  function route(rg, fn) {
+    const now = performance.now(), dt = Math.min(0.1, (now - tSlot) / 1000); tSlot = now; setSlot(0, rg); setSlot(1, fn);
+    stepSlot(slots[0], 0, dt); if (!slots[0].up || !slots[0].up.y) stepSlot(slots[1], 1, dt); else { const s = slots[1]; if (s.cur && s.cur === s.want) stepSlot(s, 1, dt); }
+  }
   load('earth_color_2k.jpg', 'uDay', { repeat: true });
   load('earth_aux_4k.jpg', 'uAux', { repeat: true });
   setRegion(region, fine);
@@ -683,7 +738,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
   mesh.name = 'earth';
   const tn = { avg: 0, t: 0 }, fov0 = renderer.xr.getFoveation();
   return {
-    mesh, uniforms: U, setRegion,
+    mesh, uniforms: U, setRegion, route, slots,
     // camEcef – położenie oka w układzie Ziemi [m] (liczby JS – podwójna precyzja), w2e – Matrix3: kierunek w scenie -> ECEF
     update(camWorld, camEcef, w2e, sun) {
       mesh.position.copy(camWorld);
@@ -719,6 +774,7 @@ export function createEarth({ renderer, path = 'textures/earth/', region = null,
     dispose() {
       disposed = true;
       if (fov0 !== undefined) renderer.xr.setFoveation(fov0);
+      for (const s of slots) { if (s.img) s.img.close(); if (s.up) { gl.deleteTexture(s.up.t); s.up.img.close(); } }
       for (const t of textures) t.dispose();
       blank.dispose(); blankAux.dispose();
       mesh.geometry.dispose(); mat.dispose(); if (mat2) mat2.dispose();

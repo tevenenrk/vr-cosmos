@@ -138,14 +138,17 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   o ile mocniej grawitacja ciągnie stopy niż głowę i jak przesunięte są barwy.
 
 - **Tryb 13 – Start rakiety:** siedzisz w kapsule na szczycie dwustopniowej rakiety na wymyślonym stanowisku przy plaży, 9 km od
-  Kołobrzegu, i lecisz na orbitę – od odliczania (T−10 s) przez wyłączenie silnika drugiego stopnia (SECO, ok. T+8:45)
-  aż po pełne okrążenie Ziemi i przelot nad Europą. Miasto, plaża, port i las są prawdziwe (dane w `textures/kolobrzeg/`). Lot jest liczony fizycznie (ciąg zależny od ciśnienia, ubywające paliwo, opór powietrza, grawitacja,
-  obrót Ziemi) i trafia na orbitę ok. 200 × 215 km o nachyleniu 54°. Po drodze: Max Q (dławienie silników),
-  MECO, rozdzielenie stopni (pierwszy stopień obraca się i odpala silniki, żeby wrócić), zapłon drugiego stopnia,
+  Kołobrzegu, i lecisz na orbitę – od odliczania (T−10 s) przez wyłączenie silnika drugiego stopnia (SECO, ok. T+8:50)
+  aż po pełne okrążenie Ziemi. Rakieta leci **na zachód**: nad Danią, Atlantykiem, Karaibami, Kolumbią, Pacyfikiem,
+  południem Australii, Indiami, Iranem i Kaukazem, a nad Polskę wraca od wschodu. Wzdłuż całej trasy teren i chmury są tak dokładne jak nad Europą
+  (łańcuch wycinków map `CHAIN` w `modes/rocket.js`, wczytywanych w locie). Prawdziwe rakiety startują zwykle na wschód, bo Ziemia
+  dodaje im wtedy prędkości; tu rakieta zużywa więcej paliwa i wiezie lżejszą kapsułę. Miasto, plaża, port i las są prawdziwe (dane w `textures/kolobrzeg/`). Lot jest liczony fizycznie (ciąg zależny od ciśnienia, ubywające paliwo, opór powietrza, grawitacja,
+  obrót Ziemi) i trafia na orbitę ok. 200 × 215 km o nachyleniu 126° (pod prąd obrotu Ziemi). Po drodze: Max Q (dławienie silników),
+  MECO, rozdzielenie stopni (pierwszy stopień obraca się i odpala silniki, żeby wyhamować), zapłon drugiego stopnia,
   granica kosmosu. **Czas** możesz zatrzymać, przewijać i zmieniać jego tempo od ×¼ do ×30. **Widoki:** *Kabina*
   (okna w ścianach, w podłodze i we włazie; maskotka na sznurku pokazuje przeciążenie i nieważkość), *Pościg*
   (z boku, jak z drona), *Z wieży*, *Z mola* w Kołobrzegu (dźwięk dochodzi z opóźnieniem), *Silniki*, *Kadłub*,
-  *Znad nosa* i *Dookoła*. **Pora startu:** dzień albo zmierzch (rakieta wylatuje z cienia Ziemi w słońce,
+  *Znad nosa* i *Dookoła*. **Pora startu:** dzień albo zmierzch (rakieta dogania Słońce, więc wschodzi ono na zachodzie,
   w dole świecą miasta). Ekrany pokazują czas, wysokość, prędkość, przeciążenie, profil lotu i paliwo.
   Tryb jest w osobnym pliku i jest wczytywany dopiero po wybraniu go w menu. Przycisk **Na orbitę ▶** przenosi
   do Trybu 14.
@@ -673,18 +676,18 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
 ### Tryb 13 – Start rakiety
 - **Tor lotu** (`modes/rocket-flight.js`) liczony raz przy wejściu (ok. 30 ms), krok 0,02 s, w płaszczyźnie toru
   (r, θ): ciąg między wartością przy ziemi a w próżni (zależnie od ciśnienia), zużycie paliwa z impulsu właściwego,
-  opór 0,5·ρ·v²·Cd·S, grawitacja GM/r² i siła odśrodkowa. Sterowanie: pionowo do T+9 s, mały obrót (2,4°), potem
+  opór 0,5·ρ·v²·Cd·S, grawitacja GM/r² i siła odśrodkowa. Sterowanie: pionowo do T+9 s, mały obrót na zachód (2,8°), potem
   „zakręt grawitacyjny” (ciąg wzdłuż prędkości). Dławienie do 72% w gęstym powietrzu (Max Q) i ograniczenie
   przeciążenia do ok. 3,9 g. Drugi stopień: kąt ciągu z prawa „liniowej tangensy” (tg φ = a − b·t), wyłączenie,
-  gdy perygeum osiągnie 200 km. Parametry dobrane przeszukaniem, żeby SECO wypadło ok. T+8:45 przy prędkości
-  7,8 km/s. Pierwszy stopień po rozdzieleniu: obrót o 180° i odpalenie 3 silników „z powrotem” (jak przy powrocie
-  na lądowisko), potem spadanie z oporem powietrza.
+  gdy perygeum osiągnie 200 km. Parametry dobrane przeszukaniem, żeby SECO wypadło ok. T+8:50 przy prędkości
+  7,8 km/s. Pierwszy stopień po rozdzieleniu: obrót o 180° i odpalenie 3 silników „z powrotem” (hamowanie przed lądowaniem
+  na barce), potem spadanie z oporem powietrza.
 - **Ziemia** (`modes/earth.js`): dla każdego piksela promień od oka przecina kulę o promieniu 6371 km (wzór bez
   odejmowania wielkich liczb, więc działa i 2 m nad ziemią, i na orbicie). Atmosfera: rozpraszanie Rayleigha
   (błękit), Mie (mgiełka i jasna poświata wokół Słońca) i ozon; 10 próbek wzdłuż promienia, a przepuszczanie
   światła słonecznego z funkcji Chapmana (przybliżenie Schülera, gotowa tabela) – stąd niebo ciemnieje z wysokością,
   zachody są czerwone, a z orbity widać cienki niebieski brzeg. Powierzchnia: mapa świata 8192 px i dokładniejsze
-  wycinki w rejonach pokazów (Europa, Pomorze, Floryda, Jukatan, Tonga, Syberia; do ok. 270 m na piksel). Chmury
+  wycinki w rejonach pokazów i wzdłuż całej trasy rakiety z Trybu 13 (`earth.route()`: dwa miejsca na mapę na zmianę, wysyłka na kartę graficzną po kawałku, łagodne pojawianie; Europa, Pomorze, Floryda, Jukatan, Tonga, Syberia; do ok. 270 m na piksel). Chmury
   z prawdziwych zdjęć satelitów pogodowych mają wysokość (im grubsza chmura, tym wyższa: ok. 1,3–12,8 km, dobrane z jasności,
   nie zmierzone), więc widać ich boki; rzucają cień na ziemię i na siebie nawzajem. Do tego światła
   miast i błyskawice nocą, odblask Słońca na falach (wzór Coxa–Munka), poświata nocnego nieba i gwiazdy. Gdy gogle

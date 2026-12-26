@@ -51,6 +51,11 @@ przeciągnij pliki i kliknij **Commit changes** (na tej samej gałęzi, z które
 | `earth_aux_4k.jpg` | kanały: R = światła miast nocą, G = chmury (zapas), B = ląd / woda | Solar System Scope (CC BY 4.0); three.js (MIT) – maska wody |
 | `earth_day_4k.jpg` | Ziemia w dzień, 4096×2048 (Tryb 17) | Blue Marble |
 | `earth_europa.webp` | 12°W–36°E, 40–62°N; alfa = chmury z 26 VI 2024 | Sentinel-2 (ESA WorldCover 2021) + NOAA VIIRS (NOAA-20) |
+| `earth_karaiby.webp` | 92–58°W, 20°S–28°N; alfa = chmury z 20 IV 2023 | Sentinel-2 (ESA WorldCover 2021) + NOAA GOES-16 |
+| `earth_pacyfik.webp`, `earth_pacyfikpd.webp` | Pacyfik na trasie rakiety; alfa = chmury z 20 IV 2023 | Blue Marble + NOAA GOES-18 |
+| `earth_nowazelandia.webp`, `earth_australia.webp` | 142°E–170°W, 60–34°S i 112–156°E, 45–17°S; alfa = chmury z 20 IV 2023 | Sentinel-2 (jw.) + JMA Himawari-9 |
+| `earth_indyjski.webp` | 76–120°E, 34°S–8°N; alfa = chmury z 4 X 2024 | jw. |
+| `earth_indie.webp`, `earth_iran.webp` | 56–94°E, 2–34°N i 28–72°E, 22–58°N; alfa = chmury z 4 X 2024 | Sentinel-2 (jw.) + NOAA VIIRS (NOAA-20) |
 | `earth_pomorze.webp` | 12,6–18,6°E, 52,6–55,8°N; alfa = chmury | jw. |
 
 ## Okolice Kołobrzegu – folder `kolobrzeg/` (Tryby 13, 15 i 19)
