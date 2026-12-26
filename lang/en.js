@@ -1610,6 +1610,8 @@ export default {
   "Pacyfik": "Pacific",
   "Lecisz dookoła Ziemi – przez okna widać kontynenty, oceany i chmury; po nocnej stronie światła miast": "You are flying around the Earth – through the windows you see continents, oceans and clouds; city lights on the night side",
   "Lecisz nad": "Flying over",
+  "Rozdzielenie ⏩": "Separation ⏩",
+  "oba stopnie z bliska": "both stages up close",
   "Nad Europę ⏩": "To Europe ⏩",
   "koniec okrążenia": "end of the orbit",
   "klucz": "wrench",

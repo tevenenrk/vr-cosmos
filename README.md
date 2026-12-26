@@ -675,6 +675,12 @@ Wszystkie ustawienia są na samej górze pliku **`main.js`** (sekcja `KONFIGURAC
   zwolnione (przy 10 tys. mas Słońca od horyzontu do osobliwości mija naprawdę ok. 0,07 s).
 
 ### Tryb 13 – Start rakiety
+- **Rozdzielenie stopni** (`modes/rocket-sep.js`): popychacze rozsuwają stopnie z prędkością 2,3 m/s, ze złącza ucieka gaz i lecą kawałki
+  lodu; pierwszy stopień obraca się wokół własnego środka masy dyszami na zimny gaz, rozkłada stery kratowe i 24 s później hamuje silnikami;
+  drugi po 7,5 s odpala silnik w próżni (rosnąca bańka gazu, rozżarzająca się dysza, odpadający pierścień). Kamery „Pościg” i „Dookoła” odjeżdżają
+  wtedy tak, żeby było widać oba stopnie; przycisk „Rozdzielenie ⏩” przenosi 6 s wcześniej. Siły i czasy są zbliżone do prawdziwych rakiet, kształt gazu – poglądowy.
+- **Płynność:** wszystkie programy karty graficznej powstają przy odliczaniu (`warm` w `modes/rocket.js`, `warmRender` w `main.js`), a „zdjęcia” chmur
+  kłębiastych (`modes/cumulus.js`) liczą się po małym pasku na klatkę.
 - **Tor lotu** (`modes/rocket-flight.js`) liczony raz przy wejściu (ok. 30 ms), krok 0,02 s, w płaszczyźnie toru
   (r, θ): ciąg między wartością przy ziemi a w próżni (zależnie od ciśnienia), zużycie paliwa z impulsu właściwego,
   opór 0,5·ρ·v²·Cd·S, grawitacja GM/r² i siła odśrodkowa. Sterowanie: pionowo do T+9 s, mały obrót na zachód (2,8°), potem
@@ -824,7 +830,7 @@ modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-fli
                       moonland.js (Tryb 17), moon-flight.js (tor lądowania), moon-shaders.js (Księżyc, niebo, grunt),
                       rover.js (łazik), mars*.js (Tryb 18), eclipse.js (Tryb 19), spacewalk.js (Tryb 20),
                       defense.js (Tryb 21), fighter.js (Tryb 22), kolobrzeg.js i cumulus.js (Kołobrzeg i chmury),
-                      rocket-model.js (rakieta), ejecta.js (skały z kraterów), people-play.js (zabawy ludzików),
+                      rocket-model.js (rakieta), rocket-sep.js (rozdzielenie stopni), ejecta.js (skały z kraterów), people-play.js (zabawy ludzików),
                       gravity.js i gravity-sim.js (Tryb 7),
                       sound.js (dźwięk), kit.js i shell.js (wspólne narzędzia nowych trybów)
 lib/                – three.js r170 + dodatki (VRButton, OrbitControls, GLTFLoader, SkeletonUtils, dekoder meshoptimizer), licencja MIT

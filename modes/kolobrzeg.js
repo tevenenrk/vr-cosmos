@@ -400,6 +400,7 @@ void main() {
 
   let opaque = true;
   return {
+    warm(on) { inner.transparent = on || !opaque; inner.needsUpdate = true; },          // przygotowanie obu odmian rysowania (pełna i zanikająca)
     group, U, heightAt, ready, collector, shadowOf, LOOKOUT,
     // światło: sunP – kierunek na Słońce w układzie wyrzutni
     setSun(sunP) {

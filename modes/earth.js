@@ -212,7 +212,7 @@ float cloudFast(vec2 ll, float m) {
   return a;
 }
 // wysokość wierzchołka chmury [m]: cienkie obłoki nisko, grube chmury burzowe do ok. 13 km
-float cloudTop(float a) { return 1300.0 + 11500.0 * a; }
+float cloudTop(float a) { return 1300.0 + 11500.0 * a * (0.25 + 0.75 * a); }
 // ile Słońca zasłaniają chmury po drodze: start na wysokości h0, kilka próbek w stronę Słońca (s0 – przesunięcie na mapie na 1 m)
 float cloudShade(Spot s, vec2 s0, float h0, float tn, float ck) {
   float sh = 0.0, m = max(gTexel * 0.6, s.px);
@@ -352,7 +352,7 @@ void main() {
       vec2 dl = vec2(dot(d, E1) / cw, dot(d, N1)) / max(ct, 0.14) / RE * relief;
       float sl = sqrt(1.0 - ct * ct) / max(ct, 0.14);
       int N = int(clamp(11500.0 * sl / max(sp.px * 2.0, gTexel * 0.55) + 1.0, 2.0, EARTH_N > 7 ? 7.0 : EARTH_N > 6 ? 4.0 : 3.0));
-      float hm = max(sp.px, gTexel * 1.8);                                 // wysokość z wygładzonej mapy: kopuły zamiast szpiców
+      float hm = max(sp.px, gTexel * 2.6);                                 // wysokość z wygładzonej mapy: kopuły zamiast szpiców
       vec2 l0 = sp.ll; float hp = 12800.0, dp = -1e4, st = 11500.0 / float(N);
       for (int i = 0; i <= N; i++) {
         float hk = 12800.0 - st * float(i);
@@ -374,16 +374,18 @@ void main() {
     float ed = av * (1.0 - av) * 4.0;                                       // drobna struktura najsilniejsza na brzegach
     float nz = (dt.r - 0.5) * 0.75 + (dt2.r - 0.5) * 0.55;
     float ck = clearSky(n);
-    if (uH < 80e3) nz += ((vnoise(P * 0.0009) - 0.5) * 0.65 + (vnoise(P * 0.0031) - 0.5) * 0.35) * (1.0 - smoothstep(30e3, 80e3, uH));
+    // z bliska: kłęby po kilkaset metrów i ich cienie (ta sama mała tekstura, gęściej ułożona)
+    float fk = EARTH_N > 5 && av > 0.015 ? 1.0 - smoothstep(70.0, 260.0, sp.px) : 0.0, bump = 0.0;
+    vec3 ts = uSun - n * ns; ts /= max(length(ts), 1e-3);
+    if (fk > 0.0) { const vec2 kw = vec2(0.4, 0.6); float q = dot(detail(P, n, 14.7e3, sp.px).rg, kw); nz += (q - 0.5) * 0.55 * fk; bump = (q - dot(detail(P + ts * 320.0, n, 14.7e3, sp.px).rg, kw)) * fk; }
     float a1 = clamp(av + nz * (0.06 + mix(0.34, 0.75, smoothstep(1500.0, 4500.0, gTexel)) * ed) * smoothstep(0.02, 0.12, av), 0.0, 1.0);
     float a = clamp((a1 * ck - 0.03) * 1.12, 0.0, 1.0) * uCloudK;
     // cieniowanie: czy od strony Słońca jest wyższa chmura?
-    vec3 ts = uSun - n * ns; ts /= max(length(ts), 1e-3);
     float stp = max(gTexel * 1.5, sp.px * 1.3) / RE;
     Spot ss = sp; ss.ll += vec2(dot(ts, E1) / cw, dot(ts, N1)) * stp;
     float low = 1.0 - smoothstep(0.15, 0.95, ns);                          // przy niskim Słońcu wypukłości widać mocniej
     float rel = EARTH_N > 5 && a0 > 0.01 ? a0 + nz * 0.25 - cloudFast(ss.ll, sp.px) : nz * 0.3;
-    float form = clamp(1.0 + rel * (1.1 + 2.2 * low), 0.42, 1.35) * (0.80 + 0.24 * a1);
+    float form = clamp(1.0 + rel * (1.1 + 2.2 * low), 0.42, 1.35) * (0.80 + 0.24 * a1) * clamp(1.0 + bump * 1.3, 0.55, 1.35);
     if (EARTH_N > 5 && relief > 0.0 && ns > 0.02 && a > 0.02) {      // wyższe chmury rzucają cień na niższe
       float tn = max(ns, 0.12) / sqrt(max(1.0 - ns * ns, 0.02));
       form *= 1.0 - 0.62 * relief * cloudShade(sp, vec2(dot(ts, E1) / cw, dot(ts, N1)) / RE, max(hc, 1500.0) + 500.0, tn, 1.0);
@@ -432,6 +434,8 @@ void main() {
     water *= smoothstep(1.15, 1.6, (day.b + 0.002) / (day.r + 0.002)) * smoothstep(0.2, 0.08, day.g);      // brzeg z dokładniejszej mapy
     vec4 dt = detail(P, n, 31e3, sp.px), dt2 = detail(P, n, 260e3, sp.px);
     day *= mix(1.0, 0.72 + 0.56 * (dt.g * 0.55 + dt2.g * 0.45), 1.0 - water);                          // faktura lądu drobniejsza niż mapa
+    float gk = EARTH_N > 5 ? (1.0 - smoothstep(80.0, 230.0, sp.px)) * (1.0 - water) : 0.0;                 // tuż pod rakietą: pola, zagajniki, miedze
+    if (gk > 0.0) { vec4 q = detail(P, n, 7.3e3, sp.px); day *= 1.0 + gk * (0.62 * (q.g - 0.5) + 0.36 * (smoothstep(0.35, 0.65, q.r) - 0.5)); }
     float ns = dot(n, uSun);
     vec3 Tg = sunTrans(0.0, ns);
     vec3 E = SUNI * Tg * max(ns, 0.0);

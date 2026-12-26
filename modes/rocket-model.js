@@ -42,7 +42,7 @@ export function createRocketModel({ keep, makeCanvas, canvasTexture }) {
   });
   const L2 = 13.4, m2 = skin(1024, 1536, L2, o => { for (let m = 1.2; m < L2; m += 1.6) o.ring(m, 0.14, 1); for (const m of [0.4, 5.6, 12.8]) o.ring(m, 0.5, 4); for (let i = 0; i < 300; i++) { o.g.fillStyle = `rgba(255,255,255,${0.05 + rnd() * 0.12})`; o.g.beginPath(); o.g.ellipse(rnd() * o.W, o.Y(5.8 + rnd() * 6.8), 10 + rnd() * 50, 5 + rnd() * 20, 0, 0, TAU); o.g.fill(); } markings(o, 0.27, 11.6, 0, ''); markings(o, 0.77, 11.6, 0, ''); });
   const white = keep(new THREE.MeshPhongMaterial({ color: 0xe8e6e0, specular: 0x303030, shininess: 30 })), black = keep(new THREE.MeshPhongMaterial({ color: 0x18191b, specular: 0x2c2c2c, shininess: 24 }));
-  const metal = keep(new THREE.MeshPhongMaterial({ color: 0x8b8f94, specular: 0x9a9a9a, shininess: 60 })), engM = keep(new THREE.MeshPhongMaterial({ color: 0x4a443e, specular: 0x6a6058, shininess: 50, side: THREE.DoubleSide }));
+  const metal = keep(new THREE.MeshPhongMaterial({ color: 0x8b8f94, specular: 0x9a9a9a, shininess: 60 })), engM = keep(new THREE.MeshPhongMaterial({ color: 0x4a443e, specular: 0x6a6058, shininess: 50, side: THREE.DoubleSide, emissive: 0x000000 }));
   const glass = keep(new THREE.MeshPhongMaterial({ color: 0x0a0e14, specular: 0xffffff, shininess: 160 }));
   const add = (p, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); p.add(m); return m; };
   const tube = (p, r0, r1, h, mat, y, seg = 48, open = true) => add(p, new THREE.CylinderGeometry(r1, r0, h, seg, 1, open), mat, 0, y + h / 2, 0);
@@ -51,6 +51,10 @@ export function createRocketModel({ keep, makeCanvas, canvasTexture }) {
   // ---------------------------------------------------------------- pierwszy stopień
   tube(booster, R, R, L1, m1, 0);
   tube(booster, R + 0.02, R + 0.02, 5.2, black, 42);                     // pierścień między stopniami (włókno węglowe)
+  // wnętrze pierścienia (widać je po odłączeniu): ścianka, dno i cztery popychacze
+  const inner = keep(new THREE.MeshPhongMaterial({ color: 0x3a3c40, specular: 0x2a2a2a, shininess: 20, side: THREE.BackSide }));
+  tube(booster, R - 0.05, R - 0.05, 5.15, inner, 42); add(booster, new THREE.SphereGeometry(R - 0.06, 36, 8, 0, TAU, 0, Math.PI / 2).scale(1, 0.4, 1), white, 0, 42.02, 0); add(booster, new THREE.RingGeometry(R - 0.12, R + 0.02, 48).rotateX(-Math.PI / 2), metal, 0, 47.17, 0);
+  for (let i = 0; i < 4; i++) { const a = i * TAU / 4; add(booster, new THREE.CylinderGeometry(0.07, 0.1, 4.6, 10), metal, 1.52 * Math.cos(a), 44.9, 1.52 * Math.sin(a)); }
   for (const y of [42.05, 44.4, 47.1]) add(booster, new THREE.TorusGeometry(R + 0.02, 0.035, 6, 48).rotateX(Math.PI / 2), metal, 0, y, 0);
   add(booster, new THREE.CircleGeometry(R, 40).rotateX(Math.PI / 2), black, 0, 0.02, 0);
   // dzwony dziewięciu silników: prawdziwy kształt dyszy (Lavala), rurki i pierścienie
@@ -97,7 +101,9 @@ export function createRocketModel({ keep, makeCanvas, canvasTexture }) {
     const pod = new THREE.Group(); pod.rotation.y = -a - TAU / 8; capsule.add(pod); const pd = add(pod, new THREE.CapsuleGeometry(0.34, 1.0, 6, 14).scale(0.55, 1, 1.15), white, 1.63, 65.25, 0); pd.rotation.z = 0.16;
     for (const z of [-0.2, 0.2]) add(pod, new THREE.CircleGeometry(0.11, 14).rotateX(Math.PI / 2), black, 1.84, 64.55, z);
   }
-  return { booster, upper, capsule, nozzle, engines, legs, fins };
+  // cienki pierścień usztywniający dyszę – po rozgrzaniu odpada
+  const ringM = keep(new THREE.MeshPhongMaterial({ color: 0x9a9088, specular: 0x888888, shininess: 50, emissive: 0x000000 })), ring = add(upper, new THREE.TorusGeometry(1.44, 0.045, 6, 48).rotateX(Math.PI / 2), ringM, 0, 42.72, 0);
+  return { booster, upper, capsule, nozzle, engines, legs, fins, bells: engM, ring, ringM };
 }
 
 // Stanowisko: płyta, stół z zaczepami, rów płomieniowy, kratowa wieża z rękawem dla załogi, maszty odgromowe, zbiornik wody.

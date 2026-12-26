@@ -16,6 +16,7 @@ import { mulberry } from './pad-ground.js';
 import { createKolobrzeg, SEA_Y, PIER, PIER_H } from './kolobrzeg.js';
 import { createCumulus } from './cumulus.js';
 import { createRocketModel, buildPad } from './rocket-model.js';
+import { computeBooster, createSepFx, sepCamera, COM1, COM2 } from './rocket-sep.js';
 
 const DEG = Math.PI / 180, CLEAR_W = 28000 / R_EARTH;
 const VIEWS = [$t('Kabina'), $t('Pościg'), $t('Z wieży'), $t('Z mola'), $t('Silniki'), $t('Kadłub'), $t('Znad nosa'), $t('Dookoła')];
@@ -49,11 +50,12 @@ export function create(ctx) {
   // ---------------------------------------------------------------- tor lotu
   const F = computeFlight();
   const EV = F.ev, rows = F.rows;
-  const mix = (a, b, f) => { const o = {}; for (const key in a) o[key] = typeof a[key] === 'number' ? a[key] + (b[key] - a[key]) * f : a[key]; o.stage = a.stage; return o; };
+  const herm = (a, b, va, vb, h, f) => { const g = 1 - f; return g * g * (1 + 2 * f) * a + f * f * (3 - 2 * f) * b + h * f * g * (g * va - f * vb); };      // gładka krzywa przez zapisane punkty (bez drgania obrazu)
+  const mix = (a, b, f) => { const o = {}, h = b.t - a.t; for (const key in a) o[key] = typeof a[key] === 'number' ? a[key] + (b[key] - a[key]) * f : a[key]; o.stage = a.stage; o.r = herm(a.r, b.r, a.vr, b.vr, h, f); o.th = herm(a.th, b.th, a.vt / a.r, b.vt / b.r, h, f); return o; };
   function sample(t) {
     if (t > F.coast[0].t) { const k = (Math.min(t, T_END) - F.coast[0].t) / 5, i = Math.min(F.coast.length - 2, Math.floor(k)); return mix(F.coast[i], F.coast[i + 1], k - i); }
-    const k = clamp(t, 0, T_ORB) / F.store, i = Math.min(rows.length - 2, Math.floor(k)), f = Math.min(1, k - i);
-    return mix(rows[i], rows[i + 1], f);
+    const x = clamp(t, 0, T_ORB); let i = clamp(Math.floor(x / F.store), 0, rows.length - 2); while (i > 0 && rows[i].t > x) i--; while (i < rows.length - 2 && rows[i + 1].t <= x) i++;      // punkty toru nie są zapisane dokładnie co 0,25 s
+    return mix(rows[i], rows[i + 1], clamp((x - rows[i].t) / (rows[i + 1].t - rows[i].t), 0, 1));
   }
   const vAirOf = s => Math.hypot(s.vr, s.vt - F.vTrack * s.r / R_EARTH);
   let tMach = 60, t100 = 200;
@@ -61,36 +63,11 @@ export function create(ctx) {
   for (const r of rows) { if (r.r - R_EARTH > 100000) { t100 = r.t; break; } }
   const sAtSeco = sample(EV.SECO);
 
-  // pierwszy stopień po rozdzieleniu: obrót, odpalenie silników z powrotem (hamowanie przed lądowaniem na barce), potem spadanie
-  const booster = (() => {
-    const s0 = sample(EV.SEP), out = [];
-    let r = s0.r, th = s0.th, vr = s0.vr - 1.0 * Math.sin(s0.phi), vt = s0.vt - 1.0 * Math.cos(s0.phi), m = ROCKET.s1.dry + ROCKET.s1.reserve, t = EV.SEP;
-    const dt = 0.05, MU = 3.986004418e14, tb0 = EV.SEP + 24, tb1 = EV.SEP + 41;
-    const phiAt = tt => {
-      if (tt < EV.SEP + 5) return s0.phi;
-      if (tt < EV.SEP + 21) return s0.phi + (170 * DEG - s0.phi) * smooth(EV.SEP + 5, EV.SEP + 21, tt);
-      if (tt < tb1 + 8) return 170 * DEG;
-      return 170 * DEG + (95 * DEG - 170 * DEG) * smooth(tb1 + 8, tb1 + 30, tt);
-    };
-    let next = t;
-    while (t <= T_ORB + 0.5) {
-      const phi = phiAt(t), burn = t >= tb0 && t < tb1;
-      const aT = burn ? 3 * 0.914e6 / m : 0;
-      if (burn) m -= 3 * 300 * dt;
-      const h = r - R_EARTH, rho = 1.225 * Math.exp(-h / 8500), vAt = vt - F.vTrack * r / R_EARTH, va = Math.hypot(vr, vAt);
-      const dr = va > 1 ? 0.5 * rho * va * va * 1.0 * 12 / m : 0;
-      vr += (aT * Math.sin(phi) - dr * vr / Math.max(va, 1) - MU / (r * r) + vt * vt / r) * dt;
-      vt += (aT * Math.cos(phi) - dr * vAt / Math.max(va, 1) - vr * vt / r) * dt;
-      r += vr * dt; th += vt / r * dt; t += dt;
-      if (t >= next) { out.push({ t, r: Math.max(r, R_EARTH), th, phi, burn: burn ? 1 : 0 }); next += 0.25; }
-    }
-    return out;
-  })();
-  function boosterSample(t) {
-    const k = clamp((t - booster[0].t) / 0.25, 0, booster.length - 1.001), i = Math.floor(k), f = k - i;
-    const a = booster[i], b = booster[i + 1];
-    return { r: a.r + (b.r - a.r) * f, th: a.th + (b.th - a.th) * f, phi: a.phi + (b.phi - a.phi) * f, burn: a.burn, t };
-  }
+  // pierwszy stopień po rozdzieleniu: odsunięcie, obrót, hamowanie silnikami, spadanie (rocket-sep.js)
+  const sSep = sample(EV.SEP), phiSes = sample(EV.SES + 0.3).phi;
+  const booster = computeBooster({ s0: sSep, t0: EV.SEP, tEnd: T_ORB + 1, m0: ROCKET.s1.dry + ROCKET.s1.reserve, thrust: 0.914e6, vTrack: F.vTrack, RE: R_EARTH });
+  // drugi stopień przed zapłonem łagodnie ustawia się na kurs
+  const phiUpper = (t, s = sample(t)) => (t <= EV.SEP ? s.phi : t < EV.SES + 0.3 ? sSep.phi + (phiSes - sSep.phi) * smooth(EV.SEP + 3, EV.SES + 0.3, t) : t > EV.SECO ? sAtSeco.phi * (1 - smooth(EV.SECO, EV.SECO + 30, t)) : s.phi);
 
   // ---------------------------------------------------------------- układ wyrzutni
   const padE = ecef(LAUNCH.lat, LAUNCH.lon, 0);
@@ -113,9 +90,8 @@ export function create(ctx) {
   }
   function rocketAt(t) {
     const s = sample(t);
-    let phi = t <= 0 ? Math.PI / 2 : s.phi;
-    if (t > EV.SECO) phi = sAtSeco.phi * (1 - smooth(EV.SECO, EV.SECO + 30, t));
-    const b = bodyAt(s.r, s.th, phi, t);
+    const phi = t <= 0 ? Math.PI / 2 : phiUpper(t, s), b = bodyAt(s.r, s.th, phi, t);
+    if (t > EV.SEP) { const c = Math.cos(sSep.phi), q = Math.sin(sSep.phi); b.pos = vadd(b.pos, vmul(vsub(vlin(b.f, c, b.up, q), b.N), COM2)); }       // po rozdzieleniu obrót wokół środka masy drugiego stopnia
     b.s = s; b.phi = phi;
     return b;
   }
@@ -166,7 +142,7 @@ export function create(ctx) {
   function makePlume(o) {
     const geo = new THREE.CylinderGeometry(1, 1, 1, 28, 30, true).translate(0, -0.5, 0);
     const U = { uR0: { value: o.r0 }, uR1: { value: o.r1 }, uLen: { value: o.len }, uK: { value: 1 }, uI: { value: 0 }, uTime: { value: 0 },
-      uDia: { value: 0 }, uCol0: { value: new THREE.Color(o.c0) }, uCol1: { value: new THREE.Color(o.c1) }, uDecay: { value: o.decay || 2.5 }, uLit: { value: new THREE.Color(0, 0, 0) } };
+      uDia: { value: 0 }, uCol0: { value: new THREE.Color(o.c0) }, uCol1: { value: new THREE.Color(o.c1) }, uDecay: { value: o.decay || 2.5 }, uSoft: { value: o.soft || 1.6 }, uEnd: { value: o.end || 0 }, uLit: { value: new THREE.Color(0, 0, 0) } };
     const mat = new THREE.ShaderMaterial({
       uniforms: U, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: `#include <common>
@@ -187,12 +163,12 @@ void main() {
 }`,
       fragmentShader: `#include <common>
 #include <logdepthbuf_pars_fragment>
-uniform float uI, uTime, uDia, uLen, uDecay; uniform vec3 uCol0, uCol1, uLit;
+uniform float uI, uTime, uDia, uLen, uDecay, uSoft, uEnd; uniform vec3 uCol0, uCol1, uLit;
 varying float vS; varying vec3 vN, vV;
 void main() {
   #include <logdepthbuf_fragment>
   float e = abs(dot(vN, vV));
-  float soft = pow(e, 1.6);
+  float soft = pow(e, uSoft) * pow(max(1.0 - vS, 0.0), uEnd);
   float core = exp(-vS * uDecay) * smoothstep(0.0, 0.02, vS + 0.005);
   float dia = 1.0 + uDia * 0.9 * pow(0.5 + 0.5 * cos(vS * uLen / 7.0 * 6.2832), 6.0) * exp(-vS * 3.0);
   float fl = 0.88 + 0.12 * sin(uTime * 53.0 + vS * 31.0) * sin(uTime * 37.0 - vS * 17.0);
@@ -208,12 +184,12 @@ void main() {
   const p1out = makePlume({ r0: 2.4, r1: 10, len: 110, c0: 0xffa040, c1: 0xe04810, decay: 2.6 });
   boosterG.add(p1core.m, p1out.m);
   p1core.m.position.y = p1out.m.position.y = -1.2;
-  const p2core = makePlume({ r0: 1.15, r1: 2.2, len: 14, c0: 0xfff0e0, c1: 0xff9050, decay: 2.5 });
-  const p2out = makePlume({ r0: 1.2, r1: 40, len: 110, c0: 0xffa070, c1: 0xb06040, decay: 2.2 });
+  const p2core = makePlume({ r0: 1.15, r1: 2.2, len: 14, c0: 0xfff0e0, c1: 0xff9050, decay: 2.5, end: 1.0, soft: 2.0 });
+  const p2out = makePlume({ r0: 1.2, r1: 48, len: 130, c0: 0xffb890, c1: 0x9a88a0, decay: 2.2, soft: 3.0, end: 1.6 });
   upperG.add(p2core.m, p2out.m);
   p2core.m.position.y = p2out.m.position.y = 42.5;
   const pbCore = makePlume({ r0: 1.0, r1: 4, len: 20, c0: 0xfff0d8, c1: 0xff8a40, decay: 2.5 });
-  const pbOut = makePlume({ r0: 1.4, r1: 45, len: 120, c0: 0xffb070, c1: 0xa06040, decay: 2.0 });
+  const pbOut = makePlume({ r0: 1.4, r1: 45, len: 120, c0: 0xffc090, c1: 0x9a88a0, decay: 2.0, soft: 3.0, end: 1.6 });
   boosterG.add(pbCore.m, pbOut.m);
   pbCore.m.position.y = pbOut.m.position.y = -1.2;
   const plumes = [p1core, p1out, p2core, p2out, pbCore, pbOut];
@@ -331,6 +307,9 @@ void main() {
     return { m, m2, U };
   })();
   world.add(smoke.m, smoke.m2);
+  // rozdzielenie: gaz, lód, dysze, zapłon w próżni; światło spalin drugiego stopnia padające na oba stopnie; pierścień spadający z dyszy
+  const sepFx = createSepFx({ keep, puff: smoke.U.uPuff.value, EV, upperPhi: { booster: booster.phiAt, upper: t => phiUpper(t) } }); world.add(sepFx.group);
+  const lampS = new THREE.PointLight(0xffa468, 0, 260, 1.6); lampS.position.y = 38; upperG.add(lampS);
 
   // ---------------------------------------------------------------- kabina (układ użytkownika: −z = nos rakiety, −y = „brzuch”)
   const cabin = new THREE.Group(); anchor.add(cabin);
@@ -482,15 +461,20 @@ void main() {
   const snd = createSound();
 
   // ---------------------------------------------------------------- stan bieżący (przeliczany co klatkę)
-  const _m4 = new THREE.Matrix4(), _m4b = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1);
+  const _m4 = new THREE.Matrix4(), _m4b = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _one = new THREE.Vector3(1, 1, 1), _col = new THREE.Color();
   const _w2e = new THREE.Matrix3(), _rot = new THREE.Matrix3();
   const V3 = a => new THREE.Vector3(a[0], a[1], a[2]);
   function quatFromBasis(x, y, z, out = new THREE.Quaternion()) { _m4b.makeBasis(V3(x), V3(y), V3(z)); return out.setFromRotationMatrix(_m4b); }
   const behindClouds = (a, b) => (a - 1500) * (b - 1500) < 0;             // warstwa chmur kłębiastych jest między a i b (wysokości)
   for (const pl of plumes) pl.ro = pl.m.renderOrder; for (const g of [glow1, glow2, glowB]) g.userData.ro = g.renderOrder;
-  let cur = null;
-  const dbg = { S, F, EV, rocketAt, booster, earth, world, anchor, land, seek: t => seek(t), free: null };
+  let cur = null, curB = null;
+  const dbg = { S, F, EV, rocketAt, booster, earth, world, anchor, land, clouds, sepFx, seek: t => seek(t), free: null };
 
+  // na co patrzą kamery z zewnątrz: przy rozdzieleniu odjeżdżają tak, żeby było widać oba stopnie
+  function focus(rs, h0, d0, d1) {
+    const up = vadd(rs.pos, vmul(rs.N, COM2)), lo = curB ? vadd(curB.pos, vmul(curB.N, 24)) : vadd(rs.pos, vmul(rs.N, 24)), c = sepCamera(S.t, EV.SEP, Math.hypot(...vsub(up, lo)), d0, d1);
+    const mid = vadd(rs.pos, vmul(rs.N, h0 + (COM2 - h0) * c.after)); return { mid: vlin(mid, 1 - 0.5 * c.both, lo, 0.5 * c.both), dist: c.dist };
+  }
   function viewPose(rs) {
     const v = S.view;
     if (dbg.free) { const fw = vnorm(vsub(dbg.free.look, dbg.free.pos)), rt = vnorm(vcross(fw, [0, 1, 0])); return { pos: dbg.free.pos, q: quatFromBasis(rt, vcross(rt, fw), vmul(fw, -1)) }; }   // kamera do zdjęć kontrolnych
@@ -500,8 +484,8 @@ void main() {
     }
     if (v === 1) {                                                   // pościg: z boku (od południa, od strony Słońca), poziomy horyzont
       const side = vnorm(vcross(rs.up, rs.f));
-      const mid = vadd(rs.pos, vmul(rs.N, 36));
-      const pos = vadd(vadd(vadd(mid, vmul(side, 125)), vmul(rs.f, -30)), vmul(rs.up, -14));
+      const { mid, dist } = focus(rs, 36, 125, 95), k = dist / 125;
+      const pos = vadd(vadd(vadd(mid, vmul(side, 125 * k)), vmul(rs.f, -30 * k)), vmul(rs.up, -14 - 20 * smooth(EV.MECO - 4, EV.SEP, S.t) * k));
       let fw = vsub(mid, pos); fw = vnorm(vsub(fw, vmul(rs.up, vdot(fw, rs.up))));
       return { pos, q: quatFromBasis(vcross(fw, rs.up), rs.up, vmul(fw, -1)) };
     }
@@ -511,10 +495,10 @@ void main() {
       return { pos: [q[0], y, q[2]], q: quatFromBasis(vcross(fw, [0, 1, 0]), [0, 1, 0], vmul(fw, -1)) };
     }
     const U3 = rs.up, lookAt = (pos, at, up) => { const fw = vnorm(vsub(at, pos)), rt = vnorm(vcross(fw, up)); return { pos, q: quatFromBasis(rt, vcross(rt, fw), vmul(fw, -1)) }; }, X = vcross(rs.N, rs.B), at = (n, b, x) => vadd(vadd(vadd(rs.pos, vmul(rs.N, n)), vmul(rs.B, b)), vmul(X, x));
-    if (v === 4) return S.t < EV.SEP ? lookAt(at(9, -5.2, 3.2), at(-14, 1.5, 0), rs.N) : lookAt(at(52, -5.0, 3.0), at(30, 1.5, 0), rs.N);                 // przy silnikach
+    if (v === 4) return S.t < EV.MECO + 0.8 ? lookAt(at(9, -5.2, 3.2), at(-14, 1.5, 0), rs.N) : lookAt(at(52, -5.0, 3.0), at(30, 1.5, 0), rs.N);                 // przy silnikach
     if (v === 6) return lookAt(at(80, -7.5, 5.5), at(44, 0.8, 0), Math.abs(vdot(rs.N, U3)) > 0.9 ? vmul(rs.B, -1) : U3);                                 // znad nosa w dół: kapsuła i Ziemia
     if (v === 7) {                                                   // powolne okrążanie rakiety
-      const a = S.real * 0.10, side = vnorm(vcross(rs.up, rs.f)), mid = vadd(rs.pos, vmul(rs.N, S.t < EV.SEP ? 34 : 56)), d = S.t < EV.SEP ? 92 : 38, pos = vadd(vadd(vadd(mid, vmul(side, d * Math.cos(a))), vmul(rs.f, d * Math.sin(a))), vmul(rs.up, d * 0.22));
+      const a = S.real * 0.10, side = vnorm(vcross(rs.up, rs.f)), { mid, dist: d } = focus(rs, 34, 92, 38), pos = vadd(vadd(vadd(mid, vmul(side, d * Math.cos(a))), vmul(rs.f, d * Math.sin(a))), vmul(rs.up, d * 0.22));
       const lowest = land.heightAt(clamp(pos[0], -14000, 14000), clamp(pos[2], -14000, 14000)) + 2; if (rs.h < 5000 && pos[1] < lowest) pos[1] = lowest;
       return lookAt(pos, mid, rs.up);
     }
@@ -543,24 +527,34 @@ void main() {
     setPose(upperG, rs);
     let bs = null;
     if (t < EV.SEP) setPose(boosterG, rs);
-    else { const b = boosterSample(t); bs = bodyAt(b.r, b.th, b.phi, t); bs.burn = b.burn; setPose(boosterG, bs); boosterG.visible = bs.h > 1500 || t < EV.SEP + 100; }
+    else {
+      const b = booster.sample(t); bs = bodyAt(b.r, b.th, b.phi, t); bs.burn = b.burn;
+      const c = Math.cos(sSep.phi), q = Math.sin(sSep.phi); bs.pos = vadd(bs.pos, vmul(vsub(vlin(bs.f, c, bs.up, q), bs.N), COM1));                    // obraca się wokół własnego środka masy
+      setPose(boosterG, bs); boosterG.visible = bs.h > 1500 || t < EV.SEP + 100;
+      if (t < EV.SEP + 21) { const f = booster.free(t); setPose(sepFx.group, bodyAt(f.r, f.th, sSep.phi, t)); }
+    }
+    curB = bs;
     if (t < EV.SEP) boosterG.visible = true;
 
     // płomienie
     const time = S.real;
     for (const pl of plumes) pl.U.uTime.value = time;
-    const ign1 = t < -3 ? 0 : t < 0 ? smooth(-3, -1, t) * 0.8 : 1;
-    const on1 = t >= -3 && t < EV.MECO ? ign1 * (t < EV.MECO - 0.4 ? 1 : 0) * (0.55 + 0.45 * (s.thr || (t < 0 ? 1 : 0))) : 0;
+    const fade1 = 1 - smooth(EV.MECO - 0.35, EV.MECO + 0.5, t), ign1 = t < -3 ? 0 : t < 0 ? smooth(-3, -1, t) * 0.8 : 1;
+    const on1 = t >= -3 && t < EV.MECO + 0.5 ? ign1 * fade1 * (0.55 + 0.45 * (s.thr || (t < 0 ? 1 : 0))) : 0;
     const vac = 1 - p;
-    p1core.U.uI.value = on1 * 1.25; p1core.U.uR1.value = 3.6 + vac * 9; p1core.U.uLen.value = 44 + vac * 30; p1core.U.uDia.value = p;
-    p1out.U.uI.value = on1 * (0.45 + 0.2 * vac); p1out.U.uR1.value = 10 + Math.pow(vac, 1.6) * 160; p1out.U.uLen.value = 80 + vac * 260; p1out.U.uK.value = 1 - 0.6 * vac;
+    p1core.U.uI.value = on1 * 1.25; p1core.U.uR1.value = 3.6 + vac * 9; p1core.U.uLen.value = 44 + vac * 30; p1core.U.uDia.value = p; p1core.U.uEnd.value = 0.9 * vac; p1core.U.uSoft.value = 1.6 + 0.9 * vac; p1core.U.uCol1.value.setRGB(1, 0.19 + 0.2 * vac, 0.009 + 0.16 * vac);
+    p1out.U.uI.value = on1 * (0.45 - 0.1 * vac); p1out.U.uSoft.value = 1.6 + 1.6 * vac; p1out.U.uEnd.value = vac * 1.6; p1out.U.uCol1.value.setRGB(0.74 - 0.10 * vac, 0.07 + 0.30 * vac, 0.006 + 0.30 * vac); p1out.U.uR1.value = 10 + Math.pow(vac, 1.6) * 160; p1out.U.uLen.value = 80 + vac * 260; p1out.U.uK.value = 1 - 0.6 * vac;
     const on2 = t >= EV.SES && t < EV.SECO ? smooth(EV.SES, EV.SES + 0.8, t) * (0.6 + 0.4 * s.thr) : 0;
-    p2core.U.uI.value = on2 * 1.4; p2out.U.uI.value = on2 * 0.32; p2out.U.uK.value = 0.45;
+    p2core.U.uI.value = on2 * 1.4; p2out.U.uI.value = on2 * 0.36; p2out.U.uK.value = 0.45;
     const onB = bs && bs.burn ? 1 : 0;
     pbCore.U.uI.value = onB * 1.3; pbOut.U.uI.value = onB * 0.3; pbOut.U.uK.value = 0.45;
     for (const pl of plumes) pl.m.visible = pl.U.uI.value > 0.001;
 
-    model.nozzle.emissive.setRGB(0.9 * on2, 0.20 * on2, 0.03 * on2);                                              // rozżarzona dysza próżniowa
+    const heat2 = t < EV.SES ? 0 : t < EV.SECO ? smooth(EV.SES, EV.SES + 5, t) : 1 - smooth(EV.SECO, EV.SECO + 25, t), heat1 = t < 0 ? 0 : t < EV.MECO ? smooth(20, 90, t) : 1 - smooth(EV.MECO, EV.MECO + 16, t);
+    lampS.intensity = on2 * (1 + 2.5 * Math.exp(-Math.max(0, t - EV.SES) * 3)) * 500;
+    { const x = t - EV.SES - 7, on = x < 5; model.ring.visible = on; if (on) { const q = Math.max(0, x); model.ring.position.set(0, 42.72 - 4.2 * q * q, 1.1 * q); model.ring.rotation.set(1.3 * q, 0, 0.5 * q); } model.ringM.emissive.setRGB(heat2, 0.25 * heat2, 0.04 * heat2); }
+    model.bells.emissive.setRGB(0.55 * heat1, 0.10 * heat1, 0.012 * heat1); { const k = smooth(EV.SEP + 7, EV.SEP + 10, t); for (const f of model.fins) f.rotation.z = -1.45 * k; }
+    model.nozzle.emissive.setRGB(0.62 * heat2, 0.11 * heat2, 0.012 * heat2);                                              // rozżarzona dysza próżniowa
     // Słońce przy rakiecie (o zmierzchu rakieta wylatuje z cienia Ziemi w światło)
     const muR = vdot(rs.upE, sunE), dip = -Math.acos(R_EARTH / (R_EARTH + Math.max(0, rs.h))), elevR = Math.asin(clamp(muR, -1, 1));
     const vis = smooth(dip - 0.004, dip + 0.006, elevR);
@@ -570,6 +564,7 @@ void main() {
     hemi.intensity = 0.2 + 2.5 * dayAmb * p + 0.7 * vis * (1 - p);
     hemi.color.setRGB(0.55 * p + 0.2 * (1 - p), 0.7 * p + 0.25 * (1 - p), 0.95 * p + 0.35 * (1 - p));
     // spaliny na dużej wysokości rozświetlone przez Słońce („meduza” o zmierzchu)
+    sepFx.update(t, _col.setRGB(Tr[0] * vis, Tr[1] * vis, Tr[2] * vis), 0.06, on2 * Math.exp(-Math.max(0, t - EV.SES)));
     const lit = vis * smooth(20000, 70000, rs.h) * (S.dusk ? 1.0 : 0.35);
     for (const pl of [p1out, p2out, pbOut]) pl.U.uLit.value.setRGB(0.55 * lit * Tr[0], 0.7 * lit * Tr[1], 0.95 * lit * Tr[2]);
     // dym
@@ -589,7 +584,7 @@ void main() {
     cabin.visible = S.view === 0;
     
     capsule.visible = S.view !== 0;
-    for (const sc of [scrL, scrR]) sc.frame.visible = S.view === 0;
+    for (const sc of [scrL, scrR]) { const y = S.view === 0 ? -0.1 : -0.3; sc.frame.visible = S.view === 0; if (sc.m.position.y !== y) { sc.m.position.y = y; sc.m.lookAt(anchor.localToWorld(_v.set(0, 0, 0))); } }          // z zewnątrz ekrany niżej, żeby nie zasłaniały rakiety
     // kabina stoi spokojnie: drgania obrazu w goglach męczą oczy; o pracy silników mówi dźwięk i kołysząca się maskotka
     anchor.updateMatrixWorld(true);
 
@@ -669,6 +664,8 @@ void main() {
       loud = on * clamp(4200 / d, 0, 1.4) * pe; crack = loud * 0.5; cut = 220;
     } else { loud = (on1 * p + on2 * 0.05) * 0.8; crack = on1 * p * 0.4; cut = 200; }
     snd.noise('huk', loud * 0.55, cut, { tau: 0.09 }); snd.noise('trzask', crack * 0.25 * (0.6 + 0.8 * Math.random()), 900, { type: 'bandpass', q: 0.6, tau: 0.025 });
+    if (S.playing && S.sndT !== undefined && t > S.sndT && t - S.sndT < 1) for (const [e, f, k] of [[EV.MECO + 0.1, 70, 0.3], [EV.SEP, 190, 0.4], [EV.SEP + 0.12, 90, 0.35], [EV.SES, 60, 0.35]]) if (S.sndT < e && t >= e) snd.hit(k * (S.view === 0 ? 1 : 0.5), f, 0.5);       // stuk zatrzasków niesie się po konstrukcji
+    S.sndT = t;
     if (S.view === 0) snd.motor('wentylatory', 0.005, 118); else snd.motor('wentylatory', 0, 118);
   }
 
@@ -772,10 +769,11 @@ void main() {
     { id: 'rkRestart', label: '⟲ T−10', x: 206, y: 456, w: 118, h: 116, small: true, font: 'bold 26px system-ui, sans-serif' },
     ...SPEEDS.map((v, i) => ({ id: 'rkSpd' + i, label: SPEED_LABELS[i], x: 332 + i * 85, y: 456, w: 80, h: 116, small: true, font: 'bold 28px system-ui, sans-serif', active: () => S.speed === v })),
     ...VIEWS.map((v, i) => ({ id: 'rkView' + i, label: v, x: 18 + i * 124, y: 588, w: 119, h: 100, small: true, font: 'bold 23px system-ui, sans-serif', active: () => S.view === i })),
-    { id: 'rkDusk', label: () => (S.dusk ? $t('Zmierzch') : $t('Dzień')), sub: $t('pora startu'), x: 18, y: 700, w: 240, h: 100, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
-    { id: 'rkSound', label: () => (soundOn() ? $t('Dźwięk ✓') : $t('Dźwięk')), sub: () => (soundOn() ? $t('włączony') : $t('wyłączony')), x: 268, y: 700, w: 240, h: 100, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
-    { id: 'rkEur', label: $t('Nad Europę ⏩'), sub: $t('koniec okrążenia'), x: 518, y: 700, w: 238, h: 100, small: true, font: 'bold 26px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
-    { id: 'rkOrbit', label: $t('Na orbitę ▶'), sub: () => (S.t >= EV.SECO ? $t('jesteś na orbicie') : $t('tryb „Orbita”')), x: 766, y: 700, w: 240, h: 100, small: true, font: 'bold 26px system-ui, sans-serif', subFont: '18px system-ui, sans-serif', active: () => S.t >= EV.SECO },
+    { id: 'rkDusk', label: () => (S.dusk ? $t('Zmierzch') : $t('Dzień')), sub: $t('pora startu'), x: 18, y: 700, w: 190, h: 100, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
+    { id: 'rkSound', label: () => (soundOn() ? $t('Dźwięk ✓') : $t('Dźwięk')), sub: () => (soundOn() ? $t('włączony') : $t('wyłączony')), x: 216, y: 700, w: 190, h: 100, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
+    { id: 'rkSep', label: $t('Rozdzielenie ⏩'), sub: $t('oba stopnie z bliska'), x: 414, y: 700, w: 196, h: 100, small: true, font: 'bold 23px system-ui, sans-serif', subFont: '18px system-ui, sans-serif' },
+    { id: 'rkEur', label: $t('Nad Europę ⏩'), sub: $t('koniec okrążenia'), x: 618, y: 700, w: 190, h: 100, small: true, font: 'bold 24px system-ui, sans-serif', subFont: '18px system-ui, sans-serif' },
+    { id: 'rkOrbit', label: $t('Na orbitę ▶'), sub: () => (S.t >= EV.SECO ? $t('jesteś na orbicie') : $t('tryb „Orbita”')), x: 816, y: 700, w: 190, h: 100, small: true, font: 'bold 24px system-ui, sans-serif', subFont: '18px system-ui, sans-serif', active: () => S.t >= EV.SECO },
   ];
   function onButton(id) {
     if (id === 'rkPlay') { if (S.t >= T_END) S.t = T_START; S.playing = !S.playing; }
@@ -784,6 +782,7 @@ void main() {
     else if (id.startsWith('rkView')) S.view = +id.slice(6);
     else if (id === 'rkDusk') { S.dusk = !S.dusk; setSky(); }
     else if (id === 'rkSound') setSound(!soundOn());
+    else if (id === 'rkSep') { S.t = EV.SEP - 6; S.speed = 1; S.playing = true; S.view = 1; }
     else if (id === 'rkEur') { S.t = tEur; S.speed = 10; S.playing = true; if (S.view === 2 || S.view === 3) S.view = 6; }
     else if (id === 'rkOrbit' && ctx.setMode) ctx.setMode(16);
   }
@@ -805,6 +804,7 @@ void main() {
     group, buttons, menuH: 812,
     hint: $t('A: pauza · B: widok · prawa gałka ◀ ▶ przewiń, ▲▼ tempo'),
     layout, update, onButton,
+    ready: land.ready, warm: on => { earth.setDepth(on); land.warm(on); },                                   // przygotuj też drugą odmianę rysowania Ziemi (z kabiny / z zewnątrz)
     focus() { orbitControls.target.copy(eyePos).addScaledVector(horizontalForward(), 0.25); },
     status() {
       const rs = cur || rocketAt(S.t);
@@ -835,6 +835,7 @@ void main() {
       else if (e.key.toLowerCase() === 'n') onButton('rkDusk');
       else if (e.key.toLowerCase() === 'o') onButton('rkOrbit');
       else if (e.key.toLowerCase() === 'e') onButton('rkEur');
+      else if (e.key.toLowerCase() === 'r') onButton('rkSep');
       else return;
       drawMenu();
     },

@@ -10546,6 +10546,7 @@ async function loadExtMode(mode) {
     menuButtons.push(...ext.buttons);
     scene.add(api.group);
     state.placed[mode] = true;
+    if (api.warm) { const go = () => { if (ext && ext.api === api) warmRender([api.group], api.warm); }; compileSoon(api.group).then(go); if (api.ready) api.ready.then(() => (ext && ext.api === api ? compileSoon(api.group) : null)).then(go); }       // wszystko gotowe od razu, a nie dopiero przy pierwszym pokazaniu
   } catch (e) {
     console.error(e);
     state.extError = String(e && e.message || e);
