@@ -146,6 +146,7 @@ void main() {
   }
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) chunks.push({ i, j, x: (i - N / 2 + 0.5) * SZ, z: (j - N / 2 + 0.5) * SZ, g: [null, null, null], hh: [null, null, null], m: null, lod: 2 });
   for (const c of chunks) { c.g[2] = geo(c, 2); c.m = new THREE.Mesh(c.g[2], mat); c.m.renderOrder = -100; world.add(c.m); }
+  keep({ dispose() { for (const c of chunks) for (const g of c.g) if (g) g.dispose(); } });          // także płaty odłożone na zapas, których akurat nie widać
   // praca na zapas: po ok. 1,5 ms na klatkę, zawsze najbliższe brakujące płaty – gdy lądownik nadleci, wszystko już czeka
   let part = null;
   function ahead(eye) {

@@ -623,7 +623,7 @@ const state = {
 };
 // tryby w osobnych plikach (modes/*.js) – wczytywane dopiero po wybraniu w menu głównym (patrz loadExtMode)
 const EXT_MODES = { 15: { load: () => import('./modes/rocket.js') }, 16: { load: () => import('./modes/orbit.js') }, 17: { load: () => import('./modes/landing.js') }, 18: { load: () => import('./modes/quantum.js') }, 19: { load: () => import('./modes/moonland.js') },
-  20: { load: () => import('./modes/mars.js') }, 21: { load: () => import('./modes/eclipse.js') }, 22: { load: () => import('./modes/spacewalk.js') }, 23: { load: () => import('./modes/defense.js') }, 24: { load: () => import('./modes/fighter.js') } };
+  20: { load: () => import('./modes/mars-mission.js').then(m => m.prepare().then(() => m)) }, 21: { load: () => import('./modes/eclipse.js') }, 22: { load: () => import('./modes/spacewalk.js') }, 23: { load: () => import('./modes/defense.js') }, 24: { load: () => import('./modes/fighter.js') } };
 let ext = null, extToken = 0;
 
 // =====================================================================
@@ -10122,7 +10122,7 @@ const MODE_ORDER = [1, 2, 3, 4, 10, 6, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19,
 // krótki opis na kafelku w menu głównym
 const MODE_DESC = { 1: $t('Układ Słoneczny w skali'), 2: $t('Planety w prawdziwych proporcjach'), 3: $t('Planeta z ludzikami i pogodą'), 4: $t('Niezwykłe obiekty kosmosu'),
   10: $t('Od człowieka do całego kosmosu'), 6: $t('Porównaj rozmiary: od atomu do gwiazd'), 8: $t('Zakrzywiona czasoprzestrzeń'), 9: $t('Prędkość bliska światła'),
-  11: $t('Orbitale i pierwiastki'), 12: $t('Historia jednego atomu'), 13: $t('Bryły czterowymiarowe'), 14: $t('Spadanie do czarnej dziury'), 15: $t('Lot rakietą na orbitę – z kabiny i z zewnątrz'), 16: $t('Zorza, wulkan, bomba, planetoida, Księżyc'), 17: $t('Powrót z orbity: plazma i złapanie przez wieżę'), 18: $t('Splątanie, szczeliny, tunelowanie i spin'), 20: $t('Lądowanie, łazik i burza pyłowa'), 21: $t('Cień Księżyca z Ziemi i z orbity'), 22: $t('Plecak odrzutowy przy stacji'), 23: $t('Zmień tor planetoidy'), 24: $t('Leć statkiem przez pierścienie Saturna'), 19: $t('Lądowanie z orbity i spacer po powierzchni') };
+  11: $t('Orbitale i pierwiastki'), 12: $t('Historia jednego atomu'), 13: $t('Bryły czterowymiarowe'), 14: $t('Spadanie do czarnej dziury'), 15: $t('Lot rakietą na orbitę – z kabiny i z zewnątrz'), 16: $t('Zorza, wulkan, bomba, planetoida, Księżyc'), 17: $t('Powrót z orbity: plazma i złapanie przez wieżę'), 18: $t('Splątanie, szczeliny, tunelowanie i spin'), 20: $t('Cała misja: start, 7 miesięcy lotu, lądowanie'), 21: $t('Cień Księżyca z Ziemi i z orbity'), 22: $t('Plecak odrzutowy przy stacji'), 23: $t('Zmień tor planetoidy'), 24: $t('Leć statkiem przez pierścienie Saturna'), 19: $t('Lądowanie z orbity i spacer po powierzchni') };
 // kafelki w menu głównym: 4 w rzędzie; przy więcej niż 12 trybach – niższe (siatka 4 × 4), przy więcej niż 16 – 5 rzędów
 const TILE_STEP = MODE_ORDER.length > 16 ? 104 : MODE_ORDER.length > 12 ? 132 : 175;
 function drawModeTile(ctx, b) {
@@ -10532,7 +10532,15 @@ function freeMode(prev, next) {
 // =====================================================================
 function extContext() {
   return { scene, camera, renderer, state, eyePos, headQuat, horizontalForward, makeCanvas, canvasTexture, roundRect, drawMenu, orbitControls,
+    reload: () => setTimeout(() => { const m = state.mode; if (ext && ext.mode === m) { unloadExtMode(); loadExtMode(m); } }, 0),       // ten sam tryb wczytany od nowa (kolejny etap misji)
+    person: extPerson,
     setMode: m => setTimeout(() => setMode(m), 0) };       // przejście do innego trybu (po zakończeniu bieżącej obsługi przycisku)
+}
+// Człowiek z modelu dla trybów z osobnych plików: idle() stoi, play(nazwa) powtarza animację, perform(ruch, sekundy) robi coś raz i wraca do stania
+function extPerson(heightM) {
+  const m = makePersonModel(heightM, Math.random, PERSON_IDLE_ANIMATION);
+  return m && { root: m.root, idle: () => m.play(PERSON_IDLE_ANIMATION), play: n => m.play(n), perform: (n, s) => m.mover && m.mover.perform(n, s),
+    update(dt) { if (m.mover && m.mover.name && m.mover.update(dt)) m.play(PERSON_IDLE_ANIMATION); m.update(dt); } };
 }
 async function loadExtMode(mode) {
   const token = ++extToken;

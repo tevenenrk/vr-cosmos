@@ -43,7 +43,7 @@ function fmtT(t) {
   return `T${t < 0 ? '−' : '+'}${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
 }
 
-export function create(ctx) {
+export function create(ctx, opt = {}) {          // opt.mission: pierwszy etap misji na Marsa (Tryb 18), opt.next – co dalej po wejściu na orbitę
   const { camera, renderer, eyePos, horizontalForward, makeCanvas, canvasTexture, roundRect, drawMenu, orbitControls } = ctx;
   const S = { t: T_START, playing: true, speed: 1, view: 0, dusk: false, hudT: 0, menuT: 0, real: 0, stickY: 0 };
 
@@ -411,7 +411,7 @@ void main() {
     { t: EV.SES, mark: 1, title: $t('Zapłon drugiego stopnia'), text: $t('Jeden silnik z ogromną dyszą do pracy w próżni. Spaliny rozlewają się szeroko.') },
     { t: t100, mark: 1, title: $t('Granica kosmosu'), text: $t('Linia Kármána – 100 km nad Ziemią. Niebo jest czarne, widać krzywiznę Ziemi.') },
     { t: EV.SECO, bar: 'SECO', title: $t('SECO – jesteś na orbicie!'), text: $t('Mijasz Ziemię z prędkością 8 km/s (29 000 km/h). Pełne okrążenie trwa ok. 89 minut.') },
-    { t: T_ORB, mark: 1, title: $t('Lot dookoła Ziemi'), text: $t('Silniki milczą. Przyspiesz czas (×30, ×100) – za półtorej godziny wrócisz nad Polskę od wschodu.') },
+    opt.mission ? { t: T_ORB, mark: 1, title: $t('Czeka na Ciebie statek'), text: $t('Ta rakieta wozi ludzi tylko na orbitę. Za chwilę przesiądziesz się do dużego statku, który poleci na Marsa.') } : { t: T_ORB, mark: 1, title: $t('Lot dookoła Ziemi'), text: $t('Silniki milczą. Przyspiesz czas (×30, ×100) – za półtorej godziny wrócisz nad Polskę od wschodu.') },
     { t: tKar, bar: $t('Karaiby'), title: $t('Karaiby'), text: $t('Atlantyk przeleciany w kwadrans. W dole łuk małych wysp, a wokół nich turkusowe płycizny.') },
     { t: tKol, title: $t('Kolumbia i Ekwador'), text: $t('Ameryka Południowa: zielona dżungla i ośnieżone Andy. Za chwilę przetniesz równik.') },
     { t: tPac, title: $t('Pacyfik'), text: $t('Największy ocean Ziemi. Przez ok. 20 minut nie zobaczysz tu prawie żadnego lądu.') },
@@ -515,6 +515,7 @@ void main() {
     S.real += dt;
     if (S.playing) {
       S.t += dt * S.speed;
+      if (opt.mission && S.t > EV.SECO + 26) { S.playing = false; opt.next(); }
       if (S.t >= T_END) { S.t = T_END; S.playing = false; drawMenu(); }
     }
     const t = S.t;
@@ -772,8 +773,8 @@ void main() {
     { id: 'rkDusk', label: () => (S.dusk ? $t('Zmierzch') : $t('Dzień')), sub: $t('pora startu'), x: 18, y: 700, w: 190, h: 100, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
     { id: 'rkSound', label: () => (soundOn() ? $t('Dźwięk ✓') : $t('Dźwięk')), sub: () => (soundOn() ? $t('włączony') : $t('wyłączony')), x: 216, y: 700, w: 190, h: 100, small: true, font: 'bold 28px system-ui, sans-serif', subFont: '20px system-ui, sans-serif' },
     { id: 'rkSep', label: $t('Rozdzielenie ⏩'), sub: $t('oba stopnie z bliska'), x: 414, y: 700, w: 196, h: 100, small: true, font: 'bold 23px system-ui, sans-serif', subFont: '18px system-ui, sans-serif' },
-    { id: 'rkEur', label: $t('Nad Europę ⏩'), sub: $t('koniec okrążenia'), x: 618, y: 700, w: 190, h: 100, small: true, font: 'bold 24px system-ui, sans-serif', subFont: '18px system-ui, sans-serif' },
-    { id: 'rkOrbit', label: $t('Na orbitę ▶'), sub: () => (S.t >= EV.SECO ? $t('jesteś na orbicie') : $t('tryb „Orbita”')), x: 816, y: 700, w: 190, h: 100, small: true, font: 'bold 24px system-ui, sans-serif', subFont: '18px system-ui, sans-serif', active: () => S.t >= EV.SECO },
+    { id: 'rkEur', label: $t('Nad Europę ⏩'), sub: $t('koniec okrążenia'), show: () => !opt.mission, x: 618, y: 700, w: 190, h: 100, small: true, font: 'bold 24px system-ui, sans-serif', subFont: '18px system-ui, sans-serif' },
+    { id: 'rkOrbit', label: opt.mission ? $t('Do statku ▶') : $t('Na orbitę ▶'), sub: () => (opt.mission ? $t('dalej na Marsa') : S.t >= EV.SECO ? $t('jesteś na orbicie') : $t('tryb „Orbita”')), x: 816, y: 700, w: 190, h: 100, small: true, font: 'bold 24px system-ui, sans-serif', subFont: '18px system-ui, sans-serif', active: () => S.t >= EV.SECO },
   ];
   function onButton(id) {
     if (id === 'rkPlay') { if (S.t >= T_END) S.t = T_START; S.playing = !S.playing; }
@@ -783,7 +784,8 @@ void main() {
     else if (id === 'rkDusk') { S.dusk = !S.dusk; setSky(); }
     else if (id === 'rkSound') setSound(!soundOn());
     else if (id === 'rkSep') { S.t = EV.SEP - 6; S.speed = 1; S.playing = true; S.view = 1; }
-    else if (id === 'rkEur') { S.t = tEur; S.speed = 10; S.playing = true; if (S.view === 2 || S.view === 3) S.view = 6; }
+    else if (id === 'rkEur' && !opt.mission) { S.t = tEur; S.speed = 10; S.playing = true; if (S.view === 2 || S.view === 3) S.view = 6; }
+    else if (id === 'rkOrbit' && opt.mission) opt.next();
     else if (id === 'rkOrbit' && ctx.setMode) ctx.setMode(16);
   }
   function speedStep(d) { const i = clamp(SPEEDS.indexOf(S.speed) + d, 0, SPEEDS.length - 1); S.speed = SPEEDS[i]; drawMenu(); }

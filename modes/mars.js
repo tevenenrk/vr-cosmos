@@ -10,10 +10,10 @@ import { createShell, createWalker, drawTimeline } from './shell.js';
 import { DEG, clamp, smooth, fmt, fmtKm, fmtT, vadd, vsub, vmul, vnorm, vlen, lookQuat, quatFromBasis, row, drawInfo, mulberry, builder } from './kit.js';
 
 const G = 3.71, RM = 3389500;
-export function create(ctx) {
+export function create(ctx, opt = {}) {          // opt.mission: etap 3 i 4 misji (mars-mission.js) – zaczynamy w kabinie
   const { state, renderer, makeCanvas, canvasTexture, roundRect, drawMenu, orbitControls } = ctx, sh = createShell(ctx), { world, keep, anchor, group } = sh;
   const F = computeFlight(), EV = F.ev, snd = createSound(), Y = new THREE.Vector3(0, 1, 0), VIEWS = [$t('Kabina'), $t('Z boku'), $t('Spod osłony'), $t('Z gruntu')], SPEEDS = [0, 1, 4, 12], SPL = ['Auto', '×1', '×4', '×12'];
-  const S = { t: 0, playing: true, speed: 0, view: 1, mode: 'fly', storm: 0, stormOn: false, front: null, sunset: 0, sunT: 0, rate: 1, menuT: 0, hudT: 0, real: 0, brake: false, stickY: 0, seenDevil: 0, avg: 0, ang: 0.8 };
+  const S = { t: 0, playing: true, speed: 0, view: opt.mission ? 0 : 1, mode: 'fly', storm: 0, stormOn: false, front: null, sunset: 0, sunT: 0, rate: 1, menuT: 0, hudT: 0, real: 0, brake: false, stickY: 0, seenDevil: 0, avg: 0, ang: 0.8 };
   const noiseTex = keep(noiseTexture()), marsTex = keep(new THREE.TextureLoader().load('textures/2k_mars.jpg')); marsTex.wrapS = THREE.RepeatWrapping; marsTex.anisotropy = 4;
   const gr = createMarsGround({ world, keep, noiseTex, marsTex }), { heightAt, U } = gr;
   const sun = new THREE.DirectionalLight(0xffeedd, 2.4), hemi = new THREE.HemisphereLight(0xd9a983, 0x9c5a36, 1); world.add(sun, sun.target, hemi);
@@ -93,6 +93,8 @@ vec2 q = vec2((vU.x - 0.5) * 17000.0 / 2600.0, vU.y - uTime * 0.012); vec4 A = t
 float d = max(dot(n, uSun), 0.0) * 0.8 + 0.2 * max(n.y, 0.0), top = smoothstep(1.0, 0.55, vU.y + (A.r - 0.5) * 0.55 + (B.r - 0.5) * 0.2), side = smoothstep(0.0, 0.12, vU.x) * smoothstep(1.0, 0.88, vU.x); vec3 c = vec3(0.50, 0.285, 0.16) * (uDir * 1.15 * d + uAmb * (0.35 + 0.65 * (0.3 + 0.7 * vU.y)) * (0.6 + 0.6 * B.r)); vec3 V = vP - uEye; float L = length(V); gl_FragColor = vec4(toneM(airOver(c, V / L, uEye.y, max(vP.y, 0.0), L)), top * side * uV); }` })); wall.frustumCulled = false; wall.renderOrder = 2; wall.visible = false; world.add(wall);
 
   // ------------------------------------------------ kabina
+  // Ziemia jako jasna „gwiazda” nad miejscem zachodu Słońca
+  const home = (() => { const [cv, g] = makeCanvas(64, 64), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, '#ffffff'); q.addColorStop(0.16, 'rgba(255,255,255,0.9)'); q.addColorStop(0.4, 'rgba(200,220,255,0.16)'); q.addColorStop(1, 'rgba(200,220,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const m = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: keep(canvasTexture(cv)), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }))); m.scale.setScalar(16); m.renderOrder = 1; m.visible = false; world.add(m); return m; })();
   const cab = new THREE.Group(); anchor.add(cab); const scr = (() => {
     const B = builder(), m = keep(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); const c = '#4a4d52', d = '#2a2c30';
     B.box(c, 3.0, 0.5, 0.1, 0, 1.06, -0.95, 0.35).box(c, 0.7, 1.5, 0.1, -1.22, 0.1, -0.86, 0, 0.45).box(c, 0.7, 1.5, 0.1, 1.22, 0.1, -0.86, 0, -0.45).box(d, 0.07, 1.4, 0.07, -0.5, 0.2, -1.02).box(d, 0.07, 1.4, 0.07, 0.5, 0.2, -1.02).box(c, 3.0, 0.9, 0.1, 0, -0.98, -0.85, -0.5).box('#5a5d63', 1.9, 0.05, 0.5, 0, -0.56, -0.86, 0.35);
@@ -146,7 +148,7 @@ float d = max(dot(n, uSun), 0.0) * 0.8 + 0.2 * max(n.y, 0.0), top = smoothstep(1
     let tl = 0; for (let i = -4; i <= 4; i++) tl += F.at(Math.max(s.t + i * 0.12, EV.sep)).tilt / 9; const k = smooth(EV.sep, EV.sep + 2.6, s.t), b = vadd(vmul(fr.up, Math.cos(tl)), vmul(fr.fw, Math.sin(tl))); return k >= 1 ? vnorm(b) : vnorm(vadd(vmul(EV.sepUp, 1 - k), vmul(b, k)));
   }
   { const s = F.at(EV.sep - 0.001); EV.sepUp = attitude(s, frame(s)); }
-  let shakeT = 0;
+  let shakeT = 0, landT = 0;
   function update(dt) {
     dt = Math.min(dt, 0.1); S.real += dt; U.uTime.value = S.real; if (S.playing && S.mode === 'fly') { const want = S.speed || auto(S.t); S.rate += (want - S.rate) * (1 - Math.exp(-dt * 1.7)); S.t += dt * S.rate; if (S.t >= END) { S.t = END; S.playing = false; drawMenu(); } }
     const s = cur = F.at(S.t), fr = frame(s), heat = s.st === 0 ? clamp(Math.sqrt(0.0165 * Math.exp(-s.h / 10600)) * s.v ** 3 / 4.2e9, 0, 1) : 0;
@@ -167,6 +169,8 @@ float d = max(dot(n, uSun), 0.0) * 0.8 + 0.2 * max(n.y, 0.0), top = smoothstep(1
     sun.position.copy(U.uSun.value).multiplyScalar(100); sun.color.setRGB(1, 0.78 + 0.15 * U.uDay.value, 0.6 + 0.24 * U.uDay.value); sun.intensity = 2.3 * U.uDir.value * smooth(-0.02, 0.03, U.uSun.value.y) * 2.5; hemi.intensity = U.uAmb.value * 2.7;
     for (const d of devils) { let tx, tz; if (d.t) { [tx, tz] = d.t; if (Math.hypot(tx - d.x, tz - d.z) < 6) d.t = null; } else { d.a += dt * 0.1 * Math.sin(S.real * 0.13 + d.s * 9); tx = d.x + Math.cos(d.a) * 50; tz = d.z + Math.sin(d.a) * 50; if (Math.hypot(d.x, d.z) > 1200) d.a = Math.atan2(-d.z, -d.x); } const l = Math.hypot(tx - d.x, tz - d.z) || 1, v = d.t ? 9 : 5; d.x += (tx - d.x) / l * v * dt; d.z += (tz - d.z) / l * v * dt; d.g.position.set(d.x, heightAt(d.x, d.z) - 0.5, d.z); d.u.uV.value = (1 - S.storm) * U.uDay.value; d.g.visible = d.u.uV.value > 0.02 && s.h < 9000; }
     updatePuffs(dt);
+    landT = S.mode === 'fly' && S.t >= END ? landT + dt : 0;
+    { const a = az + 0.12, e = 17 * DEG; home.position.set(sh.eye[0] + 900 * Math.cos(e) * Math.sin(a), sh.eye[1] + 900 * Math.sin(e), sh.eye[2] - 900 * Math.cos(e) * Math.cos(a)); home.material.opacity = smooth(0.8, 1, S.sunT) * (1 - S.storm); home.visible = home.material.opacity > 0.02; }
     // punkt widzenia
     let vp; const V = S.view, inCab = S.mode === 'fly' && V === 0;
     if (S.mode === 'walk') vp = W.pose(); else if (S.mode === 'drive') vp = { pos: drive.eye(), q: new THREE.Quaternion().setFromAxisAngle(Y, drive.yaw) };
@@ -196,7 +200,7 @@ float d = max(dot(n, uSun), 0.0) * 0.8 + 0.2 * max(n.y, 0.0), top = smoothstep(1
     if (S.mode === 'fly') return drawTimeline(g, b, { t: S.t, f, line: `${fmtT(S.t)}  ·  ${fmtKm(Math.max(0, cur.h))}  ·  ${fmt(cur.v * 3.6, 0)} km/h  ·  ${fmt(cur.load, 1)} g`, events: EVENTS, roundRect });
     let line; if (S.stormOn) line = S.front !== null && S.front > 300 ? $t`Ze wschodu nadciąga ściana pyłu wysoka na ponad kilometr. Zostało ${fmt(S.front / 1000, 1)} km!` : $t('Wiatr wieje ponad 90 km/h, ale powietrze jest tak rzadkie, że czujesz tylko lekki wietrzyk. Najgorszy jest pył – zasłania Słońce.');
     else if (S.devilNote && S.real - S.devilNote < 25) line = $t('Wir pyłowy: słońce nagrzewa grunt, ciepłe powietrze unosi się i zaczyna kręcić. Na Marsie takie wiry bywają wyższe niż najwyższe wieżowce.');
-    else if (S.sunset) line = $t('Na Marsie jest odwrotnie niż na Ziemi: w dzień niebo jest brązowe, a przy zachodzącym Słońcu robi się niebieskie. Tak rozprasza światło drobny pył.');
+    else if (S.sunset) line = $t('Na Marsie jest odwrotnie niż na Ziemi: w dzień niebo jest brązowe, a przy zachodzącym Słońcu robi się niebieskie. Tak rozprasza światło drobny pył. Jasna gwiazda nad zachodem to Ziemia – Twój dom.');
     else if (S.mode === 'drive') line = S.fly ? $t`Wszystkie koła w powietrzu przez ${fmt(S.fly, 1)} s! Na Ziemi ten sam podskok trwałby ${fmt(S.fly * G / 9.81, 1)} s.` : $t('Jedź po wydmach i wzgórzach. Pył spod kół unosi się i odpływa z wiatrem – na Marsie jest powietrze, choć bardzo rzadkie.');
     else line = W.jump ? $t`Skok: ${fmt(W.jump.h, 2)} m wysokości, ${fmt(W.jump.t, 1)} s w powietrzu. Ten sam skok na Ziemi: ${fmt(W.jump.hE, 2)} m, ${fmt(W.jump.tE, 2)} s.` : $t('Ważysz tu niecałe 4/10 tego co na Ziemi. Lewa gałka – chodzenie, prawa – obrót, A – skok.');
     drawInfo(g, b, S.mode === 'drive' ? $t`Łazik · ${fmt(Math.abs(drive.speed) * 3.6, 0)} km/h · przejechane ${fmt(drive.dist, 0)} m` : $t`Spacer po Marsie · ${fmt(Math.hypot(W.x, W.z), 0)} m od lądownika`, '', line);
@@ -226,7 +230,7 @@ float d = max(dot(n, uSun), 0.0) * 0.8 + 0.2 * max(n.y, 0.0), top = smoothstep(1
     stick(ctrl, dt, ax) { const gp = ctrl.userData.inputSource && ctrl.userData.inputSource.gamepad; if (!gp || gp.axes.length <= ax.y) return; const x = gp.axes[ax.y - 1], y = gp.axes[ax.y], h = ctrl.userData.handedness; if (!fly()) { if (h === 'left') W.stick(x, y, ax.dead); else if (walk()) W.turn(x); } else if (h === 'right' && Math.abs(x) > ax.dead) seek(fi(clamp(f(S.t) + x * dt * 0.06, 0, 1))); },
     onKey(e) { const k = e.key.toLowerCase(); if (fly()) { if (e.key === ' ') onButton('maPlay'); else if (k === 'v') { S.view = (S.view + 1) % 4; drawMenu(); } else if (e.key === 'ArrowLeft') seek(fi(clamp(f(S.t) - 0.02, 0, 1))); else if (e.key === 'ArrowRight') seek(fi(clamp(f(S.t) + 0.02, 0, 1))); else if (k === 'k') onButton('maSkip'); else if (k === 'x') out(); else if (k === 'c') ride(); return; }
       if (e.key === ' ') onButton(walk() ? 'maJump' : 'maBrake'); else if (k === 'c' && walk()) ride(); else if (k === 'e' && drv()) out(); else if (k === 'b') storm(); else if (k === 'n') devilHere(); else if (k === 'z') onButton('maSun'); else if (e.key === 'Home') { restart(); drawMenu(); } },
-    debug: { S, F, EV, W, drive, heightAt, out, ride, storm, devilHere, anchor, world, gr, devils, craft: craft.g },
+    warm: () => {}, debug: { restart, landedFor: () => landT, S, F, EV, W, drive, heightAt, out, ride, storm, devilHere, anchor, world, gr, devils, craft: craft.g },
     dispose() { snd.stop(); sh.dispose(); },
   };
 }

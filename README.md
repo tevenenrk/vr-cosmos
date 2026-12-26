@@ -235,8 +235,15 @@ tryb (tekstury, siatki) jest zwalniana, a następne wejście buduje tryb od nowa
   spadają razem. Możesz też wsiąść do **łazika** i pojechać do **bazy** ok. 110 m dalej. Przełącznik grawitacji: **Księżyc / Ziemia / Mars** – to samo doświadczenie przy innym g.
   Nad horyzontem wisi Ziemia, cienie są czarne i ostre, a na niebie (gdy Słońce nie świeci w oczy) widać gwiazdy.
 
-- **Tryb 18 – Mars:** wejście w atmosferę (do ok. 8,6 g), spadochron i lądowanie na silnikach, a potem spacer i łazik
-  przy 3,71 m/s², burza pyłowa, wiry pyłowe i niebieski zachód Słońca. Teren jest wymyślony (styl okolic krateru Jezero).
+- **Tryb 18 – Mars:** cała misja oczami astronauty, w czterech etapach (dolny rząd przycisków przenosi do każdego z nich):
+  1. **Start z Ziemi** – ten sam lot co w Trybie 13, z Kołobrzegu, z kabiny.
+  2. **Lot na Marsa** – dokowanie, zapłon, Księżyc, bieżnia, ogródek, rozmowa z domem z opóźnieniem radia, burza słoneczna,
+     Ziemia jako kropka, spanie na ścianie, Mars rosnący w oknie, przesiadka do lądownika. Rzeczy unoszą się i można je
+     popychać. Odległości, opóźnienie i wielkości planet za oknem wynikają z toru lotu (elipsa wokół Słońca, 210 dni;
+     w pobliżu planet uproszczony).
+  3. **Lądowanie** – wejście w atmosferę (do ok. 8,6 g), spadochron i silniki.
+  4. **Spacer i łazik** przy 3,71 m/s², burza pyłowa, wiry pyłowe i niebieski zachód Słońca z Ziemią jako jasną gwiazdą.
+     Teren jest wymyślony (styl okolic krateru Jezero).
 - **Tryb 19 – Zaćmienie:** całkowite zaćmienie Słońca nad Kołobrzegiem (wymyślone – następne w Polsce będzie w 2135 r.):
   z mola, z orbity (cień Księżyca biegnie po Europie), z daleka i na modelu; luneta z filtrem, wersja częściowa.
 - **Tryb 20 – Spacer w kosmosie:** plecak odrzutowy przy stacji 415 km nad Ziemią. Ruch względem stacji liczony
@@ -828,7 +835,7 @@ modes/              – tryby wczytywane osobno: rocket.js (Tryb 13), rocket-fli
                       looks.js (Słońce, korona, czarna dziura, pulsar, warkocze, pierścienie, gwiazdy w tle),
                       moves.js (ruchy ludzików), scale-models.js (autobus, wieloryb, Burj Khalifa w Trybie 6),
                       moonland.js (Tryb 17), moon-flight.js (tor lądowania), moon-shaders.js (Księżyc, niebo, grunt),
-                      rover.js (łazik), mars*.js (Tryb 18), eclipse.js (Tryb 19), spacewalk.js (Tryb 20),
+                      rover.js (łazik), mars*.js (Tryb 18: mission – etapy, trip i ship – lot, reszta – Mars), eclipse.js (Tryb 19), spacewalk.js (Tryb 20),
                       defense.js (Tryb 21), fighter.js (Tryb 22), kolobrzeg.js i cumulus.js (Kołobrzeg i chmury),
                       rocket-model.js (rakieta), rocket-sep.js (rozdzielenie stopni), ejecta.js (skały z kraterów), people-play.js (zabawy ludzików),
                       gravity.js i gravity-sim.js (Tryb 7),
